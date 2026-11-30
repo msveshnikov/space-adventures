@@ -388,6 +388,7 @@ func die(killer: Node) -> void:
 	if dead:
 		return
 	dead = true
+	Game.state["wanted"] = false      # the law is satisfied (online the server clears it too)
 	if is_instance_valid(last_attacker) and last_attacker is RemoteShip:
 		Net.send_died((last_attacker as RemoteShip).net_id)
 	else:

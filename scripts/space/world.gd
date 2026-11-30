@@ -50,6 +50,10 @@ var in_tunnel := false
 var remotes: Dictionary = {}    # net id -> RemoteShip
 var _names: Dictionary = {}      # net id -> pilot name
 var _law_t := 0.0
+var _squad_due := -1.0     # seconds until a police squad arrives for a wanted player
+var _squad_cd := 0.0
+var _squads := 0            # squads sent in this system
+var _lawful_hits := 0
 
 
 func _init() -> void:
@@ -175,6 +179,10 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 	_spawn_police()
 	_pirate_cd = 25.0
 	_police_due = -1.0
+	_squad_due = -1.0
+	_squad_cd = 0.0
+	_squads = 0
+	_lawful_hits = 0
 	recenter(true)
 	update_far(0.0)
 	if arrive == "jump":
@@ -290,10 +298,7 @@ func _physics_process(dt: float) -> void:
 	_law_t -= dt
 	if _law_t <= 0.0:
 		_law_t = 2.0
-		if bool(Game.state.get("wanted", false)) and int(sys.get("security", 2)) < 2 and docked_at == null:
-			for s in ships:
-				if is_instance_valid(s) and (s as AiShip).faction == "police" and not (s as AiShip).is_provoked:
-					(s as AiShip).provoked(player)
+		tick_law(2.0)
 
 
 func _process(dt: float) -> void:
@@ -430,6 +435,8 @@ func _tick_pirates(dt: float) -> void:
 	_pirate_t = 0.0
 	if _tutorial_active() or _pirate_cd > 0.0:
 		return
+	if law_active():
+		return      # the police are after the player: no random pirate ambush on top of that
 	var pir: Dictionary = sys.get("population", {}).get("pirates", {})
 	var alive := 0
 	for s in ships:
@@ -502,6 +509,10 @@ func _on_ai_hit(s: Ship, by: Node) -> void:
 		var ai := s as AiShip
 		if ai.faction in ["trader", "police"]:
 			ai.provoked(player)
+			# a stray shot is forgiven; the third hit on a lawful ship in policed space is a crime
+			_lawful_hits += 1
+			if _lawful_hits >= 3:
+				make_wanted()
 
 
 func _on_ai_died(s: Ship, killer: Node) -> void:
@@ -516,7 +527,7 @@ func _on_ai_died(s: Ship, killer: Node) -> void:
 			Game.state["pending_bounty"] = int(Game.state["pending_bounty"]) + ai.bounty
 			Game.notify(_t("bounty") % ai.bounty, "good")
 		elif ai.faction in ["trader", "police"]:
-			Game.notify(_t("wanted"), "danger")
+			make_wanted()
 	if s == tutorial_drone:
 		Game.state["tutorial"] = "jump"
 		Game.notify(_tut_line("jump"), "tutorial")
@@ -792,6 +803,82 @@ func _tut_line(step: String) -> String:
 	return ""
 
 
+# ------------------------------------------------------------------ the law
+# Attacking a lawful pilot or ship in core/frontier space makes the player wanted (online the server decides it for
+# PvP). While wanted outside wild space, local patrols turn on the player and a Confederation squad warps in next
+# to them (3 ships in the core, 2 on the frontier), interdicting cruise; if the player outruns it, another follows.
+# Wanted is cleared when the player is shot down.
+func make_wanted() -> void:
+	if bool(Game.state.get("wanted", false)) or int(sys.get("security", 2)) >= 2:
+		return
+	Game.state["wanted"] = true
+	Game.notify(_t("wanted"), "danger")
+
+
+func law_active() -> bool:
+	return bool(Game.state.get("wanted", false)) and int(sys.get("security", 2)) < 2 and docked_at == null \
+		and player != null and not player.dead
+
+
+func police_on_player() -> Array:
+	var out: Array = []
+	for s in ships:
+		if is_instance_valid(s) and not (s as Ship).dead and (s as AiShip).faction == "police" \
+				and (s as AiShip).mode == "hunt" and (s as AiShip).hunt == player:
+			out.append(s)
+	return out
+
+
+func tick_law(dt: float) -> void:
+	_squad_cd = maxf(0.0, _squad_cd - dt)
+	if not law_active():
+		_squad_due = -1.0
+		if not bool(Game.state.get("wanted", false)):
+			for s in police_on_player():
+				(s as AiShip).calm()
+		return
+	var chasers := police_on_player()
+	for s in ships:
+		if is_instance_valid(s) and (s as AiShip).faction == "police" and not chasers.has(s):
+			(s as AiShip).provoked(player)
+	if _squad_due >= 0.0:
+		_squad_due -= dt
+		if _squad_due <= 0.0:
+			_squad_due = -1.0
+			police_squad()
+		return
+	for s in chasers:
+		if (s as Node3D).global_position.distance_to(player.global_position) < 12000.0:
+			return
+	if _squad_cd <= 0.0:
+		_squad_due = randf_range(20.0, 30.0) if _squads == 0 else randf_range(8.0, 14.0)
+		Game.notify(_t("squad_sent"), "danger")
+
+
+func police_squad() -> void:
+	var n := 3 if int(sys.get("security", 2)) == 0 else 2
+	var d := randf_range(3000.0, 4500.0)
+	if player.cruise > 0.1:
+		player.drop_cruise(true)
+		Game.notify(_t("interdict"), "danger")
+		d = 2500.0
+	for s in police_on_player():      # chasers left far behind are replaced by the new squad
+		if (s as Node3D).global_position.distance_to(player.global_position) > 15000.0:
+			ships.erase(s)
+			s.queue_free()
+	var dir := (player.forward() + Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.3), randf_range(-0.6, 0.6))).normalized()
+	var base := true_pos(player) + dir * d
+	for k in n:
+		var ai := spawn_ai_near("police", "police", base + Vector3(k * 110.0, k * 35.0, -k * 80.0))
+		ai.basis = Basis.looking_at((true_pos(player) - ai.position).normalized(), Vector3.UP)
+		ai.provoked(player)
+	_squads += 1
+	_squad_cd = 45.0
+	Game.notify(_t("squad"), "danger")
+	Sfx.play("alarm", -2.0)
+	mark_combat()
+
+
 # ------------------------------------------------------------------ text
 const TXT := {
 	"pirates": ["Внимание: пираты на радаре!", "Warning: pirates on radar!"],
@@ -799,6 +886,8 @@ const TXT := {
 	"bounty": ["Пират уничтожен. Награда %d кр — получите на станции", "Pirate destroyed. Bounty %d cr - collect at a station"],
 	"bounty_paid": ["Станция выплатила награды: %d кр", "Station paid bounties: %d cr"],
 	"wanted": ["Вы атаковали мирный корабль — полиция вас разыскивает!", "You attacked a lawful ship - you are wanted!"],
+	"squad_sent": ["Полиция выслала за вами наряд!", "The police have dispatched a squad after you!"],
+	"squad": ["Патруль Конфедерации: заглушите двигатели и приготовьтесь к досмотру!", "Confederation patrol: cut your engines and prepare to be boarded!"],
 	"picked": ["Подобран груз: %d т %s", "Cargo scooped: %d t %s"], "hold_full": ["Трюм полон", "Cargo hold full"],
 	"interdict": ["Вас выдернули из маршевого режима!", "Interdicted - cruise dropped!"],
 	"no_target": ["Выберите систему на карте", "Pick a system on the map"], "no_fuel": ["Не хватает топлива", "Not enough fuel"],

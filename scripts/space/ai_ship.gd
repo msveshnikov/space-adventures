@@ -82,6 +82,13 @@ func provoked(by: Node3D) -> void:
 		target = by
 
 
+func calm() -> void:
+	# the player is no longer wanted: stand down and leave
+	is_provoked = false
+	target = null
+	mode = "flee"
+
+
 # ------------------------------------------------------------------ loop
 func _physics_process(dt: float) -> void:
 	if dead or World.inst == null or World.inst.player == null:
@@ -125,7 +132,14 @@ func _physics_process(dt: float) -> void:
 			else:
 				if hull < max_hull * float(beh.get("flee_hull", 0.2)) and faction == "pirate":
 					mode = "flee"
-				var r5 := _attack(hunt, dt)
+				var foe: Node3D = hunt
+				if faction == "police":
+					# a pirate in the way is shot first
+					var pir2 := _nearest_faction("pirate", 1500.0)
+					if pir2 and pir2.global_position.distance_to(global_position) < hunt.global_position.distance_to(global_position):
+						foe = pir2
+				target = foe
+				var r5 := _attack(foe, dt)
 				desired = r5[0]
 				thr = r5[1]
 				fire_at = r5[2]

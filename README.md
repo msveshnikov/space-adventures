@@ -100,7 +100,10 @@ pilots there are shown with their names and cyan radar marks. You see their shot
 the server forwards them and the owner's game applies the damage.
 
 The law: attack a lawful pilot in a core or frontier system and you become wanted. Wanted pilots get a red
-"[WANTED]" tag, the police attack them, and shooting one down pays a 2,500 cr bounty. The market is shared:
+"[WANTED]" tag and the police come for them: local patrols turn hostile and a Confederation squad (three ships
+in the core, two on the frontier) warps in next to the wanted pilot, pulling them out of cruise; outrun it and
+another one follows. Pirates leave a wanted pilot to the police. Hitting NPC traders or police three times is a
+crime too. Being shot down clears the record, and shooting a wanted pilot down pays a 2,500 cr bounty. The market is shared:
 one pilot's trades move prices for everyone, and prices recover with a 15-minute half-life. The leaderboards
 (pirates destroyed, trade profit) are on the station's Bounties tab.
 

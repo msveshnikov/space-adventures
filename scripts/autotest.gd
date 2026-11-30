@@ -219,6 +219,22 @@ func _run() -> void:
 		check(int(Game.state["pending_bounty"]) > 0, "bounty pending")
 		await wait(0.5)
 		await shot("11_explosion")
+	# ---- 5b. the law: a wanted player gets a police squad, pirates stay away, the police stand down when cleared
+	var sec0 = w().sys.get("security", 2)
+	w().sys["security"] = 0
+	Game.state["wanted"] = true
+	var n0: int = w().police_on_player().size()
+	w().police_squad()
+	await wait(0.6)
+	var cops: Array = w().police_on_player()
+	check(cops.size() >= n0 + 3, "police squad hunts the wanted player (%d)" % cops.size())
+	check(cops.size() > 0 and (cops[0] as AiShip).hostile_to_player(), "police hostile to a wanted player")
+	check(w().law_active(), "law active while wanted")
+	await shot("11b_police")
+	Game.state["wanted"] = false
+	w().tick_law(2.0)
+	check(w().police_on_player().is_empty(), "police stand down when wanted is cleared")
+	w().sys["security"] = sec0
 	# ---- 6. loot
 	await wait(0.5)
 	if not w().loot.is_empty():
