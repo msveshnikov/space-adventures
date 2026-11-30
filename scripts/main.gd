@@ -1,7 +1,7 @@
 class_name Main
 extends Node
 ## Root of the game: title -> station (docked) <-> flight, galaxy map, pause, settings, captured screen.
-## Debug: -- --autotest (scripts/autotest.gd), --shots (render check), --fresh (ignore save), --system=N, --touch, --lang=en
+## Debug: -- --autotest (scripts/autotest.gd), --trailer (promo shots, scripts/trailer.gd), --shots (render check), --fresh (ignore save), --system=N, --touch, --lang=en
 
 static var mouse_flight := false
 static var inst: Main
@@ -30,6 +30,10 @@ func _ready() -> void:
 	if Game.has_arg("--shots"):
 		_start_world()
 		_shots()
+		return
+	if Game.has_arg("--trailer"):
+		_start_world()
+		add_child(load("res://scripts/trailer.gd").new())
 		return
 	if Game.has_arg("--autotest"):
 		_start_world()

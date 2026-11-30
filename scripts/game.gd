@@ -65,7 +65,7 @@ func _ready() -> void:
 		upgrades_by_id[u["id"]] = u
 	_load_settings()
 	_build_input_map()
-	if has_arg("--autotest") or has_arg("--shots") or arg_value("--pilot") != "":
+	if has_arg("--autotest") or has_arg("--shots") or has_arg("--trailer") or arg_value("--pilot") != "":
 		SAVE_PATH = "user://save_test.json"
 	if has_arg("--fresh") or not load_game():
 		new_game()

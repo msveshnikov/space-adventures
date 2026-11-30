@@ -8,3 +8,5 @@ renders/game/
 server/node_modules/
 server/data/
 server/galaxy.json
+renders/trailer/
+override.cfg

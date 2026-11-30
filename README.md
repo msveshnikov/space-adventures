@@ -16,7 +16,8 @@
   <a href="https://maxims.top/space/"><b>▶ Play in the browser</b></a> ·
   <a href="https://github.com/msveshnikov/space-adventures/releases/latest/download/SpaceAdventures.exe">Windows .exe</a> ·
   <a href="https://maxims.top/space/SpaceAdventures.apk">Android .apk</a> ·
-  <a href="https://github.com/msveshnikov/space-adventures/releases/latest">All releases</a>
+  <a href="https://github.com/msveshnikov/space-adventures/releases/latest">All releases</a> ·
+  <a href="https://maxims.top/space/trailer_en.mp4">🎬 Trailer</a> (<a href="https://maxims.top/space/trailer_ru.mp4">RU</a>)
 </p>
 
 <p align="center">
@@ -197,6 +198,19 @@ blender -b --factory-startup -P blender/scripts/build_system.py -- --id 0 --id 1
 Music: the three tracks were made in Suno (Warmth in the Void, Orbiting Hope, Space Adventures - Combat; sources in
 `concept/music/`). `python blender/scripts/make_music.py` trims them, crossfades the end into the start for a seamless
 loop, matches loudness (−20 LUFS) and writes `assets/audio/music_{menu,flight,combat}.ogg`.
+
+Promo trailer: the shots are filmed inside the game by `scripts/trailer.gd` with Godot's Movie Maker, then cut to the
+beat of the combat track with captions and the logo:
+
+```
+printf '[display]
+window/size/window_width_override=1920
+window/size/window_height_override=1080
+' > override.cfg
+godot --path . --write-movie renders/trailer/raw.avi --fixed-fps 30 -- --trailer --fresh
+rm override.cfg                                    # the 1280x720 window override otherwise wins over --resolution
+python blender/scripts/make_trailer.py            # renders/trailer/space_adventures_trailer_{ru,en}.mp4
+```
 
 Economy, population, effects (task4), strictly after galaxy_gen.py (each step adds to system_<id>.json):
 
