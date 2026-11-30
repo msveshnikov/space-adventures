@@ -1,0 +1,295 @@
+class_name StationUi
+extends Control
+## Docked screen over the hangar view: Market, Shipyard, Repair & fuel, Bank, Bounties & ranks, Galaxy map, LAUNCH.
+
+signal launch
+signal open_map
+
+var station: Station
+var tab := "market"
+var content: VBoxContainer
+var header: Label
+var money_label: Label
+var _tabs: Dictionary = {}
+
+
+func _ready() -> void:
+	theme = UiKit.theme()
+	UiKit.full(self)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0.02, 0.04, 0.35)
+	UiKit.full(shade)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	var margin := MarginContainer.new()
+	UiKit.full(margin)
+	for s in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + s, 28 if s in ["left", "right"] else 20)
+	add_child(margin)
+	var root := UiKit.hbox(16)
+	margin.add_child(root)
+	# left column: station header + tab buttons + launch
+	var left := UiKit.vbox(8)
+	left.custom_minimum_size = Vector2(300, 0)
+	root.add_child(left)
+	var hp := UiKit.panel()
+	var hv := UiKit.vbox(2)
+	header = UiKit.label("", 24, UiKit.ORANGE)
+	header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hv.add_child(header)
+	money_label = UiKit.label("", 20, UiKit.TEAL)
+	money_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hv.add_child(money_label)
+	hp.add_child(hv)
+	left.add_child(hp)
+	for t in [["market", "market"], ["shipyard", "shipyard"], ["services", "services"], ["bank", "bank"], ["bounties", "bounties"]]:
+		var b := UiKit.button(Game.t(t[1]), func(): show_tab(t[0]), 22)
+		_tabs[t[0]] = b
+		left.add_child(b)
+	left.add_child(UiKit.button(Game.t("galaxy"), func(): open_map.emit(), 22))
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(sp)
+	var lb := UiKit.accent_button(Game.t("launch"), func(): launch.emit(), 28)
+	lb.custom_minimum_size = Vector2(0, 64)
+	left.add_child(lb)
+	# right: content
+	var cp := UiKit.panel()
+	cp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_child(cp)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cp.add_child(sc)
+	content = UiKit.vbox(6)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(content)
+	Game.money_changed.connect(_refresh_header)
+	Game.cargo_changed.connect(_refresh_header)
+
+
+func open(st: Station) -> void:
+	station = st
+	visible = true
+	_refresh_header()
+	show_tab(tab)
+
+
+func _refresh_header() -> void:
+	if station == null:
+		return
+	header.text = "%s\n%s" % [Game.name_of(station.data), Game.sys_name(int(Game.state["system"]))]
+	money_label.text = "%s: %s\n%s: %s\n%s: %d/%d %s" % [Game.t("cash"), UiKit.money(int(Game.state["cash"])),
+		Game.t("bank"), UiKit.money(int(Game.state["bank"])), Game.t("cargo"), Game.cargo_used(), int(Game.stat("cargo")), "т" if Game.lang() == "ru" else "t"]
+
+
+func show_tab(t: String) -> void:
+	tab = t
+	for k in _tabs:
+		(_tabs[k] as Button).add_theme_color_override("font_color", UiKit.ORANGE if k == t else UiKit.TEXT)
+	for c in content.get_children():
+		c.queue_free()
+	match t:
+		"market": _market()
+		"shipyard": _shipyard()
+		"services": _services()
+		"bank": _bank()
+		"bounties": _bounties()
+	_refresh_header()
+
+
+func _row(cells: Array, widths: Array, colors: Array = []) -> HBoxContainer:
+	var h := UiKit.hbox(8)
+	for i in cells.size():
+		var c = cells[i]
+		var node: Control
+		if c is Control:
+			node = c
+		else:
+			var l := UiKit.label(str(c), 20, colors[i] if i < colors.size() else UiKit.TEXT)
+			l.clip_text = true
+			node = l
+		node.custom_minimum_size.x = widths[i]
+		h.add_child(node)
+	return h
+
+
+func _small(text: String, cb: Callable, enabled := true) -> Button:
+	var b := UiKit.button(text, func():
+		cb.call()
+		show_tab(tab), 18, 64)
+	b.disabled = not enabled
+	b.custom_minimum_size.y = 38
+	return b
+
+
+# ------------------------------------------------------------------ market
+func _market() -> void:
+	var ru := Game.lang() == "ru"
+	content.add_child(UiKit.label(Game.t("market") + " — " + str(Game.system_brief(int(Game.state["system"])).get("economy_ru" if ru else "economy", "")), 26, UiKit.ORANGE))
+	var w := [210, 90, 90, 70, 60, 300]
+	content.add_child(_row(["Товар" if ru else "Good", "Купить" if ru else "Buy", "Продать" if ru else "Sell", "Склад" if ru else "Stock",
+		"Трюм" if ru else "Hold", ""], w, [UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM]))
+	var sid := int(Game.state["system"])
+	for g in Game.economy.get("goods", []):
+		var id := str(g["id"])
+		var illegal := Game.is_illegal(sid, id)
+		var bp := Game.buy_price(sid, id)
+		var sp := Game.sell_price(sid, id)
+		var base := float(g["base"])
+		var trend := "+" if Game.price(sid, id) > base * 1.1 else ("-" if Game.price(sid, id) < base * 0.9 else "=")
+		var tcol := UiKit.RED if trend == "+" else (UiKit.GREEN if trend == "-" else UiKit.DIM)
+		var have := int(Game.state["cargo"].get(id, 0))
+		var btns := UiKit.hbox(4)
+		btns.add_child(_small("+1", func(): Game.buy(id, 1), not illegal))
+		btns.add_child(_small("+10", func(): Game.buy(id, 10), not illegal))
+		btns.add_child(_small("−1", func(): Game.sell(id, 1), have > 0 and not illegal))
+		btns.add_child(_small(Game.t("all"), func(): Game.sell(id, have), have > 0 and not illegal))
+		var name := Game.name_of(g) + ("  (!)" if illegal else "")
+		var row := _row([name, str(bp) if not illegal else "—", str(sp) if not illegal else "—", str(Game.stock(sid, id)), str(have), btns], w,
+			[UiKit.RED if illegal else UiKit.TEXT, tcol, tcol, UiKit.DIM, UiKit.TEAL if have > 0 else UiKit.DIM])
+		content.add_child(row)
+	content.add_child(UiKit.label(("Красная цена — выше обычной, зелёная — ниже. (!) — товар запрещён в этой системе." if ru else
+		"Red price - above normal, green - below. (!) - banned in this system."), 16, UiKit.DIM))
+
+
+# ------------------------------------------------------------------ shipyard
+func _shipyard() -> void:
+	var ru := Game.lang() == "ru"
+	content.add_child(UiKit.label(Game.t("shipyard") + " — " + Game.name_of(Game.SHIPS[Game.state["ship"]]), 26, UiKit.ORANGE))
+	var w := [330, 220, 130, 120]
+	for u in Game.economy.get("upgrades", []):
+		var id := str(u["id"])
+		var lv := Game.upgrade_level(id)
+		var levels: Array = u["levels"]
+		var maxed := lv >= levels.size() - 1
+		var nxt: Dictionary = levels[mini(lv + 1, levels.size() - 1)]
+		var cur_v = levels[lv]["value"]
+		var desc := "%s %d/%d: %s" % [Game.t("level"), lv, levels.size() - 1, str(cur_v)]
+		if not maxed:
+			desc += " → " + str(nxt["value"])
+		var price := int(nxt["price"])
+		var can := not maxed and int(Game.state["cash"]) >= price
+		var b := _small(Game.t("max") if maxed else Game.t("buy"), func(): _buy_upgrade(id, price), can)
+		content.add_child(_row([str(u.get("name_ru" if ru else "id", id)), desc, "" if maxed else UiKit.money(price), b], w,
+			[UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+	var slots := int(Game.stat("missile_slots"))
+	var have := int(Game.state.get("missiles", 0))
+	var mp := int(Game.economy["services"]["missile_cr"])
+	content.add_child(_row([Game.t("missiles"), "%d / %d" % [have, slots], UiKit.money(mp),
+		_small("+1", func(): _buy_missile(mp), have < slots and int(Game.state["cash"]) >= mp)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+	if slots == 0:
+		content.add_child(UiKit.label("Сначала купите ракетную подвеску." if ru else "Buy a missile rack first.", 16, UiKit.DIM))
+
+
+func _buy_upgrade(id: String, price: int) -> void:
+	if int(Game.state["cash"]) < price:
+		return
+	Game.add_cash(-price)
+	Game.state["upgrades"][id] = Game.upgrade_level(id) + 1
+	if id == "hyperdrive":
+		Game.state["fuel_ly"] = minf(float(Game.state["fuel_ly"]), Game.stat("jump"))
+	if id == "hull":
+		Game.state["hull"] = Game.stat("hull")
+	Sfx.play("ui_buy")
+	World.inst.player.refresh_stats()
+	Game.save_game()
+
+
+func _buy_missile(price: int) -> void:
+	Game.add_cash(-price)
+	Game.state["missiles"] = int(Game.state.get("missiles", 0)) + 1
+	World.inst.player.missiles = int(Game.state["missiles"])
+	Sfx.play("ui_buy")
+
+
+# ------------------------------------------------------------------ services
+func _services() -> void:
+	var ru := Game.lang() == "ru"
+	var sv: Dictionary = Game.economy["services"]
+	content.add_child(UiKit.label(Game.t("services"), 26, UiKit.ORANGE))
+	var p := World.inst.player
+	var missing := maxf(0.0, Game.stat("hull") - float(Game.state["hull"]))
+	var rc := int(ceil(missing * float(sv["repair_cr_per_hull_point"])))
+	var w := [330, 220, 130, 140]
+	content.add_child(_row([Game.t("repair"), "%d / %d" % [int(Game.state["hull"]), int(Game.stat("hull"))], UiKit.money(rc),
+		_small(Game.t("repair"), func(): _repair(rc), missing > 0.5 and int(Game.state["cash"]) >= rc)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+	var need := maxf(0.0, Game.stat("jump") - float(Game.state["fuel_ly"]))
+	var fc := int(ceil(need * float(sv["fuel_cr_per_ly"])))
+	content.add_child(_row([Game.t("refuel"), "%.1f / %.0f %s" % [float(Game.state["fuel_ly"]), Game.stat("jump"), Game.t("ly")], UiKit.money(fc),
+		_small(Game.t("refuel"), func(): _refuel(fc), need > 0.05 and int(Game.state["cash"]) >= fc)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+	var dc := int(sv["price_digest_cr"])
+	content.add_child(_row([Game.t("price_digest"), "", UiKit.money(dc), _small(Game.t("buy"), func(): _digest(dc), int(Game.state["cash"]) >= dc)], w,
+		[UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+	content.add_child(UiKit.label("Сводка покажет цены всех систем в пределах 12 св. лет на карте галактики." if ru else
+		"The digest shows prices of all systems within 12 ly on the galaxy map.", 16, UiKit.DIM))
+
+
+func _repair(c: int) -> void:
+	Game.add_cash(-c)
+	Game.state["hull"] = Game.stat("hull")
+	World.inst.player.refresh_stats()
+	Sfx.play("ui_buy")
+
+
+func _refuel(c: int) -> void:
+	Game.add_cash(-c)
+	Game.state["fuel_ly"] = Game.stat("jump")
+	Sfx.play("ui_buy")
+
+
+func _digest(c: int) -> void:
+	Game.add_cash(-c)
+	var sid := int(Game.state["system"])
+	for s in Game.galaxy.get("systems", []):
+		if Game.distance_ly(sid, int(s["id"])) <= 12.0:
+			Game.remember_prices(int(s["id"]))
+	Game.notify("Цены соседей добавлены на карту" if Game.lang() == "ru" else "Neighbour prices added to the map", "good")
+	Sfx.play("ui_buy")
+
+
+# ------------------------------------------------------------------ bank
+func _bank() -> void:
+	var ru := Game.lang() == "ru"
+	content.add_child(UiKit.label(Game.t("bank"), 26, UiKit.ORANGE))
+	content.add_child(UiKit.label(("Галактический банк: деньги на счёте не теряются в плену (выкуп — 30% всех денег, минимум 500 кр).") if ru else
+		"Galactic bank: money in the bank is safe if you are captured (ransom is 30% of all money, at least 500 cr).", 17, UiKit.DIM))
+	var w := [330, 300]
+	content.add_child(_row([Game.t("cash"), UiKit.money(int(Game.state["cash"]))], w, [UiKit.TEXT, UiKit.TEAL]))
+	content.add_child(_row([Game.t("bank"), UiKit.money(int(Game.state["bank"]))], w, [UiKit.TEXT, UiKit.TEAL]))
+	var h := UiKit.hbox(8)
+	for amt in [1000, 10000]:
+		h.add_child(_small("%s %d" % [Game.t("deposit"), amt], func(): _move(amt), int(Game.state["cash"]) >= amt))
+	h.add_child(_small(Game.t("deposit") + " " + Game.t("all"), func(): _move(int(Game.state["cash"])), int(Game.state["cash"]) > 0))
+	content.add_child(h)
+	var h2 := UiKit.hbox(8)
+	for amt in [1000, 10000]:
+		h2.add_child(_small("%s %d" % [Game.t("withdraw"), amt], func(): _move(-amt), int(Game.state["bank"]) >= amt))
+	h2.add_child(_small(Game.t("withdraw") + " " + Game.t("all"), func(): _move(-int(Game.state["bank"])), int(Game.state["bank"]) > 0))
+	content.add_child(h2)
+
+
+func _move(v: int) -> void:
+	Game.state["cash"] = int(Game.state["cash"]) - v
+	Game.state["bank"] = int(Game.state["bank"]) + v
+	Game.money_changed.emit()
+
+
+# ------------------------------------------------------------------ bounties & ranks
+func _bounties() -> void:
+	var ru := Game.lang() == "ru"
+	content.add_child(UiKit.label(Game.t("bounties"), 26, UiKit.ORANGE))
+	var w := [330, 300]
+	content.add_child(_row([Game.t("rank_combat"), Game.combat_rank()], w, [UiKit.TEXT, UiKit.TEAL]))
+	content.add_child(_row([Game.t("rank_trade"), Game.trade_rank()], w, [UiKit.TEXT, UiKit.TEAL]))
+	content.add_child(_row(["Сбито пиратов" if ru else "Pirates destroyed", str(Game.state.get("kills", 0))], w, [UiKit.TEXT, UiKit.TEAL]))
+	content.add_child(_row(["Прибыль от торговли" if ru else "Trade profit", UiKit.money(int(Game.state.get("trade_profit", 0)))], w, [UiKit.TEXT, UiKit.TEAL]))
+	content.add_child(_row(["Посещено систем" if ru else "Systems visited", "%d / %d" % [Game.state["visited"].size(), Game.galaxy["systems"].size()]], w, [UiKit.TEXT, UiKit.TEAL]))
+	content.add_child(_row(["Попаданий в плен" if ru else "Times captured", str(Game.state.get("deaths", 0))], w, [UiKit.TEXT, UiKit.TEAL]))
+	content.add_child(UiKit.label(("Награды за пиратов: «Корыто» 900, «Рейдер» 2200, «Перехватчик» 4500 кр (на окраинах ×1.2, в диком космосе ×1.5). Выплачиваются при стыковке." if ru else
+		"Pirate bounties: Hulk 900, Raider 2200, Interceptor 4500 cr (frontier x1.2, wild x1.5). Paid when you dock."), 16, UiKit.DIM))
+	var tp := TextureRect.new()
+	tp.texture = load("res://assets/ui/portraits/police.jpg")
+	tp.custom_minimum_size = Vector2(160, 160)
+	tp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	content.add_child(tp)

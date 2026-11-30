@@ -1,0 +1,290 @@
+extends Node
+## --autotest: plays through the core loop and every system, writes renders/game/at_*.png and autotest.log.
+## godot --path . -- --autotest --fresh   (add --touch / --lang=en for those variants)
+
+var main: Main
+var log_lines: PackedStringArray = []
+var fails := 0
+var out := ""
+
+
+func _ready() -> void:
+	main = get_parent()
+	out = ProjectSettings.globalize_path("res://renders/game/")
+	DirAccess.make_dir_recursive_absolute(out)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func say(s: String) -> void:
+	print("AUTOTEST ", s)
+	log_lines.append(s)
+
+
+func check(cond: bool, what: String) -> void:
+	if cond:
+		say("PASS " + what)
+	else:
+		fails += 1
+		say("FAIL " + what)
+
+
+func shot(n: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(out + "at_%s.png" % n)
+	say("shot %s fps=%d draw_calls=%d" % [n, Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s, true, false, true).timeout
+
+
+func until(cond: Callable, timeout: float, step := 0.2) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await wait(step)
+		t += step
+	return false
+
+
+func w() -> World:
+	return main.world
+
+
+func p() -> PlayerShip:
+	return main.world.player
+
+
+func face(target: Vector3) -> void:
+	var pl := p()
+	pl.global_basis = Basis.looking_at((target - pl.global_position).normalized(), Vector3.UP)
+
+
+func teleport_true(tp: Vector3, look_true: Vector3) -> void:
+	var pl := p()
+	pl.global_position = w().to_global_from_true(tp)
+	w().recenter(true)
+	face(w().to_global_from_true(look_true))
+	pl.velocity = Vector3.ZERO
+
+
+## Drive the player to kill `t`: keep the nose on the lead point, fire when roughly aligned.
+func fight(t: Node3D, timeout: float) -> bool:
+	var pl := p()
+	pl.auto_input = true
+	var tt := 0.0
+	while tt < timeout:
+		if not is_instance_valid(t) or (t as Ship).dead:
+			pl.touch["fire"] = false
+			pl.auto_input = false
+			return true
+		pl.target = t
+		var d := pl.global_position.distance_to(t.global_position)
+		if d > 1200.0:
+			pl.global_position = t.global_position - (t.global_position - pl.global_position).normalized() * 700.0
+		var lead := Ship.lead_point(pl.global_position, pl.velocity, t, 1700.0)
+		face(lead)
+		pl.throttle_target = 0.25
+		pl.touch["fire"] = true
+		if pl.locked and pl.missiles > 0 and randf() < 0.05:
+			pl.launch_missile()
+		pl.shield = pl.max_shield     # keep the test player alive while it shoots
+		pl.hull = maxf(pl.hull, pl.max_hull * 0.5)
+		await wait(0.1)
+		tt += 0.1
+	pl.touch["fire"] = false
+	pl.auto_input = false
+	return false
+
+
+func _docktest() -> void:
+	await wait(1.0)
+	main.launch()
+	await wait(4.0)
+	var st := w().stations[0]
+	teleport_true(w().true_pos(st) + st.axis_out() * 6000.0 + Vector3(800, 300, 0), w().true_pos(st))
+	Game.state["upgrades"]["docking_computer"] = 1
+	p().request_dock()
+	for i in 90:
+		await wait(1.0)
+		var pl := p()
+		var mouth := st.slot_transform().origin
+		var rel := pl.global_position - mouth
+		var along := rel.dot(st.axis_out())
+		var off := (rel - st.axis_out() * along).length()
+		say("t=%d ap=%s along=%.0f off=%.0f d_app=%.0f spd=%.0f thr=%.2f docked=%s zone=%s" % [i, pl.autopilot, along, off,
+			pl.global_position.distance_to(st.approach_point(1800.0)), pl.speed(), pl.throttle_target, w().docked_at != null, st.in_dock_zone(pl.global_position)])
+		if w().docked_at != null:
+			break
+	get_tree().quit()
+
+
+func _run() -> void:
+	if Game.has_arg("--docktest"):
+		await _docktest()
+		return
+	var t0 := Time.get_ticks_msec()
+	say("start lang=%s touch=%s quality_low=%s" % [Game.lang(), Game.use_touch(), Game.low_quality()])
+	await wait(1.5)
+	# ---- 1. docked at Helios: station UI, market, shipyard
+	check(w().docked_at != null and w().sys_id == 0, "start docked at Helios")
+	check(main.station_ui.visible, "station UI visible")
+	await shot("01_market")
+	var cash0 := int(Game.state["cash"])
+	var bought := Game.buy("iron", 2)
+	check(bought == 2 and int(Game.state["cash"]) < cash0, "buy 2 t iron")
+	check(Game.sell("iron", 2) == 2, "sell iron back")
+	main.station_ui.show_tab("shipyard")
+	await shot("02_shipyard")
+	Game.add_cash(60000)
+	for id in ["missiles", "docking_computer", "laser"]:
+		var lv := Game.upgrade_level(id)
+		main.station_ui._buy_upgrade(id, int(Game.upgrades_by_id[id]["levels"][lv + 1]["price"]))
+		check(Game.upgrade_level(id) == lv + 1, "upgrade " + id)
+	main.station_ui._buy_missile(450)
+	main.station_ui._buy_missile(450)
+	check(int(Game.state["missiles"]) == 2, "buy 2 missiles")
+	main.station_ui.show_tab("services")
+	await shot("03_services")
+	main.station_ui.show_tab("market")
+	# ---- 2. launch
+	main.launch()
+	await wait(4.5)
+	check(w().docked_at == null, "launched")
+	check(p().global_position.distance_to(w().stations[0].global_position) > 150.0, "left the hangar")
+	await shot("04_launch")
+	await until(func(): return str(Game.state["tutorial"]) != "undock", 6.0)
+	if str(Game.state["tutorial"]) == "undock":
+		teleport_true(w().true_pos(w().stations[0]) + w().stations[0].axis_out() * 1200.0, w().markers["tutorial_beacon"])
+		await wait(0.5)
+	check(str(Game.state["tutorial"]) == "beacon", "tutorial: undock done")
+	# ---- 3. beacon + training drone
+	var b: Vector3 = w().markers["tutorial_beacon"]
+	teleport_true(b - (b - w().true_pos(w().stations[0])).normalized() * 1200.0, b)
+	await until(func(): return str(Game.state["tutorial"]) == "target", 5.0)
+	check(str(Game.state["tutorial"]) == "target", "tutorial: beacon reached")
+	await wait(0.5)
+	check(w().tutorial_drone != null, "training drone spawned")
+	if w().tutorial_drone:
+		teleport_true(w().true_pos(w().tutorial_drone) - Vector3(0, 0, 500), w().true_pos(w().tutorial_drone))
+		await wait(0.3)
+		await shot("05_drone")
+		check(await fight(w().tutorial_drone, 40.0), "training drone destroyed")
+	check(str(Game.state["tutorial"]) == "jump", "tutorial: target done")
+	# ---- 4. hyperjump to Kordit
+	Game.state["jump_target"] = 1
+	main.open_map(true)
+	await wait(0.6)
+	await shot("06_galaxy_map")
+	main.close_map()
+	teleport_true(w().true_pos(w().stations[0]) + w().stations[0].axis_out() * 15000.0, w().true_pos(w().stations[0]) + w().stations[0].axis_out() * 30000.0)
+	await wait(0.3)
+	check(w().start_jump(1), "jump charge started")
+	await wait(2.5)
+	await shot("07_jump_charge")
+	await until(func(): return w().in_tunnel, 4.0)
+	await wait(0.6)
+	await shot("08_hyperspace")
+	await until(func(): return w().sys_id == 1 and not w().in_tunnel, 10.0)
+	check(w().sys_id == 1, "arrived in Kordit")
+	check(str(Game.state["tutorial"]) == "sell", "tutorial: jump done")
+	await wait(1.5)
+	await shot("09_kordit_arrival")
+	# ---- 5. pirates
+	Game.state["tutorial_done"] = true   # allow pirates for the test (tutorial resumes below)
+	w().spawn_pirates(false)
+	await wait(1.0)
+	var pirates: Array = []
+	for s in w().ships:
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			pirates.append(s)
+	check(pirates.size() > 0, "pirates spawned (%d)" % pirates.size())
+	if not pirates.is_empty():
+		var pr: Node3D = pirates[0]
+		teleport_true(w().true_pos(pr) - (w().true_pos(pr) - w().true_pos(p())).normalized() * -600.0, w().true_pos(pr))
+		face(pr.global_position)
+		await wait(1.0)
+		p().target = pr
+		await wait(1.2)
+		await shot("10_combat")
+		var kills0 := int(Game.state["kills"])
+		for prt in pirates:
+			await fight(prt, 45.0)
+		check(int(Game.state["kills"]) > kills0, "pirates destroyed (%d kills)" % (int(Game.state["kills"]) - kills0))
+		check(int(Game.state["pending_bounty"]) > 0, "bounty pending")
+		await wait(0.5)
+		await shot("11_explosion")
+	# ---- 6. loot
+	await wait(0.5)
+	if not w().loot.is_empty():
+		var lt: Loot = w().loot[0]
+		var c0 := Game.cargo_used()
+		teleport_true(w().true_pos(lt) + Vector3(0, 0, 20), w().true_pos(lt))
+		await wait(0.5)
+		check(Game.cargo_used() > c0, "loot scooped")
+	else:
+		say("no loot dropped (random)")
+	# ---- 7. docking computer to Kordit Deep Works
+	Game.state["tutorial_done"] = false
+	var st := w().stations[0]
+	teleport_true(w().true_pos(st) + st.axis_out() * 6000.0 + Vector3(800, 300, 0), w().true_pos(st))
+	await wait(0.3)
+	p().request_dock()
+	check(p().autopilot == "dock", "docking computer engaged")
+	await wait(6.0)
+	await shot("12_docking_approach")
+	var ok := await until(func(): return w().docked_at != null, 90.0, 0.5)
+	check(ok, "docked by computer")
+	if not ok:
+		w().dock(st)
+	await wait(1.0)
+	check(int(Game.state["pending_bounty"]) == 0, "bounty paid on docking")
+	# ---- 8. sell machinery -> tutorial done
+	Game.sell("machinery", 99)
+	await wait(0.3)
+	check(bool(Game.state.get("tutorial_done", false)), "tutorial complete after selling machinery")
+	main.station_ui.show_tab("market")
+	await shot("13_kordit_market")
+	main.station_ui.show_tab("bounties")
+	await shot("14_ranks")
+	# ---- 9. save / load
+	var cash_s := int(Game.state["cash"])
+	Game.save_game()
+	Game.state["cash"] = 1
+	check(Game.load_game() and int(Game.state["cash"]) == cash_s, "save/load keeps cash")
+	# ---- 10. defeat -> captured
+	main.launch()
+	await wait(4.0)
+	var money0 := int(Game.state["cash"]) + int(Game.state["bank"])
+	p().shield = 0
+	p().take_damage(99999, null, p().global_position)
+	await wait(3.0)
+	await shot("15_captured")
+	check(main.state == "captured", "captured screen")
+	check(int(Game.state["cash"]) + int(Game.state["bank"]) < money0, "ransom paid")
+	check(Game.upgrade_level("laser") == 0, "ship and upgrades lost")
+	if main.overlay:
+		var btns := main.overlay.find_children("*", "Button", true, false)
+		(btns[-1] as Button).pressed.emit()
+	await wait(1.5)
+	check(w().docked_at != null, "respawned docked")
+	# ---- 11. pause + settings + title
+	main.launch()
+	await wait(4.0)
+	main.open_pause()
+	await wait(0.4)
+	await shot("16_pause")
+	main._resume()
+	await wait(0.3)
+	main.show_title()
+	await wait(1.0)
+	await shot("17_title")
+	say("DONE fails=%d time=%.0fs" % [fails, (Time.get_ticks_msec() - t0) / 1000.0])
+	var f := FileAccess.open(out + "autotest.log", FileAccess.WRITE)
+	if f:
+		f.store_string("\n".join(log_lines))
+	get_tree().quit(1 if fails > 0 else 0)

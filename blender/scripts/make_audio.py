@@ -1,0 +1,192 @@
+"""Procedural sound effects and ambient music (numpy -> 16-bit WAV, 44.1 kHz mono). No downloaded assets.
+
+Run: python blender/scripts/make_audio.py  -> assets/audio/*.wav
+"""
+import os
+import wave
+import numpy as np
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+OUT = os.path.join(ROOT, "assets", "audio")
+SR = 44100
+rng = np.random.default_rng(3)
+
+
+def t_(sec):
+    return np.arange(int(SR * sec)) / SR
+
+
+def env(n, a=0.005, d=0.2, s=0.0, r=0.1, sus_t=0.0):
+    t = np.arange(n) / SR
+    e = np.zeros(n)
+    e[t < a] = t[t < a] / a
+    m = (t >= a) & (t < a + d)
+    e[m] = 1 - (1 - s) * (t[m] - a) / d
+    m2 = (t >= a + d) & (t < a + d + sus_t)
+    e[m2] = s
+    m3 = t >= a + d + sus_t
+    e[m3] = s * np.exp(-(t[m3] - a - d - sus_t) / max(r, 1e-3))
+    return e
+
+
+def noise(n):
+    return rng.uniform(-1, 1, n)
+
+
+def lowpass(x, cutoff):
+    a = np.exp(-2 * np.pi * cutoff / SR)
+    y = np.zeros_like(x)
+    acc = 0.0
+    for i in range(len(x)):
+        acc = (1 - a) * x[i] + a * acc
+        y[i] = acc
+    return y
+
+
+def lp_fast(x, k):
+    """moving-average low-pass (fast, for long buffers)"""
+    c = np.cumsum(np.concatenate([[0], x]))
+    y = (c[k:] - c[:-k]) / k
+    return np.concatenate([y, np.full(k - 1, y[-1])])
+
+
+def sweep(f0, f1, sec, shape="sin"):
+    t = t_(sec)
+    f = f0 * (f1 / f0) ** (t / sec)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    if shape == "saw":
+        return 2 * ((ph / (2 * np.pi)) % 1) - 1
+    if shape == "sq":
+        return np.sign(np.sin(ph))
+    return np.sin(ph)
+
+
+def save(name, x, gain=0.9):
+    x = np.asarray(x, np.float64)
+    x = x / (np.max(np.abs(x)) + 1e-9) * gain
+    os.makedirs(OUT, exist_ok=True)
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((x * 32767).astype(np.int16).tobytes())
+    print("saved", name, round(len(x) / SR, 2), "s")
+
+
+def loop_fade(x, fade=0.05):
+    """make a seamless loop by crossfading the tail into the head"""
+    n = int(SR * fade)
+    head, tail = x[:n].copy(), x[-n:]
+    w = np.linspace(0, 1, n)
+    x = x[:-n].copy()
+    x[:n] = head * w + tail * (1 - w)
+    return x
+
+
+def sfx():
+    s = sweep(1800, 300, 0.18, "saw") * env(len(t_(0.18)), 0.002, 0.16)
+    save("laser", s + 0.3 * sweep(3600, 600, 0.18) * env(len(t_(0.18)), 0.001, 0.08))
+    s = sweep(1100, 180, 0.22, "sq") * env(len(t_(0.22)), 0.002, 0.2)
+    save("laser_enemy", lowpass(s, 4000), 0.7)
+    n = len(t_(0.9))
+    save("missile", lowpass(noise(n), 2500) * env(n, 0.02, 0.3, 0.5, 0.4, 0.2) + 0.4 * sweep(300, 900, 0.9) * env(n, 0.01, 0.8))
+    n = len(t_(2.2))
+    boom = lowpass(noise(n), 900) * env(n, 0.003, 0.15, 0.6, 0.9, 0.1) + 0.8 * sweep(90, 30, 2.2) * env(n, 0.002, 1.2)
+    save("explosion", boom)
+    n = len(t_(0.8))
+    save("explosion_small", lowpass(noise(n), 1500) * env(n, 0.002, 0.1, 0.4, 0.3))
+    n = len(t_(0.35))
+    save("shield_hit", (sweep(900, 400, 0.35) * 0.6 + lowpass(noise(n), 3000) * 0.5) * env(n, 0.002, 0.3))
+    n = len(t_(0.4))
+    save("hull_hit", (lowpass(noise(n), 700) + 0.7 * sweep(160, 70, 0.4, "sq")) * env(n, 0.001, 0.35))
+    save("lock_beep", np.sin(2 * np.pi * 1320 * t_(0.06)) * env(len(t_(0.06)), 0.002, 0.05), 0.5)
+    tl = t_(0.5)
+    save("lock_on", np.sin(2 * np.pi * np.where(tl < 0.25, 1320, 1760) * tl) * env(len(tl), 0.002, 0.45, 0.6, 0.05, 0.3), 0.55)
+    ta = t_(0.6)
+    save("alarm", np.sign(np.sin(2 * np.pi * 620 * ta)) * (np.sin(2 * np.pi * 3 * ta) > 0) * env(len(ta), 0.01, 0.5, 0.8, 0.05, 0.4), 0.4)
+    save("ui_click", np.sin(2 * np.pi * 900 * t_(0.04)) * env(len(t_(0.04)), 0.001, 0.035), 0.5)
+    save("ui_buy", np.concatenate([np.sin(2 * np.pi * 880 * t_(0.06)), np.sin(2 * np.pi * 1320 * t_(0.09))]) * env(len(t_(0.15)), 0.002, 0.14), 0.5)
+    save("ui_sell", np.concatenate([np.sin(2 * np.pi * 1320 * t_(0.06)), np.sin(2 * np.pi * 1760 * t_(0.12))]) * env(len(t_(0.18)), 0.002, 0.17), 0.5)
+    n = len(t_(1.2))
+    save("dock", (lowpass(noise(n), 400) * 0.8 + 0.6 * sweep(120, 60, 1.2, "sq")) * env(n, 0.01, 0.3, 0.3, 0.5, 0.3) + 0.5 * np.sin(2 * np.pi * 440 * t_(1.2)) * env(n, 0.6, 0.3), 0.8)
+    n = len(t_(1.5))
+    save("undock", lowpass(noise(n), 600) * env(n, 0.3, 0.6, 0.3, 0.4) + 0.4 * sweep(80, 200, 1.5) * env(n, 0.2, 1.2), 0.8)
+    n = len(t_(4.0))
+    ch = sweep(80, 900, 4.0, "saw") * np.linspace(0.2, 1, n) + 0.3 * lowpass(noise(n), 2000) * np.linspace(0, 1, n)
+    save("jump_charge", lowpass(ch, 3000) * env(n, 0.3, 3.6, 1.0, 0.1), 0.75)
+    n = len(t_(2.5))
+    save("jump", (lowpass(noise(n), 5000) + 0.8 * sweep(1500, 60, 2.5)) * env(n, 0.005, 2.4), 0.9)
+    n = len(t_(1.0))
+    save("cruise_on", sweep(200, 1200, 1.0) * env(n, 0.05, 0.9) + 0.3 * lowpass(noise(n), 3000) * env(n, 0.3, 0.7))
+    save("pickup", np.concatenate([np.sin(2 * np.pi * f * t_(0.07)) for f in (660, 880, 1320)]) * env(len(t_(0.21)), 0.002, 0.2), 0.5)
+    save("warning", np.sin(2 * np.pi * 440 * t_(0.25)) * env(len(t_(0.25)), 0.005, 0.2), 0.5)
+    # loops
+    tl = t_(4.0)
+    hum = (0.5 * np.sin(2 * np.pi * 55 * tl) + 0.3 * np.sin(2 * np.pi * 110.5 * tl) + 0.15 * np.sin(2 * np.pi * 220.3 * tl)
+           + 0.35 * lp_fast(noise(len(tl)), 40))
+    save("engine_loop", loop_fade(hum), 0.6)
+    whoosh = lp_fast(noise(len(tl)), 6) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.5 * tl)) + 0.2 * np.sin(2 * np.pi * 180 * tl)
+    save("cruise_loop", loop_fade(whoosh), 0.6)
+
+
+def pad(freqs, sec, detune=0.3, bright=0.3):
+    t = t_(sec)
+    x = np.zeros_like(t)
+    for f in freqs:
+        for d in (-detune, 0, detune):
+            ph = 2 * np.pi * (f + d) * t
+            x += np.sin(ph) + bright * np.sin(2 * ph) * 0.5
+    return x
+
+
+def music():
+    # menu / flight: slow ambient pads over a minor progression, gentle arpeggio
+    bpm_sec = 4.0
+    prog = [(110.0, 130.81, 164.81), (87.31, 110.0, 130.81), (98.0, 123.47, 146.83), (82.41, 103.83, 123.47)]
+    for name, arp, bright, bars in (("music_menu", False, 0.2, 2), ("music_flight", True, 0.35, 2)):
+        parts = []
+        for rep in range(bars):
+            for ch in prog:
+                n = len(t_(bpm_sec * 2))
+                p = pad(ch, bpm_sec * 2, 0.25, bright) * env(n, 1.5, 1.0, 0.8, 1.5, 4.5)
+                if arp:
+                    a = np.zeros(n)
+                    step = int(SR * 0.25)
+                    notes = [ch[0] * 2, ch[1] * 2, ch[2] * 2, ch[1] * 4]
+                    for k in range(n // step):
+                        f = notes[k % 4]
+                        seg = np.sin(2 * np.pi * f * t_(0.25)) * env(step, 0.005, 0.22)
+                        a[k * step:(k + 1) * step] += seg[:step] * 0.25
+                    p = p + a * 6
+                parts.append(p)
+        x = np.concatenate(parts)
+        x = x + 0.15 * lp_fast(noise(len(x)), 200)
+        save(name, loop_fade(x, 1.0), 0.55)
+    # combat: driving pulse in A minor
+    sec = 32.0
+    t = t_(sec)
+    bass_notes = [55.0, 55.0, 65.41, 49.0]
+    bass = np.zeros_like(t)
+    beat = int(SR * 0.25)
+    for k in range(len(t) // beat):
+        f = bass_notes[(k // 16) % 4]
+        seg = np.sign(np.sin(2 * np.pi * f * t_(0.25))) * env(beat, 0.003, 0.2)
+        bass[k * beat:(k + 1) * beat] = seg[:beat]
+    kick = np.zeros_like(t)
+    for k in range(len(t) // (beat * 2)):
+        n = int(SR * 0.2)
+        seg = np.sin(2 * np.pi * np.linspace(120, 40, n) * t_(0.2)) * env(n, 0.001, 0.18)
+        kick[k * beat * 2:k * beat * 2 + n] += seg
+    hat = np.zeros_like(t)
+    for k in range(len(t) // beat):
+        n = int(SR * 0.05)
+        hat[k * beat + beat // 2:k * beat + beat // 2 + n] += noise(n) * env(n, 0.001, 0.04) * 0.3
+    padx = pad((220.0, 261.63, 329.63), sec, 0.4, 0.4) * 0.12
+    x = lowpass(bass, 600) * 0.6 + kick * 0.9 + hat + padx
+    save("music_combat", loop_fade(x, 0.5), 0.6)
+
+
+if __name__ == "__main__":
+    sfx()
+    music()
+    print("DONE")

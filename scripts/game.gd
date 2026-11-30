@@ -1,0 +1,510 @@
+extends Node
+## Autoload "Game": data tables (JSON from Blender tasks 3-4), player state, live market, save/load,
+## settings, input map (built in code) and UI strings (ru/en).
+
+const SAVE_PATH := "user://save.json"
+const SETTINGS_PATH := "user://settings.json"
+const LEVELS := "res://assets/levels/"
+
+signal money_changed
+signal cargo_changed
+signal message(text: String, kind: String)
+
+# ------------------------------------------------------------------ static data
+var galaxy: Dictionary = {}
+var economy: Dictionary = {}
+var ai: Dictionary = {}
+var tutorial_data: Dictionary = {}
+var goods_by_id: Dictionary = {}
+var upgrades_by_id: Dictionary = {}
+var _systems_cache: Dictionary = {}
+
+## Base ship stats (ships_list.md). Upgrades override some of them for the player.
+const SHIPS := {
+	"sparrow": {"name_ru": "Воробей", "name_en": "Sparrow", "speed": 220.0, "turn": Vector3(70, 45, 110), "shield": 100.0,
+		"hull": 100.0, "energy": 100.0, "regen": 12.0, "cargo": 20, "lasers": 1, "laser_dmg": 9.0, "missiles": 0, "jump": 10.0, "length": 14.0},
+	"police": {"name_ru": "Патруль", "name_en": "Police", "speed": 240.0, "turn": Vector3(75, 50, 120), "shield": 220.0,
+		"hull": 220.0, "energy": 150.0, "regen": 16.0, "cargo": 0, "lasers": 2, "laser_dmg": 9.0, "missiles": 4, "length": 20.0},
+	"pirate_hulk": {"name_ru": "Корыто", "name_en": "Hulk", "speed": 150.0, "turn": Vector3(40, 30, 60), "shield": 60.0,
+		"hull": 220.0, "energy": 80.0, "regen": 8.0, "cargo": 30, "lasers": 2, "laser_dmg": 6.0, "missiles": 0, "length": 22.0},
+	"pirate_raider": {"name_ru": "Рейдер", "name_en": "Raider", "speed": 210.0, "turn": Vector3(65, 45, 100), "shield": 120.0,
+		"hull": 140.0, "energy": 110.0, "regen": 12.0, "cargo": 15, "lasers": 4, "laser_dmg": 5.0, "missiles": 4, "length": 18.0},
+	"pirate_interceptor": {"name_ru": "Перехватчик", "name_en": "Interceptor", "speed": 280.0, "turn": Vector3(95, 60, 160),
+		"shield": 160.0, "hull": 120.0, "energy": 140.0, "regen": 18.0, "cargo": 8, "lasers": 2, "laser_dmg": 10.0, "missiles": 2, "length": 16.0},
+	"drone": {"name_ru": "Учебный дрон", "name_en": "Training drone", "model": "res://assets/props/training_drone.gltf", "speed": 60.0,
+		"turn": Vector3(40, 40, 40), "shield": 0.0, "hull": 40.0, "energy": 10.0, "regen": 1.0, "cargo": 0, "lasers": 0,
+		"laser_dmg": 0.0, "missiles": 0, "length": 7.0},
+	"trader": {"name_ru": "Грузовик", "name_en": "Freighter", "speed": 120.0, "turn": Vector3(20, 15, 30), "shield": 200.0,
+		"hull": 500.0, "energy": 120.0, "regen": 10.0, "cargo": 400, "lasers": 0, "laser_dmg": 0.0, "missiles": 0, "length": 60.0},
+}
+
+# ------------------------------------------------------------------ player state (saved)
+var state: Dictionary = {}
+var settings: Dictionary = {
+	"lang": "", "music": 0.6, "sfx": 0.8, "sensitivity": 1.0, "invert_y": false, "gyro": true,
+	"quality": "auto", "touch": "auto", "aim_assist": true,
+}
+var market_offsets: Dictionary = {}   # "sys:good" -> offset (live price shift)
+var play_time := 0.0
+var cmdline: PackedStringArray = []
+
+
+func _init() -> void:
+	cmdline = OS.get_cmdline_user_args()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	galaxy = _load_json(LEVELS + "galaxy.json")
+	economy = _load_json(LEVELS + "economy.json")
+	ai = _load_json(LEVELS + "ai.json")
+	tutorial_data = _load_json(LEVELS + "tutorial.json")
+	for g in economy.get("goods", []):
+		goods_by_id[g["id"]] = g
+	for u in economy.get("upgrades", []):
+		upgrades_by_id[u["id"]] = u
+	_load_settings()
+	_build_input_map()
+	if has_arg("--fresh") or not load_game():
+		new_game()
+
+
+func has_arg(a: String) -> bool:
+	return cmdline.has(a)
+
+
+func arg_value(prefix: String, def: String = "") -> String:
+	for a in cmdline:
+		if a.begins_with(prefix + "="):
+			return a.substr(prefix.length() + 1)
+	return def
+
+
+func _load_json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("missing " + path)
+		return {}
+	var d = JSON.parse_string(f.get_as_text())
+	return d if d is Dictionary else {}
+
+
+func system_data(id: int) -> Dictionary:
+	if not _systems_cache.has(id):
+		_systems_cache[id] = _load_json(LEVELS + "system_%d.json" % id)
+	return _systems_cache[id]
+
+
+func system_brief(id: int) -> Dictionary:
+	for s in galaxy.get("systems", []):
+		if int(s["id"]) == id:
+			return s
+	return {}
+
+
+func sys_name(id: int) -> String:
+	var s := system_brief(id)
+	return str(s.get("name_ru" if lang() == "ru" else "name_en", "?"))
+
+
+func name_of(d: Dictionary) -> String:
+	return str(d.get("name_ru" if lang() == "ru" else "name_en", d.get("name_en", "?")))
+
+
+func distance_ly(a: int, b: int) -> float:
+	var pa: Array = system_brief(a).get("map_pos", [0, 0])
+	var pb: Array = system_brief(b).get("map_pos", [0, 0])
+	return Vector2(pa[0], pa[1]).distance_to(Vector2(pb[0], pb[1]))
+
+
+# ------------------------------------------------------------------ new game / derived stats
+func new_game() -> void:
+	var st: Dictionary = economy.get("start", {})
+	state = {
+		"version": 1, "system": int(st.get("system", 0)), "station": int(st.get("station", 0)), "docked": true,
+		"ship": "sparrow", "cash": int(st.get("cash", 1500)), "bank": int(st.get("bank", 0)),
+		"cargo": {}, "upgrades": {}, "missiles": 0, "hull": 100.0, "fuel_ly": 10.0,
+		"kills": 0, "kills_by": {}, "trade_profit": 0, "earned": 0, "pending_bounty": 0,
+		"visited": [int(st.get("system", 0))], "known_prices": {}, "tutorial": "undock", "tutorial_done": false,
+		"jump_target": -1, "deaths": 0, "insured": false, "time": 0.0,
+	}
+	for c in st.get("cargo", []):
+		state["cargo"][c[0]] = int(c[1])
+	state["fuel_ly"] = stat("jump")
+	state["hull"] = stat("hull")
+	remember_prices(state["system"])
+
+
+func upgrade_level(id: String) -> int:
+	return int(state.get("upgrades", {}).get(id, 0))
+
+
+func upgrade_value(id: String) -> float:
+	var u: Dictionary = upgrades_by_id.get(id, {})
+	var lv: Array = u.get("levels", [])
+	if lv.is_empty():
+		return 0.0
+	return float(lv[clampi(upgrade_level(id), 0, lv.size() - 1)]["value"])
+
+
+## Player ship stat with upgrades applied.
+func stat(key: String) -> float:
+	var base: Dictionary = SHIPS[state.get("ship", "sparrow")]
+	match key:
+		"speed": return upgrade_value("engine")
+		"turn_mult": return upgrade_value("thrusters")
+		"jump": return upgrade_value("hyperdrive")
+		"shield": return upgrade_value("shields")
+		"hull": return upgrade_value("hull")
+		"energy": return upgrade_value("energy")
+		"laser_mult": return upgrade_value("laser")
+		"cooling": return upgrade_value("cooling")
+		"missile_slots": return upgrade_value("missiles")
+		"cargo": return upgrade_value("cargo")
+		"docking_computer": return upgrade_value("docking_computer")
+		"scanner": return upgrade_value("scanner")
+	return float(base.get(key, 0.0))
+
+
+func cargo_used() -> int:
+	var n := 0
+	for k in state["cargo"]:
+		n += int(state["cargo"][k])
+	return n
+
+
+func cargo_free() -> int:
+	return int(stat("cargo")) - cargo_used()
+
+
+func add_cargo(good: String, t: int) -> int:
+	var add := mini(t, cargo_free())
+	if add <= 0:
+		return 0
+	state["cargo"][good] = int(state["cargo"].get(good, 0)) + add
+	cargo_changed.emit()
+	return add
+
+
+func add_cash(v: int) -> void:
+	state["cash"] = int(state["cash"]) + v
+	if v > 0:
+		state["earned"] = int(state.get("earned", 0)) + v
+	money_changed.emit()
+
+
+# ------------------------------------------------------------------ market (live prices)
+func _osc(sys_id: int, good: String) -> float:
+	var r: Dictionary = economy.get("rules", {}).get("oscillation", {})
+	var amp := float(r.get("amplitude", 0.04))
+	var g: Dictionary = system_data(sys_id).get("market", {}).get("goods", {}).get(good, {})
+	var phase := float(g.get("phase", 0.0))
+	var period := lerpf(float(r.get("period_min_s", 1200)), float(r.get("period_max_s", 2400)), fposmod(phase, 1.0))
+	return 1.0 + amp * sin(TAU * play_time / period + phase)
+
+
+func price(sys_id: int, good: String) -> float:
+	var g: Dictionary = system_data(sys_id).get("market", {}).get("goods", {}).get(good, {})
+	var base := float(g.get("price", goods_by_id.get(good, {}).get("base", 100)))
+	var off := float(market_offsets.get("%d:%s" % [sys_id, good], 0.0))
+	var clamp_r: Dictionary = economy.get("rules", {}).get("clamp", {})
+	var basep := float(goods_by_id.get(good, {}).get("base", base))
+	return clampf(base * _osc(sys_id, good) * (1.0 + off), basep * float(clamp_r.get("min_factor", 0.35)),
+		basep * float(clamp_r.get("max_factor", 2.2)))
+
+
+func buy_price(sys_id: int, good: String) -> int:
+	return int(round(price(sys_id, good) * (1.0 + float(economy.get("rules", {}).get("spread", 0.04)))))
+
+
+func sell_price(sys_id: int, good: String) -> int:
+	return int(round(price(sys_id, good) * (1.0 - float(economy.get("rules", {}).get("spread", 0.04)))))
+
+
+func stock(sys_id: int, good: String) -> int:
+	var g: Dictionary = system_data(sys_id).get("market", {}).get("goods", {}).get(good, {})
+	var key := "stock:%d:%s" % [sys_id, good]
+	return int(market_offsets.get(key, g.get("stock", 0)))
+
+
+func is_illegal(sys_id: int, good: String) -> bool:
+	return bool(system_data(sys_id).get("market", {}).get("goods", {}).get(good, {}).get("illegal", false))
+
+
+func _impact(sys_id: int, good: String, q: int, selling: bool) -> void:
+	var k := float(economy.get("rules", {}).get("trade_impact", {}).get("k", 0.35))
+	var s := float(stock(sys_id, good))
+	var key := "%d:%s" % [sys_id, good]
+	var off := float(market_offsets.get(key, 0.0))
+	if selling:
+		off -= k * q / (s + q)
+		market_offsets["stock:%d:%s" % [sys_id, good]] = int(s) + q
+	else:
+		off += k * q / maxf(s - q, 1.0)
+		market_offsets["stock:%d:%s" % [sys_id, good]] = maxi(int(s) - q, 0)
+	market_offsets[key] = clampf(off, -0.5, 0.5)
+
+
+func buy(good: String, q: int) -> int:
+	var sid: int = state["system"]
+	if is_illegal(sid, good):
+		return 0
+	q = mini(q, mini(stock(sid, good), cargo_free()))
+	var unit := buy_price(sid, good)
+	q = mini(q, int(state["cash"]) / maxi(unit, 1))
+	if q <= 0:
+		return 0
+	add_cash(-unit * q)
+	state["cargo"][good] = int(state["cargo"].get(good, 0)) + q
+	var paid: Dictionary = state.get("paid", {})
+	paid[good] = float(paid.get(good, 0.0)) + unit * q
+	state["paid"] = paid
+	_impact(sid, good, q, false)
+	cargo_changed.emit()
+	Sfx.play("ui_buy")
+	return q
+
+
+func sell(good: String, q: int) -> int:
+	var sid: int = state["system"]
+	var have := int(state["cargo"].get(good, 0))
+	q = mini(q, have)
+	if q <= 0:
+		return 0
+	var unit := sell_price(sid, good)
+	var paid: Dictionary = state.get("paid", {})
+	var avg := float(paid.get(good, 0.0)) / maxf(have, 1)
+	paid[good] = maxf(float(paid.get(good, 0.0)) - avg * q, 0.0)
+	state["paid"] = paid
+	add_cash(unit * q)
+	state["trade_profit"] = int(state.get("trade_profit", 0)) + int(unit * q - avg * q)
+	state["cargo"][good] = have - q
+	if state["cargo"][good] <= 0:
+		state["cargo"].erase(good)
+	_impact(sid, good, q, true)
+	cargo_changed.emit()
+	Sfx.play("ui_sell")
+	return q
+
+
+func tick_market(dt: float) -> void:
+	play_time += dt
+	var hl := float(economy.get("rules", {}).get("recovery", {}).get("half_life_s", 900))
+	var f := pow(0.5, dt / hl)
+	for k in market_offsets.keys():
+		if not str(k).begins_with("stock:"):
+			market_offsets[k] = float(market_offsets[k]) * f
+
+
+func remember_prices(sys_id: int) -> void:
+	var kp: Dictionary = state.get("known_prices", {})
+	var row := {}
+	for g in goods_by_id:
+		row[g] = [buy_price(sys_id, g), sell_price(sys_id, g)]
+	kp[str(sys_id)] = row
+	state["known_prices"] = kp
+
+
+# ------------------------------------------------------------------ ratings (Elite-like)
+const COMBAT_RANKS_RU := ["Безобидный", "Почти безобидный", "Новичок", "Средний", "Выше среднего", "Опытный", "Опасный", "Смертельно опасный", "Элита"]
+const COMBAT_RANKS_EN := ["Harmless", "Mostly Harmless", "Novice", "Competent", "Above Average", "Expert", "Dangerous", "Deadly", "Elite"]
+const TRADE_RANKS_RU := ["Нищий", "Торговец-новичок", "Лавочник", "Купец", "Негоциант", "Брокер", "Магнат", "Тайкун", "Элита"]
+const TRADE_RANKS_EN := ["Penniless", "Peddler", "Dealer", "Merchant", "Broker", "Entrepreneur", "Tycoon", "Magnate", "Elite"]
+
+
+func combat_rank() -> String:
+	var k := int(state.get("kills", 0))
+	var steps := [0, 2, 6, 15, 35, 70, 140, 280, 560]
+	var i := 0
+	for j in steps.size():
+		if k >= steps[j]:
+			i = j
+	return (COMBAT_RANKS_RU if lang() == "ru" else COMBAT_RANKS_EN)[i]
+
+
+func trade_rank() -> String:
+	var p := int(state.get("trade_profit", 0))
+	var steps := [0, 5000, 20000, 60000, 150000, 400000, 1000000, 2500000, 6000000]
+	var i := 0
+	for j in steps.size():
+		if p >= steps[j]:
+			i = j
+	return (TRADE_RANKS_RU if lang() == "ru" else TRADE_RANKS_EN)[i]
+
+
+# ------------------------------------------------------------------ save / load
+func save_game() -> void:
+	state["time"] = play_time
+	var d := {"state": state, "market": market_offsets}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d))
+
+
+func load_game() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var d = JSON.parse_string(f.get_as_text())
+	if not (d is Dictionary) or not d.has("state"):
+		return false
+	state = d["state"]
+	market_offsets = d.get("market", {})
+	play_time = float(state.get("time", 0.0))
+	# JSON numbers come back as floats
+	for k in ["system", "station", "cash", "bank", "kills", "trade_profit", "earned", "pending_bounty", "jump_target", "deaths", "missiles"]:
+		if state.has(k):
+			state[k] = int(state[k])
+	for k in state.get("cargo", {}).keys():
+		state["cargo"][k] = int(state["cargo"][k])
+	for k in state.get("upgrades", {}).keys():
+		state["upgrades"][k] = int(state["upgrades"][k])
+	var v: Array = []
+	for x in state.get("visited", []):
+		v.append(int(x))
+	state["visited"] = v
+	return true
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+func wipe_save() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	market_offsets = {}
+	play_time = 0.0
+	new_game()
+
+
+# ------------------------------------------------------------------ settings
+func _load_settings() -> void:
+	if FileAccess.file_exists(SETTINGS_PATH):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+		if d is Dictionary:
+			for k in d:
+				settings[k] = d[k]
+	if str(settings["lang"]) == "":
+		settings["lang"] = "ru" if OS.get_locale_language() in ["ru", "uk", "be", "kk"] else "en"
+	var al := arg_value("--lang")
+	if al != "":
+		settings["lang"] = al
+
+
+func save_settings() -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(settings))
+
+
+func lang() -> String:
+	return str(settings.get("lang", "ru"))
+
+
+func is_mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
+func use_touch() -> bool:
+	if has_arg("--touch"):
+		return true
+	match str(settings.get("touch", "auto")):
+		"on": return true
+		"off": return false
+	return is_mobile() or DisplayServer.is_touchscreen_available() and OS.has_feature("web") and is_mobile()
+
+
+func low_quality() -> bool:
+	var q := str(settings.get("quality", "auto"))
+	if q == "low":
+		return true
+	if q == "high":
+		return false
+	return OS.has_feature("web") or OS.has_feature("mobile") or RenderingServer.get_video_adapter_name().to_lower().contains("intel")
+
+
+# ------------------------------------------------------------------ input map (built in code)
+func _key(action: String, keys: Array, joy_buttons: Array = [], joy_axes: Array = [], mouse: Array = []) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action, 0.2)
+	for k in keys:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		InputMap.action_add_event(action, e)
+	for b in joy_buttons:
+		var j := InputEventJoypadButton.new()
+		j.button_index = b
+		InputMap.action_add_event(action, j)
+	for ax in joy_axes:
+		var m := InputEventJoypadMotion.new()
+		m.axis = ax[0]
+		m.axis_value = ax[1]
+		InputMap.action_add_event(action, m)
+	for mb in mouse:
+		var me := InputEventMouseButton.new()
+		me.button_index = mb
+		InputMap.action_add_event(action, me)
+
+
+func _build_input_map() -> void:
+	_key("pitch_up", [KEY_UP], [], [[JOY_AXIS_LEFT_Y, 1.0]])
+	_key("pitch_down", [KEY_DOWN], [], [[JOY_AXIS_LEFT_Y, -1.0]])
+	_key("roll_left", [KEY_A, KEY_Q], [], [[JOY_AXIS_LEFT_X, -1.0]])
+	_key("roll_right", [KEY_D, KEY_E], [], [[JOY_AXIS_LEFT_X, 1.0]])
+	_key("yaw_left", [KEY_LEFT], [], [[JOY_AXIS_RIGHT_X, -1.0]])
+	_key("yaw_right", [KEY_RIGHT], [], [[JOY_AXIS_RIGHT_X, 1.0]])
+	_key("throttle_up", [KEY_W, KEY_SHIFT], [JOY_BUTTON_DPAD_UP])
+	_key("throttle_down", [KEY_S, KEY_CTRL], [JOY_BUTTON_DPAD_DOWN])
+	_key("fire", [KEY_SPACE], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]], [MOUSE_BUTTON_LEFT])
+	_key("missile", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER], [], [MOUSE_BUTTON_RIGHT])
+	_key("target", [KEY_T], [JOY_BUTTON_LEFT_SHOULDER])
+	_key("cruise", [KEY_J], [JOY_BUTTON_A])
+	_key("jump", [KEY_H], [JOY_BUTTON_Y])
+	_key("map", [KEY_M, KEY_TAB], [JOY_BUTTON_BACK])
+	_key("dock", [KEY_F], [JOY_BUTTON_X])
+	_key("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START])
+	_key("pip_shields", [KEY_1], [JOY_BUTTON_DPAD_LEFT])
+	_key("pip_engines", [KEY_2], [JOY_BUTTON_DPAD_RIGHT])
+	_key("pip_weapons", [KEY_3], [JOY_BUTTON_B])
+	_key("pip_reset", [KEY_4], [])
+	_key("free_look", [KEY_C], [])
+
+
+# ------------------------------------------------------------------ UI strings
+const STR := {
+	"play": ["ИГРАТЬ", "PLAY"], "continue": ["ПРОДОЛЖИТЬ", "CONTINUE"], "new_game": ["НОВАЯ ИГРА", "NEW GAME"],
+	"settings": ["НАСТРОЙКИ", "SETTINGS"], "exit": ["ВЫХОД", "EXIT"], "back": ["Назад", "Back"],
+	"market": ["Рынок", "Market"], "shipyard": ["Верфь", "Shipyard"], "services": ["Ремонт и топливо", "Repair & fuel"],
+	"bank": ["Банк", "Bank"], "bounties": ["Награды", "Bounties"], "galaxy": ["Карта галактики", "Galaxy map"],
+	"launch": ["ВЗЛЁТ", "LAUNCH"], "buy": ["Купить", "Buy"], "sell": ["Продать", "Sell"], "all": ["Всё", "All"],
+	"cargo": ["Трюм", "Cargo"], "credits": ["кр", "cr"], "cash": ["Наличные", "Cash"], "deposit": ["Положить", "Deposit"],
+	"withdraw": ["Снять", "Withdraw"], "repair": ["Починить корпус", "Repair hull"], "refuel": ["Заправить", "Refuel"],
+	"missiles": ["Ракеты", "Missiles"], "level": ["ур.", "lv."], "max": ["макс.", "max"],
+	"price_digest": ["Купить сводку цен соседей", "Buy neighbour price digest"],
+	"jump_to": ["ПРЫЖОК", "JUMP"], "set_route": ["Проложить прыжок", "Set jump"], "out_of_range": ["Вне дальности прыжка", "Out of jump range"],
+	"docked_at": ["Пристыкован:", "Docked at:"], "shield": ["Щит", "Shield"], "hull": ["Корпус", "Hull"],
+	"energy": ["Энергия", "Energy"], "heat": ["Нагрев", "Heat"], "speed": ["Скорость", "Speed"],
+	"pause": ["ПАУЗА", "PAUSED"], "resume": ["Продолжить", "Resume"], "to_menu": ["В главное меню", "Main menu"],
+	"captured": ["ВЫ В ПЛЕНУ У ПИРАТОВ", "CAPTURED BY PIRATES"], "ransom": ["Выкуп", "Ransom"],
+	"lost_cargo": ["Груз потерян", "Cargo lost"], "lost_ship": ["Корабль потерян", "Ship lost"],
+	"music": ["Музыка", "Music"], "sfx": ["Звуки", "Sound"], "sensitivity": ["Чувствительность", "Sensitivity"],
+	"invert": ["Инверсия по вертикали", "Invert vertical"], "gyro": ["Доводка наклоном (гироскоп)", "Gyro fine aim"],
+	"quality": ["Графика", "Graphics"], "language": ["Язык", "Language"], "touch": ["Экранное управление", "Touch controls"],
+	"aim_assist": ["Помощь в прицеливании", "Aim assist"], "skip_tutorial": ["Пропустить обучение", "Skip tutorial"],
+	"economy": ["Экономика", "Economy"], "security": ["Безопасность", "Security"], "last_prices": ["Последние известные цены", "Last known prices"],
+	"no_prices": ["Цены неизвестны — побывайте там или купите сводку", "Prices unknown - visit or buy a digest"],
+	"distance": ["Расстояние", "Distance"], "ly": ["св. лет", "ly"], "rank_combat": ["Боевой рейтинг", "Combat rank"],
+	"rank_trade": ["Торговый рейтинг", "Trade rank"], "controls": ["Управление", "Controls"],
+}
+
+
+func t(key: String) -> String:
+	var v: Array = STR.get(key, [key, key])
+	return v[0] if lang() == "ru" else v[1]
+
+
+func notify(text: String, kind: String = "info") -> void:
+	message.emit(text, kind)

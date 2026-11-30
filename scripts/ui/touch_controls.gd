@@ -1,0 +1,130 @@
+class_name TouchControls
+extends Control
+## Phone controls: floating stick on the left half (pitch/yaw), FIRE + MISSILE + TARGET + CRUISE + JUMP + DOCK on
+## the right, a vertical throttle slider at the right edge, MAP / PAUSE top-right. Writes into PlayerShip.touch.
+
+signal map_pressed
+signal pause_pressed
+
+var player: PlayerShip
+var _stick_id := -1
+var _stick_c := Vector2.ZERO
+var _stick_v := Vector2.ZERO
+var _thr_id := -1
+var _buttons: Array = []    # [name, rect (fraction of screen), label]
+var _held: Dictionary = {}  # touch index -> button name
+var throttle := 0.5
+
+
+func _ready() -> void:
+	UiKit.full(self)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ru := Game.lang() == "ru"
+	_buttons = [
+		["fire", Rect2(0.80, 0.56, 0.12, 0.2), "ОГОНЬ" if ru else "FIRE"],
+		["missile", Rect2(0.68, 0.64, 0.1, 0.14), "РАКЕТА" if ru else "MISSILE"],
+		["target", Rect2(0.68, 0.48, 0.1, 0.13), "ЦЕЛЬ" if ru else "TARGET"],
+		["cruise", Rect2(0.80, 0.38, 0.12, 0.13), "МАРШ" if ru else "CRUISE"],
+		["jump", Rect2(0.68, 0.33, 0.1, 0.12), "ПРЫЖОК" if ru else "JUMP"],
+		["dock", Rect2(0.56, 0.33, 0.1, 0.12), "СТЫКОВКА" if ru else "DOCK"],
+		["map", Rect2(0.80, 0.03, 0.09, 0.09), "КАРТА" if ru else "MAP"],
+		["pause", Rect2(0.905, 0.03, 0.07, 0.09), "II"],
+	]
+
+
+func _rect(f: Rect2) -> Rect2:
+	return Rect2(f.position * size, f.size * size)
+
+
+func _input(e: InputEvent) -> void:
+	if not visible or player == null:
+		return
+	if e is InputEventScreenTouch:
+		var t := e as InputEventScreenTouch
+		if t.pressed:
+			for b in _buttons:
+				if _rect(b[1]).has_point(t.position):
+					_held[t.index] = b[0]
+					_press(b[0], true)
+					get_viewport().set_input_as_handled()
+					queue_redraw()
+					return
+			if t.position.x > size.x * 0.94 and t.position.y > size.y * 0.2:
+				_thr_id = t.index
+				_set_throttle(t.position.y)
+			elif t.position.x < size.x * 0.5 and _stick_id < 0:
+				_stick_id = t.index
+				_stick_c = t.position
+				_stick_v = Vector2.ZERO
+		else:
+			if _held.has(t.index):
+				_press(_held[t.index], false)
+				_held.erase(t.index)
+			if t.index == _stick_id:
+				_stick_id = -1
+				_stick_v = Vector2.ZERO
+			if t.index == _thr_id:
+				_thr_id = -1
+		queue_redraw()
+	elif e is InputEventScreenDrag:
+		var d := e as InputEventScreenDrag
+		if d.index == _stick_id:
+			var r := size.y * 0.13
+			_stick_v = ((d.position - _stick_c) / r).limit_length(1.0)
+		elif d.index == _thr_id:
+			_set_throttle(d.position.y)
+		queue_redraw()
+
+
+func _set_throttle(y: float) -> void:
+	throttle = clampf(1.0 - (y - size.y * 0.25) / (size.y * 0.6), 0.0, 1.0)
+
+
+func _press(n: String, down: bool) -> void:
+	match n:
+		"fire":
+			player.touch["fire"] = down
+		"missile":
+			if down: player.launch_missile()
+		"target":
+			if down: player.cycle_target()
+		"cruise":
+			if down: player.toggle_cruise()
+		"jump":
+			if down: World.inst.start_jump(int(Game.state.get("jump_target", -1)))
+		"dock":
+			if down: player.request_dock()
+		"map":
+			if down: map_pressed.emit()
+		"pause":
+			if down: pause_pressed.emit()
+
+
+func _process(_dt: float) -> void:
+	if player and is_instance_valid(player):
+		player.touch["stick"] = _stick_v
+		player.touch["throttle"] = throttle
+
+
+func _draw() -> void:
+	var f := ThemeDB.fallback_font
+	for b in _buttons:
+		var r := _rect(b[1])
+		var held := _held.values().has(b[0])
+		var col := UiKit.ORANGE if b[0] == "fire" else UiKit.TEAL
+		draw_rect(r, Color(col, 0.28 if held else 0.12))
+		draw_rect(r, Color(col, 0.8), false, 2.0)
+		draw_string(f, r.position + Vector2(0, r.size.y * 0.5 + 8), b[2], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(clampf(r.size.y * 0.22, 14, 26)), Color(1, 1, 1, 0.9))
+	# throttle slider
+	var tr := Rect2(size.x * 0.95, size.y * 0.25, size.x * 0.03, size.y * 0.6)
+	draw_rect(tr, Color(UiKit.TEAL, 0.12))
+	draw_rect(tr, Color(UiKit.TEAL, 0.7), false, 2.0)
+	draw_rect(Rect2(tr.position.x, tr.end.y - tr.size.y * throttle, tr.size.x, tr.size.y * throttle), Color(UiKit.TEAL, 0.5))
+	# stick
+	if _stick_id >= 0:
+		var r := size.y * 0.13
+		draw_arc(_stick_c, r, 0, TAU, 32, Color(UiKit.TEAL, 0.6), 2.0)
+		draw_circle(_stick_c + _stick_v * r, r * 0.35, Color(UiKit.TEAL, 0.35))
+	else:
+		var c := Vector2(size.x * 0.16, size.y * 0.72)
+		draw_arc(c, size.y * 0.13, 0, TAU, 32, Color(UiKit.TEAL, 0.25), 2.0)

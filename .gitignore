@@ -4,3 +4,4 @@ build/*
 *.blend1
 *.tmp
 export_credentials.cfg
+renders/game/

@@ -1,0 +1,192 @@
+class_name Screens
+extends RefCounted
+## Title, settings, pause and "captured" screens (built in code with UiKit).
+
+
+## Title: the painted concept art with invisible buttons over its PLAY / SETTINGS / EXIT.
+static func title(on_play: Callable, on_new: Callable, on_settings: Callable, on_exit: Callable) -> Control:
+	var root := Control.new()
+	root.theme = UiKit.theme()
+	UiKit.full(root)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	UiKit.full(bg)
+	root.add_child(bg)
+	var tex: Texture2D = load("res://assets/ui/title.jpg")
+	var img := TextureRect.new()
+	img.texture = tex
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	UiKit.full(img)
+	root.add_child(img)
+	# painted button rects in image fractions
+	var rects := {"play": Rect2(0.057, 0.44, 0.29, 0.1), "settings": Rect2(0.06, 0.58, 0.255, 0.092), "exit": Rect2(0.06, 0.71, 0.225, 0.09)}
+	var cbs := {"play": on_play, "settings": on_settings, "exit": on_exit}
+	var btns := {}
+	for k in rects:
+		var b := Button.new()
+		b.flat = true
+		b.focus_mode = Control.FOCUS_ALL
+		var empty := StyleBoxEmpty.new()
+		for st in ["normal", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, empty)
+		var hov := UiKit.panel_style(Color(1, 1, 1, 0.06), Color(1, 0.8, 0.4, 0.8), 2, 10)
+		b.add_theme_stylebox_override("hover", hov)
+		b.add_theme_stylebox_override("focus", hov)
+		var cb: Callable = cbs[k]
+		b.pressed.connect(func():
+			Sfx.play("ui_click")
+			cb.call())
+		root.add_child(b)
+		btns[k] = b
+	var sub := UiKit.label("КОСМИЧЕСКИЕ ПРИКЛЮЧЕНИЯ" if Game.lang() == "ru" else "", 26, Color(1.0, 0.72, 0.3))
+	sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	sub.add_theme_constant_override("outline_size", 8)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(sub)
+	var extra := UiKit.hbox(10)
+	root.add_child(extra)
+	if Game.has_save():
+		extra.add_child(UiKit.button(Game.t("new_game"), on_new, 18))
+	var lang_b := UiKit.button("EN" if Game.lang() == "ru" else "RU", func():
+		Game.settings["lang"] = "en" if Game.lang() == "ru" else "ru"
+		Game.save_settings()
+		root.get_tree().reload_current_scene(), 18)
+	extra.add_child(lang_b)
+	var ver := UiKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "")) + "  ·  © 2026 MaxSoft", 14, UiKit.DIM)
+	root.add_child(ver)
+	var place := func():
+		var vs := root.size
+		var ts := tex.get_size()
+		var s := maxf(vs.x / ts.x, vs.y / ts.y)
+		var drawn := ts * s
+		var off := (vs - drawn) * 0.5
+		for k in rects:
+			var r: Rect2 = rects[k]
+			var b: Button = btns[k]
+			b.position = off + r.position * drawn
+			b.size = r.size * drawn
+		sub.position = off + Vector2(0.07, 0.355) * drawn
+		sub.size = Vector2(0.46 * drawn.x, 40)
+		extra.position = off + Vector2(0.065, 0.83) * drawn
+		ver.position = Vector2(vs.x - 330, vs.y - 30)
+	root.resized.connect(place)
+	root.ready.connect(func(): place.call_deferred())
+	return root
+
+
+static func settings(on_back: Callable) -> Control:
+	var root := _modal()
+	var v := root.get_meta("box") as VBoxContainer
+	var ru := Game.lang() == "ru"
+	v.add_child(UiKit.label(Game.t("settings"), 30, UiKit.ORANGE))
+	for k in [["music", 0.0, 1.0], ["sfx", 0.0, 1.0], ["sensitivity", 0.4, 2.0]]:
+		var h := UiKit.hbox(12)
+		var l := UiKit.label(Game.t(k[0]), 20)
+		l.custom_minimum_size.x = 260
+		h.add_child(l)
+		var s := HSlider.new()
+		s.min_value = k[1]
+		s.max_value = k[2]
+		s.step = 0.05
+		s.value = float(Game.settings.get(k[0], 1.0))
+		s.custom_minimum_size = Vector2(320, 32)
+		var key: String = k[0]
+		s.value_changed.connect(func(val: float):
+			Game.settings[key] = val
+			Sfx.refresh_volume())
+		h.add_child(s)
+		v.add_child(h)
+	for k in ["invert_y", "gyro", "aim_assist"]:
+		var cb := CheckButton.new()
+		cb.text = Game.t({"invert_y": "invert", "gyro": "gyro", "aim_assist": "aim_assist"}[k])
+		cb.button_pressed = bool(Game.settings.get(k, false))
+		cb.add_theme_font_size_override("font_size", 20)
+		var key2: String = k
+		cb.toggled.connect(func(on: bool): Game.settings[key2] = on)
+		v.add_child(cb)
+	for opt in [["touch", ["auto", "on", "off"]], ["quality", ["auto", "low", "high"]], ["lang", ["ru", "en"]]]:
+		var h2 := UiKit.hbox(12)
+		var l2 := UiKit.label(Game.t({"touch": "touch", "quality": "quality", "lang": "language"}[opt[0]]), 20)
+		l2.custom_minimum_size.x = 260
+		h2.add_child(l2)
+		var ob := OptionButton.new()
+		for item in opt[1]:
+			ob.add_item(str(item))
+		ob.selected = maxi(0, (opt[1] as Array).find(str(Game.settings.get(opt[0], opt[1][0]))))
+		var key3: String = opt[0]
+		var items: Array = opt[1]
+		ob.item_selected.connect(func(i: int): Game.settings[key3] = items[i])
+		h2.add_child(ob)
+		v.add_child(h2)
+	var help := UiKit.label(("Управление: мышь — поворот (виртуальный джойстик от центра), W/S — газ, A/D — крен, стрелки — тангаж/рыскание, " +
+		"ЛКМ/Пробел — огонь, ПКМ/R — ракета, T — цель, J — маршевый, H — прыжок, M — карта, F — стыковка, 1/2/3 — энергия в щиты/двигатели/оружие, Esc — пауза.") if ru else
+		("Controls: mouse steers (virtual stick from the centre), W/S throttle, A/D roll, arrows pitch/yaw, LMB/Space fire, RMB/R missile, " +
+		"T target, J cruise, H jump, M map, F dock, 1/2/3 power to shields/engines/weapons, Esc pause."), 15, UiKit.DIM)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size.x = 640
+	v.add_child(help)
+	v.add_child(UiKit.accent_button(Game.t("back"), func():
+		Game.save_settings()
+		on_back.call(), 22))
+	return root
+
+
+static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable, on_skip_tut: Callable) -> Control:
+	var root := _modal()
+	var v := root.get_meta("box") as VBoxContainer
+	v.add_child(UiKit.label(Game.t("pause"), 32, UiKit.ORANGE))
+	v.add_child(UiKit.label("%s: %s   ·   %s: %s" % [Game.t("rank_combat"), Game.combat_rank(), Game.t("rank_trade"), Game.trade_rank()], 18, UiKit.TEAL))
+	v.add_child(UiKit.accent_button(Game.t("resume"), on_resume, 24))
+	v.add_child(UiKit.button(Game.t("settings"), on_settings, 22))
+	if not bool(Game.state.get("tutorial_done", false)):
+		v.add_child(UiKit.button(Game.t("skip_tutorial"), on_skip_tut, 20))
+	v.add_child(UiKit.button(Game.t("to_menu"), on_menu, 22))
+	return root
+
+
+static func captured(ransom: int, cargo_lost: int, on_continue: Callable) -> Control:
+	var root := _modal(Color(0.12, 0.01, 0.01, 0.85))
+	var v := root.get_meta("box") as VBoxContainer
+	var ru := Game.lang() == "ru"
+	var h := UiKit.hbox(18)
+	var tr := TextureRect.new()
+	tr.texture = load("res://assets/ui/portraits/pirate_captain.jpg")
+	tr.custom_minimum_size = Vector2(240, 240)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	h.add_child(tr)
+	var col := UiKit.vbox(8)
+	col.add_child(UiKit.label(Game.t("captured"), 32, UiKit.RED))
+	var say := UiKit.label(("«Хороший кораблик был. Был. Плати — и проваливай на ближайшую станцию».") if ru else
+		"\"Nice little ship you had. Had. Pay up and get lost to the nearest station.\"", 19, UiKit.TEXT)
+	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	say.custom_minimum_size.x = 420
+	col.add_child(say)
+	col.add_child(UiKit.label("%s: %s" % [Game.t("ransom"), UiKit.money(ransom)], 22, UiKit.ORANGE))
+	col.add_child(UiKit.label("%s: %d %s" % [Game.t("lost_cargo"), cargo_lost, "т" if ru else "t"], 20, UiKit.TEXT))
+	col.add_child(UiKit.label(Game.t("lost_ship") + (" — новый «Воробей» ждёт на станции" if ru else " - a new Sparrow waits at the station"), 20, UiKit.TEXT))
+	h.add_child(col)
+	v.add_child(h)
+	v.add_child(UiKit.accent_button(Game.t("continue"), on_continue, 24))
+	return root
+
+
+static func _modal(shade: Color = Color(0, 0.02, 0.05, 0.75)) -> Control:
+	var root := Control.new()
+	root.theme = UiKit.theme()
+	UiKit.full(root)
+	root.process_mode = Node.PROCESS_MODE_ALWAYS
+	var bg := ColorRect.new()
+	bg.color = shade
+	UiKit.full(bg)
+	root.add_child(bg)
+	var cc := CenterContainer.new()
+	UiKit.full(cc)
+	root.add_child(cc)
+	var p := UiKit.panel()
+	cc.add_child(p)
+	var v := UiKit.vbox(12)
+	p.add_child(v)
+	root.set_meta("box", v)
+	return root

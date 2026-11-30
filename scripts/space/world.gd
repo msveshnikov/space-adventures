@@ -1,0 +1,740 @@
+class_name World
+extends Node3D
+## Space: builds a star system from assets/levels/system_<id>.json at runtime and runs it.
+## Floating origin: everything lives under `universe`; when the player drifts > RECENTER m from the
+## global origin, the universe is shifted back. Planets and the star sit in `far` and are placed
+## camera-relative each frame (scaled down past FAR_LIMIT) so depth precision stays fine.
+
+signal docked(station: Station)
+signal undocked
+signal player_died
+signal system_loaded(id: int)
+signal jump_state(state: String, t: float)   # "charging"/"tunnel"/"cancel"
+
+const RECENTER := 3000.0
+const FAR_LIMIT := 70000.0
+const MASS_STATION := 9000.0
+const ENEMY_LOCK := 4000.0
+
+static var inst: World
+
+var sys: Dictionary = {}
+var sys_id := 0
+var universe: Node3D
+var far: Node3D
+var fx: SpaceFx
+var proj: Projectiles
+var player: PlayerShip
+var stations: Array[Station] = []
+var planets: Array[Planet] = []
+var fields: Array[AsteroidField] = []
+var ships: Array = []           # AiShip
+var loot: Array = []            # Loot
+var markers: Dictionary = {}    # id -> true Vector3
+var env: Environment
+var sun: DirectionalLight3D
+var star_sprite: Node3D
+var docked_at: Station = null
+var nav_target: Node3D = null
+var jump_charge := -1.0
+var jump_target := -1
+var _field_t := 0.0
+var _pirate_t := 0.0
+var _pirate_cd := 0.0
+var _police_due := -1.0
+var _trader_respawn: Array = []
+var _combat := 0.0
+var _hyper: MeshInstance3D
+var tutorial_drone: Ship = null
+var in_tunnel := false
+
+
+func _init() -> void:
+	inst = self
+
+
+func _ready() -> void:
+	universe = Node3D.new()
+	universe.name = "Universe"
+	add_child(universe)
+	far = Node3D.new()
+	far.name = "Far"
+	add_child(far)
+	var we := WorldEnvironment.new()
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.16, 0.17, 0.25)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	we.environment = env
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = false
+	add_child(sun)
+
+
+# ------------------------------------------------------------------ build / clear
+func clear_system() -> void:
+	for c in universe.get_children():
+		c.queue_free()
+	for c in far.get_children():
+		c.queue_free()
+	stations.clear()
+	planets.clear()
+	fields.clear()
+	ships.clear()
+	loot.clear()
+	markers.clear()
+	docked_at = null
+	nav_target = null
+	tutorial_drone = null
+	universe.position = Vector3.ZERO
+
+
+func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> void:
+	clear_system()
+	sys_id = id
+	sys = Game.system_data(id)
+	Game.state["system"] = id
+	if not Game.state["visited"].has(id):
+		Game.state["visited"].append(id)
+	Game.remember_prices(id)
+	var low := Game.low_quality()
+	var L: Dictionary = sys["lighting"]
+	var pm := PanoramaSkyMaterial.new()
+	pm.panorama = load("res://assets/textures/" + str(L["sky"]))
+	pm.energy_multiplier = float(L.get("sky_energy", 0.6)) * 1.25
+	env.sky.sky_material = pm
+	env.ambient_light_color = Color(str(L["ambient_color"])).lerp(Color(0.2, 0.22, 0.3), 0.5)
+	sun.light_color = Color(str(L["light_color"]))
+	sun.light_energy = float(L["light_energy"]) * 1.15
+	fx = SpaceFx.new()
+	fx.name = "Fx"
+	universe.add_child(fx)
+	proj = Projectiles.new()
+	proj.name = "Projectiles"
+	universe.add_child(proj)
+	for p in sys["planets"]:
+		var pl := Planet.new()
+		far.add_child(pl)
+		pl.setup(p, low)
+		planets.append(pl)
+	_make_star(L)
+	for s in sys["stations"]:
+		var st := Station.new()
+		universe.add_child(st)
+		st.setup(s)
+		stations.append(st)
+	for f in sys["asteroid_fields"]:
+		var af := AsteroidField.new()
+		universe.add_child(af)
+		af.setup(f, low)
+		fields.append(af)
+	for m in sys["markers"]:
+		var p: Array = m["position"]
+		markers[str(m["id"])] = Vector3(p[0], p[1], p[2])
+	for d in sys.get("population", {}).get("set_dressing", []):
+		_dressing(d)
+	player = PlayerShip.new()
+	player.name = "Player"
+	universe.add_child(player)
+	player.setup_player()
+	match arrive:
+		"docked":
+			_place_docked(stations[clampi(station_idx, 0, stations.size() - 1)])
+		"jump":
+			var jp: Vector3 = markers.get("jump_in", Vector3.ZERO)
+			player.position = jp
+			var to_st := (stations[0].global_position - jp).normalized()
+			player.global_basis = Basis.looking_at(to_st, Vector3.UP)
+			player.velocity = to_st * 120.0
+			player.throttle = 0.5
+			nav_target = stations[0]
+	_spawn_traffic()
+	_spawn_police()
+	_pirate_cd = 25.0
+	_police_due = -1.0
+	recenter(true)
+	update_far(0.0)
+	if arrive == "jump":
+		_arrival_pirates()
+	Sfx.music("music_flight")
+	system_loaded.emit(id)
+	Game.save_game()
+
+
+func _make_star(L: Dictionary) -> void:
+	star_sprite = Node3D.new()
+	far.add_child(star_sprite)
+	for pair in [["sun_glow", 1.0, Color(str(L["light_color"])) * 2.5], ["sun_rays", 3.2, Color(str(L["light_color"])) * 1.4]]:
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(2, 2) * float(pair[1])
+		mi.mesh = q
+		var m := SpaceFx.additive(load("res://assets/textures/fx/%s.png" % pair[0]), pair[2])
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		star_sprite.add_child(mi)
+
+
+func _dressing(d: Dictionary) -> void:
+	var path := "res://assets/" + str(d["model"])
+	if not ResourceLoader.exists(path):
+		return
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	var p: Array = d["position"]
+	n.position = Vector3(p[0], p[1], p[2])
+	var r: Array = d.get("rotation_deg", [0, 0, 0])
+	n.rotation_degrees = Vector3(r[0], r[1], r[2])
+	n.set_meta("spin", float(d.get("spin_deg_s", 0.0)))
+	n.add_to_group("dressing")
+	for sb in n.find_children("*", "StaticBody3D", true, false):
+		(sb as StaticBody3D).collision_layer = 1
+	universe.add_child(n)
+
+
+func _place_docked(st: Station) -> void:
+	docked_at = st
+	Game.state["docked"] = true
+	Game.state["station"] = st.id
+	player.dock_lock(st)
+
+
+# ------------------------------------------------------------------ coordinates
+func true_pos(n: Node3D) -> Vector3:
+	return n.global_position - universe.global_position
+
+
+func to_global_from_true(p: Vector3) -> Vector3:
+	return p + universe.global_position
+
+
+func recenter(force := false) -> void:
+	if player == null:
+		return
+	var p := player.global_position
+	if force or p.length() > RECENTER:
+		universe.global_position -= p
+		if fx:
+			fx.shift(-p)
+
+
+func update_far(dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var cg := cam.global_position
+	var ct := cg - universe.global_position
+	var to_star := (-ct).normalized()
+	sun.global_basis = Basis.looking_at(-to_star, Vector3.UP if absf(to_star.y) < 0.99 else Vector3.RIGHT)
+	for p in planets:
+		p.update_far(cg, ct, to_star, FAR_LIMIT, dt)
+	if star_sprite:
+		var d := ct.length()
+		var s := (FAR_LIMIT * 1.25) / maxf(d, 1.0)
+		star_sprite.global_position = cg + to_star * FAR_LIMIT * 1.25
+		var r := float(sys["lighting"]["star_radius"]) * s * 2.2
+		star_sprite.scale = Vector3.ONE * r
+		star_sprite.look_at(cg, cam.global_basis.y)
+
+
+# ------------------------------------------------------------------ main loop
+func _physics_process(dt: float) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	recenter()
+	_field_t -= dt
+	if _field_t <= 0.0:
+		_field_t = 0.3
+		for f in fields:
+			f.update_near(player.global_position)
+	for n in get_tree().get_nodes_in_group("dressing"):
+		var sp := float((n as Node).get_meta("spin", 0.0))
+		if sp != 0.0:
+			(n as Node3D).rotate_y(deg_to_rad(sp) * dt)
+	if docked_at == null and not in_tunnel and not player.dead:
+		_tick_pirates(dt)
+		_tick_traders(dt)
+		_tick_loot()
+		_tick_dock()
+		_tick_jump(dt)
+		_tick_tutorial()
+		_tick_planet_crash()
+	_combat = maxf(0.0, _combat - dt)
+	Game.tick_market(dt)
+
+
+func _process(dt: float) -> void:
+	update_far(dt)
+
+
+func enemies_near(r: float) -> int:
+	var n := 0
+	for s in ships:
+		if is_instance_valid(s) and (s as AiShip).hostile_to_player() and (s as Node3D).global_position.distance_to(player.global_position) < r:
+			n += 1
+	return n
+
+
+func in_combat() -> bool:
+	return _combat > 0.0
+
+
+func mark_combat() -> void:
+	if _combat <= 0.0:
+		Sfx.music("music_combat")
+	_combat = 12.0
+
+
+func mass_lock() -> String:
+	for st in stations:
+		if st.global_position.distance_to(player.global_position) < MASS_STATION:
+			return "station"
+	var pt := true_pos(player)
+	for p in planets:
+		if p.true_pos.distance_to(pt) < p.radius * 1.6:
+			return "planet"
+	if enemies_near(ENEMY_LOCK) > 0:
+		return "enemy"
+	return ""
+
+
+# ------------------------------------------------------------------ traffic & police
+func _spawn_traffic() -> void:
+	_trader_respawn.clear()
+	var pop: Dictionary = sys.get("population", {})
+	for t in pop.get("traffic", []):
+		var lane := _lane(str(t["lane"]))
+		if lane.is_empty():
+			continue
+		var ai := _new_ai("trader", "trader")
+		ai.set_lane(lane, float(t["start_t"]), stations[clampi(int(t["station"]), 0, stations.size() - 1)])
+		ai.ai_speed = float(t.get("speed", 100))
+
+
+func _lane(id: String) -> Array:
+	for l in sys.get("trade_lanes", []):
+		if str(l["id"]) == id:
+			var pts: Array = []
+			for p in l["points"]:
+				pts.append(Vector3(p[0], p[1], p[2]))
+			return pts
+	return []
+
+
+func _spawn_police() -> void:
+	for p in sys.get("population", {}).get("police", []):
+		var route: Array = []
+		for r in sys.get("patrol_routes", []):
+			if str(r["id"]) == str(p["route"]):
+				for q in r["points"]:
+					route.append(Vector3(q[0], q[1], q[2]))
+		if route.is_empty():
+			continue
+		var ai := _new_ai("police", "police")
+		ai.set_patrol(route, float(p["start_t"]))
+
+
+func _new_ai(id: String, fac: String) -> AiShip:
+	var ai := AiShip.new()
+	universe.add_child(ai)
+	ai.setup_ship(id, fac)
+	ai.died.connect(_on_ai_died)
+	ai.hit.connect(_on_ai_hit)
+	ships.append(ai)
+	return ai
+
+
+func spawn_ai_near(id: String, fac: String, true_at: Vector3) -> AiShip:
+	var ai := _new_ai(id, fac)
+	ai.position = true_at
+	return ai
+
+
+func _tick_traders(dt: float) -> void:
+	for i in range(_trader_respawn.size() - 1, -1, -1):
+		_trader_respawn[i][0] -= dt
+		if _trader_respawn[i][0] <= 0.0:
+			var t: Dictionary = _trader_respawn[i][1]
+			_trader_respawn.remove_at(i)
+			var lane := _lane(str(t["lane"]))
+			if lane.is_empty():
+				continue
+			var ai := _new_ai("trader", "trader")
+			ai.set_lane(lane, 0.0, stations[clampi(int(t["station"]), 0, stations.size() - 1)])
+
+
+func trader_docked(ai: AiShip) -> void:
+	ships.erase(ai)
+	var pop: Dictionary = sys.get("population", {})
+	var tr: Array = pop.get("traffic", [])
+	if not tr.is_empty():
+		_trader_respawn.append([randf_range(60, 150), tr[randi() % tr.size()]])
+	ai.queue_free()
+
+
+# ------------------------------------------------------------------ pirates
+func _tutorial_active() -> bool:
+	return not bool(Game.state.get("tutorial_done", false))
+
+
+func _arrival_pirates() -> void:
+	if _tutorial_active():
+		return
+	var pir: Dictionary = sys.get("population", {}).get("pirates", {})
+	if randf() < float(pir.get("on_arrival_chance", 0.0)):
+		spawn_pirates(true)
+
+
+func _tick_pirates(dt: float) -> void:
+	_pirate_cd -= dt
+	_pirate_t += dt
+	if _police_due > 0.0:
+		_police_due -= dt
+		if _police_due <= 0.0:
+			_police_arrive()
+	if _pirate_t < 5.0:
+		return
+	_pirate_t = 0.0
+	if _tutorial_active() or _pirate_cd > 0.0:
+		return
+	var pir: Dictionary = sys.get("population", {}).get("pirates", {})
+	var alive := 0
+	for s in ships:
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			alive += 1
+	if alive > 0:
+		return
+	var ch := float(pir.get("per_minute_chance", 0.0)) / 12.0
+	for f in fields:
+		if f.contains_local(f.to_local(player.global_position)):
+			ch += float(pir.get("in_belt_bonus", 0.0)) / 12.0
+	for st in stations:
+		if st.global_position.distance_to(player.global_position) < 12000.0:
+			ch *= 0.3
+	if randf() < ch:
+		spawn_pirates(false)
+
+
+func spawn_pirates(at_arrival: bool) -> void:
+	var pir: Dictionary = sys.get("population", {}).get("pirates", {})
+	var groups: Array = pir.get("groups", [])
+	if groups.is_empty():
+		return
+	var pairs: Array = []
+	for g in groups:
+		pairs.append([g, float(g["weight"])])
+	var r := Mulberry.new(randi())
+	var g: Dictionary = r.weighted(pairs)
+	var dist_km: Array = pir.get("spawn_distance_km", [6, 12])
+	var d := randf_range(float(dist_km[0]), float(dist_km[1])) * 1000.0 * (0.5 if at_arrival else 1.0)
+	var dir := (player.forward() + Vector3(randf_range(-0.7, 0.7), randf_range(-0.4, 0.4), randf_range(-0.7, 0.7))).normalized()
+	if player.cruise > 0.1:
+		player.drop_cruise(true)
+		Game.notify(_t("interdict"), "danger")
+		d = 3500.0
+	var base := true_pos(player) + dir * d
+	var k := 0
+	for sid in g["ships"]:
+		var ai := spawn_ai_near(str(sid), "pirate", base + Vector3(k * 120.0, k * 40.0, -k * 80.0))
+		ai.basis = Basis.looking_at((true_pos(player) - ai.position).normalized(), Vector3.UP)
+		ai.set_hunt(player)
+		ai.bounty = int(Game.economy.get("bounty", {}).get(str(sid), 1000) * float(pir.get("bounty_mult", 1.0)))
+		k += 1
+	_pirate_cd = float(pir.get("cooldown_s", 150))
+	Game.notify(_t("pirates"), "danger")
+	Sfx.play("alarm", -2.0)
+	mark_combat()
+	var resp = pir.get("police_response_s", null)
+	if resp != null:
+		_police_due = float(resp)
+
+
+func _police_arrive() -> void:
+	var pirates := 0
+	for s in ships:
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			pirates += 1
+	if pirates == 0:
+		return
+	for k in 2:
+		var at := true_pos(player) + Vector3(randf_range(-1, 1), randf_range(-0.3, 0.3), randf_range(-1, 1)).normalized() * 2500.0
+		var ai := spawn_ai_near("police", "police", at)
+		ai.set_hunt_pirates()
+	Game.notify(_t("police"), "info")
+
+
+func _on_ai_hit(s: Ship, by: Node) -> void:
+	if by == player:
+		mark_combat()
+		var ai := s as AiShip
+		if ai.faction in ["trader", "police"]:
+			ai.provoked(player)
+
+
+func _on_ai_died(s: Ship, killer: Node) -> void:
+	ships.erase(s)
+	var ai := s as AiShip
+	if killer == player:
+		if ai.faction == "pirate":
+			Game.state["kills"] = int(Game.state["kills"]) + 1
+			var kb: Dictionary = Game.state.get("kills_by", {})
+			kb[ai.ship_id] = int(kb.get(ai.ship_id, 0)) + 1
+			Game.state["kills_by"] = kb
+			Game.state["pending_bounty"] = int(Game.state["pending_bounty"]) + ai.bounty
+			Game.notify(_t("bounty") % ai.bounty, "good")
+		elif ai.faction in ["trader", "police"]:
+			Game.notify(_t("wanted"), "danger")
+	if s == tutorial_drone:
+		Game.state["tutorial"] = "jump"
+		Game.notify(_tut_line("jump"), "tutorial")
+	_drop_loot(ai)
+
+
+func _drop_loot(ai: AiShip) -> void:
+	var L: Dictionary = Game.ai.get("loot", {})
+	var rng: Array = L.get("containers", {}).get(ai.ship_id, [0, 0])
+	var n := randi_range(int(rng[0]), int(rng[1])) if rng.size() == 2 else 0
+	var goods: Dictionary = L.get("goods", {"iron": 1})
+	var pairs: Array = []
+	for k in goods:
+		pairs.append([k, float(goods[k])])
+	var r := Mulberry.new(randi())
+	var tpc: Array = L.get("tonnes_per_container", [2, 5])
+	for i in n:
+		var lt := Loot.new()
+		universe.add_child(lt)
+		lt.setup(str(r.weighted(pairs)), randi_range(int(tpc[0]), int(tpc[1])))
+		lt.global_position = ai.global_position + Vector3(randf_range(-20, 20), randf_range(-20, 20), randf_range(-20, 20))
+		lt.vel = ai.velocity * 0.3 + Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
+		loot.append(lt)
+
+
+func _tick_loot() -> void:
+	for i in range(loot.size() - 1, -1, -1):
+		var lt: Loot = loot[i]
+		if not is_instance_valid(lt):
+			loot.remove_at(i)
+			continue
+		if lt.global_position.distance_to(player.global_position) < 45.0:
+			var got := Game.add_cargo(lt.good, lt.tonnes)
+			if got > 0:
+				Game.notify(_t("picked") % [got, Game.name_of(Game.goods_by_id[lt.good])], "good")
+				Sfx.play("pickup")
+				lt.queue_free()
+				loot.remove_at(i)
+			elif not lt.warned:
+				lt.warned = true
+				Game.notify(_t("hold_full"), "warn")
+
+
+# ------------------------------------------------------------------ docking
+func _tick_dock() -> void:
+	if player.autopilot == "launch":
+		return
+	for st in stations:
+		if st.in_dock_zone(player.global_position):
+			if player.speed() < 160.0:
+				dock(st)
+			return
+
+
+func dock(st: Station) -> void:
+	docked_at = st
+	Game.state["docked"] = true
+	Game.state["station"] = st.id
+	player.dock_lock(st)
+	Sfx.play("dock")
+	var b := int(Game.state.get("pending_bounty", 0))
+	if b > 0:
+		Game.add_cash(b)
+		Game.state["pending_bounty"] = 0
+		Game.notify(_t("bounty_paid") % b, "good")
+	Game.state["hull"] = player.hull
+	Game.remember_prices(sys_id)
+	Sfx.music("music_menu")
+	if Game.state.get("tutorial") == "undock" and not _tutorial_active():
+		pass
+	Game.save_game()
+	docked.emit(st)
+
+
+func undock() -> void:
+	if docked_at == null:
+		return
+	var st := docked_at
+	docked_at = null
+	Game.state["docked"] = false
+	player.undock_from(st)
+	Sfx.play("undock")
+	Sfx.music("music_flight")
+	nav_target = st if Game.state.get("tutorial") != "beacon" else null
+	undocked.emit()
+
+
+# ------------------------------------------------------------------ hyperjump
+func can_jump(target: int) -> String:
+	if target < 0 or target == sys_id:
+		return _t("no_target")
+	var d := Game.distance_ly(sys_id, target)
+	if d > Game.stat("jump") + 0.01:
+		return Game.t("out_of_range")
+	if float(Game.state.get("fuel_ly", 0.0)) < d - 0.01:
+		return _t("no_fuel")
+	var ml := mass_lock()
+	if ml != "":
+		return _t("mass_" + ml)
+	return ""
+
+
+func start_jump(target: int) -> bool:
+	var why := can_jump(target)
+	if why != "":
+		Game.notify(why, "warn")
+		Sfx.play("warning")
+		return false
+	jump_target = target
+	jump_charge = 0.0
+	Sfx.play("jump_charge")
+	Game.notify(_t("charging") % Game.sys_name(target), "info")
+	return true
+
+
+func _tick_jump(dt: float) -> void:
+	if jump_charge < 0.0:
+		return
+	var ml := mass_lock()
+	if ml != "":
+		jump_charge = -1.0
+		Game.notify(_t("mass_" + ml), "warn")
+		jump_state.emit("cancel", 0.0)
+		return
+	jump_charge += dt
+	jump_state.emit("charging", jump_charge / 4.0)
+	if jump_charge >= 4.0:
+		jump_charge = -1.0
+		_hyperspace()
+
+
+func _hyperspace() -> void:
+	in_tunnel = true
+	var target := jump_target
+	var d := Game.distance_ly(sys_id, target)
+	Game.state["fuel_ly"] = maxf(0.0, float(Game.state["fuel_ly"]) - d)
+	Sfx.play("jump")
+	jump_state.emit("tunnel", 0.0)
+	_tunnel_fx(true)
+	await get_tree().create_timer(2.4).timeout
+	_tunnel_fx(false)
+	in_tunnel = false
+	load_system(target, "jump")
+	jump_state.emit("arrived", 1.0)
+	Game.notify(_t("arrived") % Game.sys_name(target), "info")
+	if Game.state.get("tutorial") == "jump" and target == 1:
+		Game.state["tutorial"] = "sell"
+		Game.notify(_tut_line("sell"), "tutorial")
+
+
+func _tunnel_fx(on: bool) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if not on:
+		if _hyper:
+			_hyper.queue_free()
+			_hyper = null
+		return
+	_hyper = MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 60.0
+	cm.bottom_radius = 60.0
+	cm.height = 2000.0
+	cm.radial_segments = 24
+	cm.cap_top = false
+	cm.cap_bottom = false
+	_hyper.mesh = cm
+	var m := SpaceFx.additive(load("res://assets/textures/fx/hyper_streaks.png"), Color(0.6, 0.8, 1.6), false)
+	m.uv1_scale = Vector3(2, 6, 1)
+	_hyper.material_override = m
+	cam.add_child(_hyper)
+	_hyper.basis = Basis(Vector3.RIGHT, PI / 2.0)
+	var tw := _hyper.create_tween()
+	tw.tween_method(func(v: float): m.uv1_offset = Vector3(0, v, 0), 0.0, 12.0, 2.4)
+
+
+# ------------------------------------------------------------------ planets, tutorial
+func _tick_planet_crash() -> void:
+	var pt := true_pos(player)
+	for p in planets:
+		var d := p.true_pos.distance_to(pt)
+		if d < p.radius * 1.015:
+			var n := (pt - p.true_pos).normalized()
+			player.global_position += n * (p.radius * 1.02 - d)
+			if player.velocity.dot(n) < 0.0:
+				player.take_damage(player.velocity.length() * 0.8 + 20.0, null, player.global_position)
+				player.velocity = n * 60.0
+				Game.notify(_t("atmo"), "danger")
+
+
+func _tick_tutorial() -> void:
+	if not _tutorial_active():
+		return
+	var step := str(Game.state.get("tutorial", "undock"))
+	match step:
+		"undock":
+			var st := stations[0]
+			if player.global_position.distance_to(st.slot_transform().origin) > 700.0:
+				Game.state["tutorial"] = "beacon"
+				Game.notify(_tut_line("beacon"), "tutorial")
+		"beacon":
+			if markers.has("tutorial_beacon") and to_global_from_true(markers["tutorial_beacon"]).distance_to(player.global_position) < 1600.0:
+				Game.state["tutorial"] = "target"
+				Game.notify(_tut_line("target"), "tutorial")
+				_spawn_drone()
+		"target":
+			if tutorial_drone == null or not is_instance_valid(tutorial_drone):
+				_spawn_drone()
+
+
+func _spawn_drone() -> void:
+	if sys_id != 0 or not markers.has("tutorial_target"):
+		return
+	var ai := spawn_ai_near("drone", "drone", markers["tutorial_target"])
+	ai.set_drone()
+	tutorial_drone = ai
+
+
+func _tut_line(step: String) -> String:
+	for s in Game.tutorial_data.get("steps", []):
+		if str(s["id"]) == step:
+			return str(s["ru" if Game.lang() == "ru" else "en"])
+	return ""
+
+
+# ------------------------------------------------------------------ text
+const TXT := {
+	"pirates": ["Внимание: пираты на радаре!", "Warning: pirates on radar!"],
+	"police": ["Патруль Конфедерации идёт на помощь", "Confederation patrol is responding"],
+	"bounty": ["Пират уничтожен. Награда %d кр — получите на станции", "Pirate destroyed. Bounty %d cr - collect at a station"],
+	"bounty_paid": ["Станция выплатила награды: %d кр", "Station paid bounties: %d cr"],
+	"wanted": ["Вы атаковали мирный корабль — полиция вас разыскивает!", "You attacked a lawful ship - you are wanted!"],
+	"picked": ["Подобран груз: %d т %s", "Cargo scooped: %d t %s"], "hold_full": ["Трюм полон", "Cargo hold full"],
+	"interdict": ["Вас выдернули из маршевого режима!", "Interdicted - cruise dropped!"],
+	"no_target": ["Выберите систему на карте", "Pick a system on the map"], "no_fuel": ["Не хватает топлива", "Not enough fuel"],
+	"mass_station": ["Слишком близко к станции — отлетите на 9 км", "Too close to the station - move 9 km away"],
+	"mass_planet": ["Гравитация планеты мешает прыжку", "Planet gravity blocks the jump"],
+	"mass_enemy": ["Рядом враги — сначала оторвитесь", "Enemies nearby - get clear first"],
+	"charging": ["Зарядка гипердвигателя: %s", "Charging hyperdrive: %s"], "arrived": ["Прибытие: %s", "Arrived: %s"],
+	"atmo": ["Слишком близко к планете!", "Too close to the planet!"],
+}
+
+
+func _t(k: String) -> String:
+	var v: Array = TXT.get(k, [k, k])
+	return v[0] if Game.lang() == "ru" else v[1]

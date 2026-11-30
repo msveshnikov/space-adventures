@@ -158,7 +158,7 @@ def build_ring(d, coll):
         if d == 0 and k in (1, 2):
             continue
         r_ = S.ycyl(f"rim{k}", HUB_R + dr, h, (0, y, 0), m, n=nh, coll=coll)
-        if k == 0:
+        if k in (0, 1):   # rims are solid discs: cut the slot through the ones in front of the pad
             S.boolean_diff(r_, slot_cutter(front_y))
         geo.append(r_)
     geo.append(S.ycyl("hub_back", HUB_R * 0.8, 50, (0, -front_y - 25, 0), "hull_dark", n=nh, r2=HUB_R * 0.45, coll=coll))
@@ -170,9 +170,6 @@ def build_ring(d, coll):
     glows += tgl
     # front face: a raised plate ring and a ring of lights around the rim
     if d >= 1:
-        plate = S.ycyl("front_plate", HUB_R - 8, 4, (0, front_y + 1, 0), "hull_dark", n=nh, coll=coll)
-        S.boolean_diff(plate, S.ybox("cut2", (SLOT_W + 18, 20, SLOT_H + 18), (0, front_y, 0)))
-        geo.append(plate)
         for i in range(16):
             a = 2 * math.pi * i / 16
             glows.append(S.ybox(f"rimlight{i}", (5, 2, 5),
