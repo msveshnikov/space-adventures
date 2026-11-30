@@ -234,5 +234,349 @@
    "loop": true
   }
  ],
- "seed": 370549707
+ "seed": 370549707,
+ "market": {
+  "goods": {
+   "iron": {
+    "price": 189,
+    "buy": 196,
+    "sell": 181,
+    "stock": 11,
+    "illegal": false,
+    "phase": 0.578
+   },
+   "copper": {
+    "price": 277,
+    "buy": 288,
+    "sell": 266,
+    "stock": 45,
+    "illegal": false,
+    "phase": 3.825
+   },
+   "titanium": {
+    "price": 558,
+    "buy": 580,
+    "sell": 536,
+    "stock": 42,
+    "illegal": false,
+    "phase": 2.718
+   },
+   "uranium": {
+    "price": 1171,
+    "buy": 1218,
+    "sell": 1124,
+    "stock": 39,
+    "illegal": false,
+    "phase": 4.751
+   },
+   "rare_metals": {
+    "price": 1715,
+    "buy": 1783,
+    "sell": 1646,
+    "stock": 150,
+    "illegal": false,
+    "phase": 4.3
+   },
+   "machinery": {
+    "price": 435,
+    "buy": 452,
+    "sell": 418,
+    "stock": 382,
+    "illegal": false,
+    "phase": 4.58
+   },
+   "electronics": {
+    "price": 940,
+    "buy": 977,
+    "sell": 902,
+    "stock": 60,
+    "illegal": false,
+    "phase": 5.743
+   },
+   "medicine": {
+    "price": 953,
+    "buy": 991,
+    "sell": 915,
+    "stock": 94,
+    "illegal": false,
+    "phase": 0.837
+   },
+   "weapons": {
+    "price": 1140,
+    "buy": 1186,
+    "sell": 1094,
+    "stock": 0,
+    "illegal": true,
+    "phase": 5.787
+   }
+  },
+  "fuel_cr_per_ly": 30,
+  "black_market": false
+ },
+ "population": {
+  "traffic": [
+   {
+    "id": "trader_0",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.946,
+    "speed": 92,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#e8b52a"
+   },
+   {
+    "id": "trader_1",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.434,
+    "speed": 92,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#c2452d"
+   },
+   {
+    "id": "trader_2",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.102,
+    "speed": 114,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#2fb0a8"
+   },
+   {
+    "id": "trader_3",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.924,
+    "speed": 102,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#d9d6cf"
+   },
+   {
+    "id": "trader_4",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.283,
+    "speed": 109,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#d9d6cf"
+   },
+   {
+    "id": "trader_5",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.506,
+    "speed": 92,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#c2452d"
+   },
+   {
+    "id": "trader_6",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.405,
+    "speed": 110,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#e8b52a"
+   }
+  ],
+  "police": [
+   {
+    "id": "police_patrol_route_0_0",
+    "ship": "police",
+    "route": "patrol_route_0",
+    "start_t": 0.0,
+    "group": 2
+   },
+   {
+    "id": "police_patrol_route_0_1",
+    "ship": "police",
+    "route": "patrol_route_0",
+    "start_t": 0.333,
+    "group": 1
+   },
+   {
+    "id": "police_patrol_route_0_2",
+    "ship": "police",
+    "route": "patrol_route_0",
+    "start_t": 0.667,
+    "group": 1
+   }
+  ],
+  "pirates": {
+   "level": 0.15,
+   "on_arrival_chance": 0.05,
+   "per_minute_chance": 0.03,
+   "in_belt_bonus": 0.0,
+   "max_groups": 1,
+   "cooldown_s": 300,
+   "spawn_markers": [
+    "pirate_ambush_0",
+    "pirate_ambush_1",
+    "pirate_ambush_2"
+   ],
+   "spawn_distance_km": [
+    6,
+    12
+   ],
+   "groups": [
+    {
+     "id": "hulk_solo",
+     "ships": [
+      "pirate_hulk"
+     ],
+     "weight": 6
+    },
+    {
+     "id": "hulk_pair",
+     "ships": [
+      "pirate_hulk",
+      "pirate_hulk"
+     ],
+     "weight": 1
+    },
+    {
+     "id": "raider_pair",
+     "ships": [
+      "pirate_raider",
+      "pirate_raider"
+     ],
+     "weight": 0.3
+    },
+    {
+     "id": "raider_hulk",
+     "ships": [
+      "pirate_raider",
+      "pirate_hulk"
+     ],
+     "weight": 0.5
+    }
+   ],
+   "bounty_mult": 1.0,
+   "police_response_s": 25
+  },
+  "set_dressing": [
+   {
+    "model": "props/wreck_truss.gltf",
+    "position": [
+     -111886.9,
+     5652.1,
+     130604.5
+    ],
+    "rotation_deg": [
+     139,
+     170,
+     36
+    ],
+    "spin_deg_s": -0.0
+   },
+   {
+    "model": "props/wreck_panel.gltf",
+    "position": [
+     -104263.7,
+     5624.9,
+     128762.6
+    ],
+    "rotation_deg": [
+     23,
+     98,
+     322
+    ],
+    "spin_deg_s": -1.56
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     -102880.7,
+     4080.0,
+     135963.4
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     -126665.0,
+     9689.7,
+     116146.3
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/jump_buoy.gltf",
+    "position": [
+     -126065.0,
+     10639.7,
+     116146.3
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 10
+   },
+   {
+    "model": "props/jump_buoy.gltf",
+    "position": [
+     -127265.0,
+     10339.7,
+     116146.3
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": -10
+   }
+  ],
+  "fx": [
+   {
+    "kind": "station_traffic_lights",
+    "station": 0
+   },
+   {
+    "kind": "space_dust",
+    "density": 1.0
+   }
+  ]
+ }
 }

@@ -56,6 +56,15 @@ python blender/scripts/galaxy_map.py                               # renders/gal
 blender -b --factory-startup -P blender/scripts/build_system.py -- --id 0 --id 1   # renders/system_<id>_*.png
 ```
 
+Экономика, население, эффекты (task4) — строго после galaxy_gen.py (каждый шаг дописывает system_<id>.json):
+
+```
+python blender/scripts/economy_gen.py     # economy.json, economy.md, блок market в системах
+python blender/scripts/populate.py        # блок population в системах, ai.json, tutorial.json
+python blender/scripts/make_fx.py         # текстуры эффектов (assets/textures/fx), описание — fx.md
+blender -b --factory-startup -P blender/scripts/populate_render.py   # renders/populated_*.png
+```
+
 Внимание: `build_stations.py --only X` перезаписывает `blender/stations.blend` только станцией X — для style_check собирать обе.
 
 ### Ассеты task1
@@ -117,3 +126,22 @@ economy_ru, security 0/1/2 + security_id core/frontier/wild, planets, stations, 
   станцию), `nav_beacon_<n>`, `pirate_ambush_<n>`, `tutorial_*` (только Гелиос: undock, beacon, target, jump).
 - `trade_lanes[]` (точки jump_in → середина → подлёт), `patrol_routes[]` (кольцо из 6 точек у станции, loop).
 - `security`, `pvp_allowed`, `police_level`, `pirate_level` (0..1), `tutorial` (Гелиос: шаги и цель прыжка).
+
+### Экономика и население (task4)
+
+- `economy.json`: `goods[]` (id, name_en/ru, base, category, legal), `factors` (множитель цены по типу экономики),
+  `rules` (колебание, влияние сделок, возврат к норме, запасы, границы, спред — формулы текстом), `services`
+  (топливо cr/св. год, ремонт, ракета, сводка цен, страховка), `bounty` (по классу пиратов × безопасность),
+  `start` (стартовые деньги и груз), `defeat` (выкуп и потери при плене), `upgrades[]` (уровни и цены).
+  Таблицы и лучшие рейсы — economy.md.
+- В `system_<id>.json` → `market`: `goods.{id}` = price (база системы), buy (станция продаёт), sell (станция
+  покупает), stock, illegal (оружие запрещено в центре), phase (фаза колебания); `fuel_cr_per_ly`, `black_market`.
+- `population`: `traffic[]` (грузовики: lane, station, start_t 0..1 — где на пути, speed, dock_wait_s, livery),
+  `police[]` (route, start_t, group), `pirates` (on_arrival_chance, per_minute_chance, in_belt_bonus, max_groups,
+  cooldown_s, spawn_markers, spawn_distance_km, groups[] {id, ships[], weight}, bounty_mult, police_response_s),
+  `set_dressing[]` (model, position, rotation_deg, spin_deg_s — обломки у засад, маяки, буи у точки выхода),
+  `fx[]` (огни шлюза, факел, пыль пояса, космическая пыль).
+- `ai.json`: поведение по типу корабля (style, engage_km, flee_hull, aim_skill, uses_missiles), лут (контейнеры
+  по классам, тонн в контейнере, веса товаров), группы пиратов с весами по безопасности.
+- `tutorial.json`: 5 шагов (undock, beacon, target, jump, sell) с текстами инструктора ru/en, условиями завершения,
+  маркерами, подсказками управления; пираты выключены до конца обучения; награда 1000 cr.

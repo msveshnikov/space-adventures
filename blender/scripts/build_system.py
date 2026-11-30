@@ -119,7 +119,7 @@ def look(cam_pos_g, target_g, name, lens=28):
     R.render(os.path.join(G.RENDERS, f"system_{name}.png"))
 
 
-def build(sid):
+def build(sid, render=True):
     G.reset()
     S.std_space_mats()
     sysd = json.load(open(os.path.join(LEVELS, f"system_{sid}.json"), encoding="utf8"))
@@ -154,6 +154,8 @@ def build(sid):
     sdir = (Vector(gb(main["position"]))).normalized()
     S.star_light_dir(tuple(sdir), energy=L["light_energy"] * 3.2, color=L["light_color"])
     tag = f"{sid}_{sysd['name_en'].lower().replace(' ', '_')}"
+    if not render:
+        return sysd
     # 1) just out of the jump: looking toward the main station, slightly off-axis so the planet is in frame
     jp = jump["position"]
     look(jp, main["position"], f"{tag}_jump", lens=24)

@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "system": 0,
+ "start_station": 0,
+ "jump_target": 1,
+ "sell_station": 0,
+ "cargo": [
+  [
+   "machinery",
+   5
+  ]
+ ],
+ "instructor": {
+  "name_ru": "Инструктор Марта Келл",
+  "name_en": "Instructor Marta Kell",
+  "portrait": "concept/characters/npc_instructor.png"
+ },
+ "pirates_disabled_until_step": "done",
+ "skippable": true,
+ "steps": [
+  {
+   "id": "undock",
+   "ru": "Взлёт. Плавно добавь газ и выведи корабль из шлюза — вращение станции поможет.",
+   "en": "Launch. Ease the throttle up and fly out of the slot.",
+   "done": "ship_outside_station",
+   "marker": "tutorial_undock",
+   "hint_ru": "Газ: W / ползунок справа на телефоне / правый триггер"
+  },
+  {
+   "id": "beacon",
+   "ru": "Видишь маяк на радаре? Развернись к нему и долети. Маршевый ускоритель — J.",
+   "en": "Fly to the beacon. Cruise boost: J.",
+   "done": "within_m:1500",
+   "marker": "tutorial_beacon",
+   "hint_ru": "Маркер цели на стекле показывает, куда повернуть"
+  },
+  {
+   "id": "target",
+   "ru": "Учебная мишень. Захвати её — держи в рамке, пока не замкнётся, — и стреляй. Следи за нагревом лазера.",
+   "en": "Lock the training drone and shoot it. Watch the laser heat.",
+   "done": "destroyed:training_drone",
+   "marker": "tutorial_target",
+   "spawn": {
+    "model": "props/training_drone.gltf",
+    "marker": "tutorial_target",
+    "hull": 40,
+    "moves": true
+   },
+   "hint_ru": "Захват: удерживай цель в центре; огонь: ЛКМ / кнопка справа / правый триггер"
+  },
+  {
+   "id": "jump",
+   "ru": "Открой карту галактики, выбери Кордит и прыгай. Отойди от станции — у масс прыжок не заряжается.",
+   "en": "Open the galaxy map, select Kordit and jump.",
+   "done": "arrived:1",
+   "marker": "tutorial_jump",
+   "hint_ru": "Карта: M / кнопка карты; прыжок: H"
+  },
+  {
+   "id": "sell",
+   "ru": "Ты в Кордите. Долети до Глубинного завода, пристыкуйся и продай машины — здесь они в цене.",
+   "en": "Dock at Kordit Deep Works and sell the machinery.",
+   "done": "sold:machinery",
+   "system": 1,
+   "marker": "station_approach_0",
+   "hint_ru": "Стыковка: войди в щель вдоль оси, совпади с вращением"
+  }
+ ],
+ "reward": {
+  "cash": 1000,
+  "note_ru": "Премия за обучение — 1000 cr. Дальше — сам: торгуй, улучшай корабль, охоться на пиратов."
+ }
+}

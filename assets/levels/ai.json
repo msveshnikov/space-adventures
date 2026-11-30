@@ -1,0 +1,149 @@
+{
+ "behaviour": {
+  "pirate_hulk": {
+   "style": "brawler",
+   "engage_km": 6,
+   "flee_hull": 0.15,
+   "aim_skill": 0.35,
+   "uses_missiles": false,
+   "note": "slow, flies straight at the target, lots of hull, turret fires in a wide cone"
+  },
+  "pirate_raider": {
+   "style": "wingman_strafe",
+   "engage_km": 8,
+   "flee_hull": 0.25,
+   "aim_skill": 0.55,
+   "uses_missiles": true,
+   "note": "attacks in pairs from two sides, strafing runs, fires missiles after a lock"
+  },
+  "pirate_interceptor": {
+   "style": "ace_tail",
+   "engage_km": 10,
+   "flee_hull": 0.3,
+   "aim_skill": 0.8,
+   "uses_missiles": true,
+   "note": "fast, breaks lock with hard turns, gets behind the player, boosts away when hurt"
+  },
+  "trader": {
+   "style": "lane",
+   "note": "flies its trade lane, docks, undocks after 60-120 s; calls police when shot"
+  },
+  "police": {
+   "style": "patrol",
+   "engage_km": 12,
+   "aim_skill": 0.6,
+   "uses_missiles": true,
+   "note": "patrols, attacks pirates and wanted players on sight, helps the player in core systems"
+  }
+ },
+ "loot": {
+  "containers": {
+   "pirate_hulk": [
+    1,
+    3
+   ],
+   "pirate_raider": [
+    1,
+    2
+   ],
+   "pirate_interceptor": [
+    1,
+    2
+   ],
+   "trader": [
+    3,
+    6
+   ]
+  },
+  "tonnes_per_container": [
+   2,
+   5
+  ],
+  "goods": {
+   "iron": 4,
+   "copper": 3,
+   "titanium": 2,
+   "uranium": 1,
+   "rare_metals": 0.6,
+   "machinery": 1.5,
+   "electronics": 1,
+   "medicine": 1,
+   "weapons": 1.5
+  },
+  "container_life_s": 180,
+  "pickup_radius_m": 40
+ },
+ "pirate_groups": [
+  {
+   "id": "hulk_solo",
+   "ships": [
+    "pirate_hulk"
+   ],
+   "weights": [
+    6,
+    5,
+    3
+   ]
+  },
+  {
+   "id": "hulk_pair",
+   "ships": [
+    "pirate_hulk",
+    "pirate_hulk"
+   ],
+   "weights": [
+    1,
+    3,
+    3
+   ]
+  },
+  {
+   "id": "raider_pair",
+   "ships": [
+    "pirate_raider",
+    "pirate_raider"
+   ],
+   "weights": [
+    0.3,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "raider_hulk",
+   "ships": [
+    "pirate_raider",
+    "pirate_hulk"
+   ],
+   "weights": [
+    0.5,
+    3,
+    3
+   ]
+  },
+  {
+   "id": "interceptor",
+   "ships": [
+    "pirate_interceptor"
+   ],
+   "weights": [
+    0,
+    0.6,
+    2.5
+   ]
+  },
+  {
+   "id": "interceptor_raiders",
+   "ships": [
+    "pirate_interceptor",
+    "pirate_raider",
+    "pirate_raider"
+   ],
+   "weights": [
+    0,
+    0,
+    1.2
+   ]
+  }
+ ]
+}
