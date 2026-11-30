@@ -224,6 +224,11 @@ func launch() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	# Esc / Android back closes a dialog that knows how (settings)
+	if overlay and is_instance_valid(overlay) and overlay.has_meta("on_cancel") and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		get_viewport().set_input_as_handled()
+		(overlay.get_meta("on_cancel") as Callable).call()
+		return
 	if state == "flight":
 		if e.is_action_pressed("map"):
 			open_map(true)

@@ -79,24 +79,42 @@ static func settings(on_back: Callable) -> Control:
 	var root := _modal()
 	var v := root.get_meta("box") as VBoxContainer
 	var ru := Game.lang() == "ru"
-	v.add_child(UiKit.label(Game.t("settings"), 30, UiKit.ORANGE))
+	var close := func():
+		Game.save_settings()
+		on_back.call()
+	# header: title + a close cross that is always in the top row
+	var head := UiKit.hbox(12)
+	var title := UiKit.label(Game.t("settings"), 30, UiKit.ORANGE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var x := UiKit.button("✕", close, 24)
+	x.custom_minimum_size = Vector2(UiKit.px(52), UiKit.px(44))
+	head.add_child(x)
+	v.add_child(head)
+	# two columns so the window is wide rather than tall (phones in landscape)
+	var cols := UiKit.hbox(UiKit.px(28))
+	var left := UiKit.vbox(8)
+	var right := UiKit.vbox(8)
+	cols.add_child(left)
+	cols.add_child(right)
+	v.add_child(cols)
 	for k in [["music", 0.0, 1.0], ["sfx", 0.0, 1.0], ["sensitivity", 0.4, 2.0]]:
 		var h := UiKit.hbox(12)
 		var l := UiKit.label(Game.t(k[0]), 20)
-		l.custom_minimum_size.x = UiKit.px(220)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(l)
 		var s := HSlider.new()
 		s.min_value = k[1]
 		s.max_value = k[2]
 		s.step = 0.05
 		s.value = float(Game.settings.get(k[0], 1.0))
-		s.custom_minimum_size = Vector2(UiKit.px(280), UiKit.px(30))
+		s.custom_minimum_size = Vector2(UiKit.px(220), UiKit.px(30))
 		var key: String = k[0]
 		s.value_changed.connect(func(val: float):
 			Game.settings[key] = val
 			Sfx.refresh_volume())
 		h.add_child(s)
-		v.add_child(h)
+		left.add_child(h)
 	for k in ["invert_y", "gyro", "aim_assist"]:
 		var cb := CheckButton.new()
 		cb.text = Game.t({"invert_y": "invert", "gyro": "gyro", "aim_assist": "aim_assist"}[k])
@@ -104,9 +122,25 @@ static func settings(on_back: Callable) -> Control:
 		cb.add_theme_font_size_override("font_size", UiKit.px(20))
 		var key2: String = k
 		cb.toggled.connect(func(on: bool): Game.settings[key2] = on)
-		v.add_child(cb)
+		left.add_child(cb)
+	for opt in [["touch", ["auto", "on", "off"]], ["quality", ["auto", "low", "high"]], ["lang", ["ru", "en"]]]:
+		var h2 := UiKit.hbox(12)
+		var l2 := UiKit.label(Game.t({"touch": "touch", "quality": "quality", "lang": "language"}[opt[0]]), 20)
+		l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h2.add_child(l2)
+		var ob := OptionButton.new()
+		ob.add_theme_font_size_override("font_size", UiKit.px(20))
+		ob.custom_minimum_size.x = UiKit.px(110)
+		for item in opt[1]:
+			ob.add_item(str(item))
+		ob.selected = maxi(0, (opt[1] as Array).find(str(Game.settings.get(opt[0], opt[1][0]))))
+		var key3: String = opt[0]
+		var items: Array = opt[1]
+		ob.item_selected.connect(func(i: int): Game.settings[key3] = items[i])
+		h2.add_child(ob)
+		right.add_child(h2)
 	var onl := CheckButton.new()
-	onl.text = ("Общая галактика (онлайн)" if ru else "Shared galaxy (online)") + ("" if Net.pilot == "" else "  ·  " + Net.pilot)
+	onl.text = ("Онлайн" if ru else "Online") + ("" if Net.pilot == "" else "  ·  " + Net.pilot)
 	onl.button_pressed = not bool(Game.settings.get("offline", false))
 	onl.add_theme_font_size_override("font_size", UiKit.px(20))
 	onl.toggled.connect(func(on: bool):
@@ -115,31 +149,18 @@ static func settings(on_back: Callable) -> Control:
 			Net.stop()
 		elif Net.has_account():
 			Net.start())
-	v.add_child(onl)
-	for opt in [["touch", ["auto", "on", "off"]], ["quality", ["auto", "low", "high"]], ["lang", ["ru", "en"]]]:
-		var h2 := UiKit.hbox(12)
-		var l2 := UiKit.label(Game.t({"touch": "touch", "quality": "quality", "lang": "language"}[opt[0]]), 20)
-		l2.custom_minimum_size.x = UiKit.px(220)
-		h2.add_child(l2)
-		var ob := OptionButton.new()
-		for item in opt[1]:
-			ob.add_item(str(item))
-		ob.selected = maxi(0, (opt[1] as Array).find(str(Game.settings.get(opt[0], opt[1][0]))))
-		var key3: String = opt[0]
-		var items: Array = opt[1]
-		ob.item_selected.connect(func(i: int): Game.settings[key3] = items[i])
-		h2.add_child(ob)
-		v.add_child(h2)
-	var help := UiKit.label(("Управление: мышь — поворот (виртуальный джойстик от центра), W/S — газ, A/D — крен, стрелки — тангаж/рыскание, " +
-		"ЛКМ/Пробел — огонь, ПКМ/R — ракета, T — цель, J — маршевый, H — прыжок, M — карта, F — стыковка, 1/2/3 — энергия в щиты/двигатели/оружие, Esc — пауза.") if ru else
-		("Controls: mouse steers (virtual stick from the centre), W/S throttle, A/D roll, arrows pitch/yaw, LMB/Space fire, RMB/R missile, " +
-		"T target, J cruise, H jump, M map, F dock, 1/2/3 power to shields/engines/weapons, Esc pause."), 15, UiKit.DIM)
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.custom_minimum_size.x = UiKit.px(560)
-	v.add_child(help)
-	v.add_child(UiKit.accent_button(Game.t("back"), func():
-		Game.save_settings()
-		on_back.call(), 22))
+	right.add_child(onl)
+	var back := UiKit.accent_button(Game.t("back"), close, 22)
+	right.add_child(back)
+	if not (Game.is_mobile() or Game.use_touch()):
+		var help := UiKit.label(("Управление: мышь — поворот (виртуальный джойстик от центра), W/S — газ, A/D — крен, стрелки — тангаж/рыскание, " +
+			"ЛКМ/Пробел — огонь, ПКМ/R — ракета, T — цель, J — маршевый, H — прыжок, M — карта, F — стыковка, 1/2/3 — энергия в щиты/двигатели/оружие, Esc — пауза.") if ru else
+			("Controls: mouse steers (virtual stick from the centre), W/S throttle, A/D roll, arrows pitch/yaw, LMB/Space fire, RMB/R missile, " +
+			"T target, J cruise, H jump, M map, F dock, 1/2/3 power to shields/engines/weapons, Esc pause."), 15, UiKit.DIM)
+		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		help.custom_minimum_size.x = UiKit.px(620)
+		v.add_child(help)
+	root.set_meta("on_cancel", close)
 	return root
 
 
@@ -240,7 +261,19 @@ static func _modal(shade: Color = Color(0, 0.02, 0.05, 0.75)) -> Control:
 	root.add_child(cc)
 	var p := UiKit.panel()
 	cc.add_child(p)
+	# content scrolls when it is taller than the screen (phones), so every button stays reachable
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(sc)
 	var v := UiKit.vbox(12)
-	p.add_child(v)
+	sc.add_child(v)
+	var fit := func():
+		var want := v.get_combined_minimum_size()
+		var vs := root.size if root.size.y > 0.0 else root.get_viewport_rect().size
+		var max_h := maxf(200.0, vs.y - UiKit.px(40))
+		sc.custom_minimum_size = Vector2(want.x + (UiKit.px(14) if want.y > max_h else 0.0), minf(want.y, max_h))
+	v.minimum_size_changed.connect(func(): fit.call_deferred())
+	root.resized.connect(func(): fit.call_deferred())
+	root.ready.connect(func(): fit.call_deferred())
 	root.set_meta("box", v)
 	return root
