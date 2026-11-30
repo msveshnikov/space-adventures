@@ -21,7 +21,7 @@
 					],
 					"intensity":2000,
 					"type":"point",
-					"name":"LIGHT_dock_0"
+					"name":"LIGHT_dock_0.001"
 				},
 				{
 					"color":[
@@ -31,7 +31,7 @@
 					],
 					"intensity":2000,
 					"type":"point",
-					"name":"LIGHT_dock_1"
+					"name":"LIGHT_dock_1.001"
 				},
 				{
 					"color":[
@@ -41,7 +41,7 @@
 					],
 					"intensity":2000,
 					"type":"point",
-					"name":"LIGHT_dock_2"
+					"name":"LIGHT_dock_2.001"
 				}
 			]
 		}
@@ -162,7 +162,7 @@
 			]
 		},
 		{
-			"name":"DOCK_pad",
+			"name":"DOCK_pad.001",
 			"translation":[
 				0,
 				-14,
@@ -170,7 +170,7 @@
 			]
 		},
 		{
-			"name":"DOCK_slot",
+			"name":"DOCK_slot.001",
 			"translation":[
 				0,
 				0,
@@ -183,7 +183,7 @@
 					"light":0
 				}
 			},
-			"name":"LIGHT_dock_0",
+			"name":"LIGHT_dock_0.001",
 			"rotation":[
 				-0.7071068286895752,
 				0,
@@ -202,7 +202,7 @@
 					"light":1
 				}
 			},
-			"name":"LIGHT_dock_1",
+			"name":"LIGHT_dock_1.001",
 			"rotation":[
 				-0.7071068286895752,
 				0,
@@ -221,7 +221,7 @@
 					"light":2
 				}
 			},
-			"name":"LIGHT_dock_2",
+			"name":"LIGHT_dock_2.001",
 			"rotation":[
 				-0.7071068286895752,
 				0,

@@ -27,4 +27,35 @@ build/        сборки — .gdignore
 
 ## Rebuild
 
-Заполняется задачами 1–5.
+Порядок: текстуры → планеты/небо → станции → пропсы → проверка стиля. Blender = `"C:\Program Files\Blender Foundation\Blender 5.2blender.exe"`.
+
+```
+python blender/scripts/make_textures.py            # обшивка, полосы, окна, солнечные панели, породы, спрайты солнца (~15 с)
+python blender/scripts/make_planets.py             # 8 типов x 2 варианта, 4 карты облаков, 2 кольца (~4 мин, 6 процессов)
+python blender/scripts/preview_planets.py          # renders/previews/planets_sheet.jpg
+python blender/scripts/make_sky.py                 # 4 панорамы неба 4096x2048 (~1 мин)
+blender -b --factory-startup -P blender/scripts/build_stations.py -- [--only ring,mining] [--no-render]
+blender -b --factory-startup -P blender/scripts/build_props.py -- [--only asteroids,chips,wrecks,small] [--no-render]
+blender -b --factory-startup -P blender/scripts/style_check.py   # renders/style_check_*.png (нужны stations.blend и props.blend)
+```
+
+Внимание: `build_stations.py --only X` перезаписывает `blender/stations.blend` только станцией X — для style_check собирать обе.
+
+### Ассеты task1
+
+| Файл | Что | Треугольники LOD0/1/2 |
+|---|---|---|
+| assets/architecture/station_ring.gltf | кольцевая станция Ø ~1 км, шлюз 90×40×200 м | 22.5k / 7.3k / 0.6k |
+| assets/architecture/station_mining.gltf | добывающая станция ~900 м | 13.2k / 5.6k / 1.0k |
+| assets/props/asteroids.gltf | 16 астероидов (радиус ~10 м, масштаб задаёт система) | 2.9k / 0.9k / 0.2k |
+| assets/props/rock_chips.gltf | 8 мелких осколков (радиус 1 м) | ~100 |
+| assets/props/wreck_*.gltf | обломки: panel, engine, truss, wing | |
+| assets/props/cargo_container, nav_beacon, pirate_beacon, jump_buoy, training_drone | мелкие объекты | |
+| assets/textures/*_{albedo,normal,orm,emit}.png | тайлящиеся наборы | |
+| assets/textures/planets/ | `<тип>_<v>_albedo.png`, `_data.png` (R высота, G шероховатость, B свечение), `clouds_0..3`, `ring_0..1` | |
+| assets/textures/sky/sky_{yellow,red,blue,nebula}.png | панорамы неба (equirect) | |
+| assets/textures/fx/ | sun_glow, sun_rays, flare_ring, flare_hex, soft_dot | |
+
+Узлы станций: `DOCK_slot` (центр устья шлюза, −Z Godot смотрит наружу), `DOCK_pad` (точка стоянки внутри),
+`LIGHT_dock_0..2`, `*-colonly` (боксы коллизии, щель шлюза открыта). Материалы `hull` и `livery` Godot перекрашивает
+по данным системы; `EMIT_*` светятся всегда, `EMITANIM_*` мигают кодом (огни шлюза, маяки).
