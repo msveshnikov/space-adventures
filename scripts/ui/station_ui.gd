@@ -30,7 +30,7 @@ func _ready() -> void:
 	margin.add_child(root)
 	# left column: station header + tab buttons + launch
 	var left := UiKit.vbox(8)
-	left.custom_minimum_size = Vector2(300, 0)
+	left.custom_minimum_size = Vector2(UiKit.px(280), 0)
 	root.add_child(left)
 	var hp := UiKit.panel()
 	var hv := UiKit.vbox(2)
@@ -51,7 +51,7 @@ func _ready() -> void:
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(sp)
 	var lb := UiKit.accent_button(Game.t("launch"), func(): launch.emit(), 28)
-	lb.custom_minimum_size = Vector2(0, 64)
+	lb.custom_minimum_size = Vector2(0, UiKit.px(60))
 	left.add_child(lb)
 	# right: content
 	var cp := UiKit.panel()
@@ -108,7 +108,7 @@ func _row(cells: Array, widths: Array, colors: Array = []) -> HBoxContainer:
 			var l := UiKit.label(str(c), 20, colors[i] if i < colors.size() else UiKit.TEXT)
 			l.clip_text = true
 			node = l
-		node.custom_minimum_size.x = widths[i]
+		node.custom_minimum_size.x = UiKit.px(widths[i])
 		h.add_child(node)
 	return h
 
@@ -118,7 +118,7 @@ func _small(text: String, cb: Callable, enabled := true) -> Button:
 		cb.call()
 		show_tab(tab), 18, 64)
 	b.disabled = not enabled
-	b.custom_minimum_size.y = 38
+	b.custom_minimum_size.y = UiKit.px(40)
 	return b
 
 
@@ -126,7 +126,7 @@ func _small(text: String, cb: Callable, enabled := true) -> Button:
 func _market() -> void:
 	var ru := Game.lang() == "ru"
 	content.add_child(UiKit.label(Game.t("market") + " — " + str(Game.system_brief(int(Game.state["system"])).get("economy_ru" if ru else "economy", "")), 26, UiKit.ORANGE))
-	var w := [210, 90, 90, 70, 60, 300]
+	var w := [190, 96, 96, 74, 66, 290]
 	content.add_child(_row(["Товар" if ru else "Good", "Купить" if ru else "Buy", "Продать" if ru else "Sell", "Склад" if ru else "Stock",
 		"Трюм" if ru else "Hold", ""], w, [UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM]))
 	var sid := int(Game.state["system"])
@@ -289,7 +289,7 @@ func _bounties() -> void:
 		"Pirate bounties: Hulk 900, Raider 2200, Interceptor 4500 cr (frontier x1.2, wild x1.5). Paid when you dock."), 16, UiKit.DIM))
 	var tp := TextureRect.new()
 	tp.texture = load("res://assets/ui/portraits/police.jpg")
-	tp.custom_minimum_size = Vector2(160, 160)
+	tp.custom_minimum_size = Vector2(UiKit.px(150), UiKit.px(150))
 	tp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	content.add_child(tp)

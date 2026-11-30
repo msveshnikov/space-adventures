@@ -45,7 +45,7 @@ func _ready() -> void:
 	canvas.gui_input.connect(_on_input)
 	root.add_child(canvas)
 	var side := UiKit.panel()
-	side.custom_minimum_size = Vector2(380, 0)
+	side.custom_minimum_size = Vector2(UiKit.px(340), 0)
 	root.add_child(side)
 	var sv := UiKit.vbox(6)
 	side.add_child(sv)
@@ -128,7 +128,7 @@ func _draw_map() -> void:
 		canvas.draw_rect(Rect2(p + Vector2(10, -16), Vector2(10, 10)), ECON_COL.get(str(s["economy"]), Color.WHITE))
 		var name := Game.name_of(s)
 		var visited: bool = Game.state["visited"].has(id)
-		canvas.draw_string(_font, p + Vector2(24, -4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiKit.TEXT if visited else UiKit.DIM)
+		canvas.draw_string(UiKit.bold(), p + Vector2(24, -4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18), UiKit.TEXT if visited else UiKit.DIM)
 		if id == cur:
 			canvas.draw_arc(p, 14, 0, TAU, 24, UiKit.GREEN, 2.5)
 		if id == selected:
@@ -141,8 +141,8 @@ func _draw_map() -> void:
 	for k in ECON_COL:
 		canvas.draw_rect(Rect2(x, y - 12, 12, 12), ECON_COL[k])
 		var nm: String = {"mining": "добывающая", "industrial": "промышленная", "agricultural": "аграрная", "hightech": "высокотехн."}[k] if Game.lang() == "ru" else str(k)
-		canvas.draw_string(_font, Vector2(x + 18, y), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiKit.DIM)
-		x += 170
+		canvas.draw_string(_font, Vector2(x + 18, y), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(16), UiKit.DIM)
+		x += UiKit.px(160)
 
 
 func _fill_info() -> void:
@@ -160,7 +160,7 @@ func _fill_info() -> void:
 		[Game.t("distance"), "%.1f %s" % [d, Game.t("ly")]], ["Планет / станций" if ru else "Planets / stations", "%d / %d" % [int(s["planets"]), int(s["stations"])]]]:
 		var h := UiKit.hbox(6)
 		var a := UiKit.label(line[0] + ":", 18, UiKit.DIM)
-		a.custom_minimum_size.x = 150
+		a.custom_minimum_size.x = UiKit.px(130)
 		h.add_child(a)
 		h.add_child(UiKit.label(line[1], 18, SEC_COL[int(s["security"])] if line[0] == Game.t("security") else UiKit.TEXT))
 		info.add_child(h)
@@ -184,7 +184,7 @@ func _fill_info() -> void:
 				col = UiKit.GREEN if sellp > buy_here * 1.25 else (UiKit.RED if sellp < buy_here * 0.9 else UiKit.TEXT)
 			var h2 := UiKit.hbox(6)
 			var a2 := UiKit.label(Game.name_of(g), 16, UiKit.DIM)
-			a2.custom_minimum_size.x = 170
+			a2.custom_minimum_size.x = UiKit.px(150)
 			h2.add_child(a2)
 			h2.add_child(UiKit.label("%d / %d" % [buyp, sellp], 16, col))
 			info.add_child(h2)

@@ -230,7 +230,56 @@ def damage(name="damage_mask"):
     save(sc, "scorch_albedo.png")
 
 
+def worn(name, paint, seed, chip=0.5, grid=4, base_metal="#6e7176"):
+    """Cockpit metal like the concept: painted panels with chipped edges showing bare metal, rivet rows,
+    scratches and grime. paint=None -> bare worn gunmetal."""
+    rng = np.random.default_rng(seed)
+    pid, dist, vals, rects, cell = panel_layout(S, grid, rng, merge=0.45)
+    pv = vals[pid]
+    groove = 1 - smoothstep(0.0, 2.5, dist)
+    edge = 1 - smoothstep(0.0, 26.0, dist)
+    yy, xx = np.mgrid[0:S, 0:S]
+    rivet = np.zeros((S, S), np.float32)
+    on_edge = (dist > 7) & (dist < 11)
+    rv = ((xx % 22) < 5) & ((yy % 22) < 5) & on_edge
+    rivet[rv] = 1
+    rivet = np.clip(ndimage.gaussian_filter(rivet, 1.6, mode="wrap") * 2.0, 0, 1)
+    scratch = np.zeros((S, S), np.float32)
+    for _ in range(110):
+        x0, y0 = rng.integers(0, S, 2)
+        ang = rng.random() * np.pi
+        L = rng.integers(10, 90)
+        t = np.arange(L)
+        xs = (x0 + t * np.cos(ang)).astype(int) % S
+        ys = (y0 + t * np.sin(ang)).astype(int) % S
+        scratch[ys, xs] = rng.random() * 0.5 + 0.1
+    scratch = ndimage.gaussian_filter(scratch, 0.6, mode="wrap")
+    noise_ = fbm(S, 8, 6, rng)
+    hi = fbm(S, 48, 3, rng)
+    chips = smoothstep(0.62 - chip * 0.25, 0.72 - chip * 0.2, 0.75 * edge + 0.45 * noise_ + 0.35 * hi) if paint else np.ones((S, S), np.float32)
+    speck = smoothstep(0.78, 0.86, value_noise(S, 160, rng)) * smoothstep(0.4, 0.7, fbm(S, 8, 3, rng))
+    metal_col = ramp(fbm(S, 16, 4, rng), [(0, "#3d3f43"), (0.5, base_metal), (1, "#9a9ca0")])
+    alb = metal_col.copy()
+    if paint:
+        pc = hexc(paint) * (0.85 + 0.15 * pv)[..., None] * (0.9 + 0.15 * fbm(S, 6, 5, rng))[..., None]
+        alb = pc * (1 - chips[..., None]) + metal_col * chips[..., None]
+    grime = np.clip(0.5 * fbm(S, 4, 6, rng) + 0.7 * groove + 0.3 * edge, 0, 1)
+    alb *= (1 - 0.45 * grime[..., None] ** 1.3)
+    alb = alb * (1 - 0.6 * groove[..., None]) + 0.12 * scratch[..., None]
+    alb *= (1 - 0.65 * speck[..., None])
+    alb = alb * (1 - 0.35 * ndimage.shift(rivet, (2, 2), mode='wrap')[..., None]) + 0.35 * rivet[..., None]
+    height = 0.55 + 0.15 * smoothstep(0, 8, dist) - 0.45 * groove + 0.45 * rivet - 0.05 * scratch - 0.08 * speck
+    if paint:
+        height += 0.04 * (1 - chips)
+    rough = np.clip(0.55 + 0.25 * grime - 0.25 * (chips if paint else 0) - 0.2 * scratch, 0.15, 1)
+    metal = np.clip((chips if paint else np.ones((S, S))) * 0.75 + 0.1 * scratch - 0.3 * grime, 0, 1).astype(np.float32)
+    ao = np.clip(1 - 0.6 * groove, 0, 1)
+    save_set(name, alb, height=height, rough=rough, metal=metal, ao=ao, nstrength=7)
+
+
 JOBS = {
+    "cockpit": lambda: (worn("ck_metal_tex", None, 61), worn("ck_orange_tex", "#d8661e", 62, chip=0.55),
+                        worn("ck_grey_tex", "#8a8d91", 63, chip=0.4)),
     "damage": damage,
     "hull":lambda: (hull("hull_panels", 8, 1, "#dedbd3"), hull("hull_dark", 4, 2, "#9aa0a8", metal_base=0.55)),
     "rusty": lambda: hull("hull_rusty", 8, 4, "#b8afa3", rust=0.6, metal_base=0.4),

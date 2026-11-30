@@ -56,8 +56,21 @@ func setup_player() -> void:
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(mi as MeshInstance3D).layers = 1
 	for l in cockpit.find_children("*", "OmniLight3D", true, false):
-		(l as OmniLight3D).omni_range = 1.6
-		(l as OmniLight3D).light_energy = 0.25
+		(l as OmniLight3D).omni_range = 2.6
+		(l as OmniLight3D).light_energy = 0.3
+		(l as OmniLight3D).position = Vector3(0, 0.35, 0.15)   # above and behind the eye: no hot spot on the bezels
+		(l as OmniLight3D).light_color = Color(1.0, 0.9, 0.78)
+	# tame the button/lamp bloom and the normal-map sparkle of the worn metal
+	for mi in cockpit.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		for si in m3.mesh.get_surface_count():
+			var mat := m3.get_active_material(si)
+			if mat is BaseMaterial3D:
+				var bm := mat as BaseMaterial3D
+				if bm.resource_name.begins_with("EMIT"):
+					bm.emission_energy_multiplier = 1.6
+				elif bm.normal_enabled:
+					bm.normal_scale = 0.5
 	set_cockpit_alarm(false)
 
 

@@ -30,22 +30,24 @@ OUT = os.path.join(G.ASSETS, "ships", "cockpit_sparrow.gltf")
 
 
 def mats():
-    S.pbr("ck_metal", "hull_dark", "#7a7d83", tile=1.2, normal_strength=0.7)
-    S.pbr("ck_worn", "hull_rusty", "#9a958e", tile=1.0, normal_strength=0.7)
-    S.pbr("ck_orange", "hull_panels", "#ee7a26", tile=1.0, normal_strength=0.6)
-    S.pbr("ck_hazard", "hazard", "#ffffff", tile=0.4)
+    S.pbr("ck_metal", "ck_metal_tex", "#ffffff", tile=0.45, normal_strength=1.2)
+    S.pbr("ck_worn", "ck_grey_tex", "#ffffff", tile=0.45, normal_strength=1.2)
+    S.pbr("ck_orange", "ck_orange_tex", "#ffffff", tile=0.4, normal_strength=1.2)
+    S.pbr("ck_hazard", "hazard", "#ffffff", tile=0.3)
     G.mat("ck_black", "#141518", rough=0.5, metal=0.6)
-    G.mat("ck_bezel", "#25272b", rough=0.35, metal=0.8)
-    S.glow("EMIT_btn_amber", "#ffa21a", 4)
-    S.glow("EMIT_btn_red", "#ff2a2a", 4)
-    S.glow("EMIT_btn_green", "#30ff80", 3)
+    G.mat("ck_bezel", "#2a2c30", rough=0.35, metal=0.85)
+    G.mat("ck_rubber", "#1b1c1f", rough=0.9, metal=0.0)
+    S.glow("EMIT_btn_amber", "#ffa21a", 5)
+    S.glow("EMIT_btn_red", "#ff2a2a", 5)
+    S.glow("EMIT_btn_green", "#30ff80", 4)
     S.glow("EMIT_strip_cyan", "#3ee8ff", 3)
+    S.glow("EMIT_lamp_amber", "#ffb43a", 7)
     S.glow("EMITANIM_alarm", "#ff2020", 1.0)
     for n in ("SCREEN_left", "SCREEN_radar", "SCREEN_right"):
-        m = G.mat(n, "#06191c", rough=0.15, emit="#0d4a52", emit_strength=1.0)
+        G.mat(n, "#06191c", rough=0.15, emit="#0d4a52", emit_strength=1.0)
 
 
-def screen(name, center, w, h, yaw=0.0, tilt=35.0, coll=None):
+def screen(name, center, w, h, yaw=0.0, tilt=12.0, coll=None):
     """Quad facing the eye (normal toward -Y), tilted back by `tilt` and turned by `yaw` (deg). UV 0..1."""
     bm = bmesh.new()
     vs = [bm.verts.new(c) for c in ((-w / 2, 0, -h / 2), (w / 2, 0, -h / 2), (w / 2, 0, h / 2), (-w / 2, 0, h / 2))]
@@ -62,85 +64,134 @@ def screen(name, center, w, h, yaw=0.0, tilt=35.0, coll=None):
     return ob
 
 
-def bezel(name, center, w, h, yaw, tilt, coll, t=0.035, depth=0.03):
-    objs = []
-    for (dx, dz, bw, bh) in ((0, h / 2 + t / 2, w + 2 * t, t), (0, -h / 2 - t / 2, w + 2 * t, t),
-                             (w / 2 + t / 2, 0, t, h), (-w / 2 - t / 2, 0, t, h)):
-        b = S.ybox(f"{name}_{dx}_{dz}", (bw, depth, bh), (dx, depth / 2 + 0.002, dz), "ck_bezel", coll=coll)
-        objs.append(b)
-    back = S.ybox(f"{name}_back", (w + 2 * t, 0.05, h + 2 * t), (0, 0.04, 0), "ck_metal", coll=coll)
-    objs.append(back)
-    pivot = bpy.data.objects.new(f"{name}_pivot", None)
-    coll.objects.link(pivot)
+def place(objs, center, yaw, tilt):
+    """Build parts around the origin in a screen's local frame (x right, -y toward the eye, z up), then move them."""
+    piv = bpy.data.objects.new("piv", None)
+    bpy.context.scene.collection.objects.link(piv)
     for o in objs:
-        o.parent = pivot
-    pivot.rotation_euler = (math.radians(-tilt), 0, math.radians(yaw))
-    pivot.location = center
+        o.parent = piv
+    piv.rotation_euler = (math.radians(-tilt), 0, math.radians(yaw))
+    piv.location = center
     bpy.context.view_layer.update()
     for o in objs:
         mw = o.matrix_world.copy()
         o.parent = None
         o.matrix_world = mw
-    bpy.data.objects.remove(pivot)
+    bpy.data.objects.remove(piv)
     return objs
 
 
+def frame_ring(name, w, h, border, chamfer, depth, m, coll):
+    """Chamfered (octagonal) screen bezel: an outer octagon around a w x h opening, extruded `depth` toward +Y."""
+    def octo(W, H, c):
+        return [(-W / 2 + c, -H / 2), (W / 2 - c, -H / 2), (W / 2, -H / 2 + c), (W / 2, H / 2 - c),
+                (W / 2 - c, H / 2), (-W / 2 + c, H / 2), (-W / 2, H / 2 - c), (-W / 2, -H / 2 + c)]
+    outer = octo(w + 2 * border, h + 2 * border, chamfer + border * 0.6)
+    inner = octo(w, h, chamfer * 0.5)
+    bm = bmesh.new()
+    rings = []
+    for (pts, y) in ((outer, -depth * 0.5), (inner, -depth * 0.2), (inner, depth * 0.5), (outer, depth * 0.5)):
+        rings.append([bm.verts.new((x, y, z)) for x, z in pts])
+    for a, b in ((0, 1), (1, 2), (3, 0)):
+        A, B = rings[a], rings[b]
+        for i in range(8):
+            bm.faces.new((A[i], A[(i + 1) % 8], B[(i + 1) % 8], B[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return G._obj(name, bm, m, coll)
+
+
+def bbox_(name, size, loc, m, coll, rot=None, bev=0.012):
+    ob = G.box(name, size, (0, 0, 0), m, bevel=bev, coll=coll, base=False) if bev > 0 else G.box(name, size, (0, 0, 0), m, coll=coll, base=False)
+    ob.location = loc
+    if rot:
+        ob.rotation_euler = rot
+    return ob
+
+
 def build(coll):
-    """Layout in view space (u = x/y, v = z/y; vertical FOV 75 deg -> v in [-0.767, 0.767], u in [-1.36, 1.36] at 16:9):
-    dashboard lip v ~ -0.25 (35% of the height from the bottom), screens centred at v ~ -0.44,
-    top bar v ~ 0.71, pillars lean outward and leave the frame at the top corners."""
+    """View space at the eye: u = x/y, v = z/y; vertical FOV 75 deg -> v in [-0.767, 0.767] (16:9: u in [-1.36, 1.36]).
+    Like cockpit_flight.png: dashboard top at v ~ -0.14 (about 40% of the height), three big screens in chunky
+    chamfered bezels, a hood with amber lamps, button blocks, a control column, heavy orange-chipped pillars and a top
+    frame with vents and corner lamps, hoses on the sides."""
     geo, glows, screens = [], [], []
-    # --- dashboard: slanted panel the screens sit on, plus the raised centre hood
-    dash = bmesh.new()
-    prof = [(-1.75, 1.05, -0.26), (1.75, 1.05, -0.26), (1.75, 0.6, -0.72), (-1.75, 0.6, -0.72)]
-    v = [dash.verts.new(p) for p in prof]
-    dash.faces.new(v)
-    vb = [dash.verts.new((x, y + 0.3, z - 0.2)) for x, y, z in prof]
-    dash.faces.new(list(reversed(vb)))
-    for i in range(4):
-        dash.faces.new((v[i], v[(i + 1) % 4], vb[(i + 1) % 4], vb[i]))
-    bmesh.ops.recalc_face_normals(dash, faces=dash.faces)
-    geo.append(G._obj("dash", dash, "ck_metal", coll))
-    geo.append(S.ybox("dash_lip", (3.5, 0.35, 0.05), (0, 1.07, -0.25), "ck_worn", coll=coll))
-    geo.append(S.ybox("hood", (0.52, 0.2, 0.06), (0, 0.97, -0.185), "ck_metal", coll=coll, rot=(math.radians(10), 0, 0)))
-    for x in (-0.17, 0.17):
-        glows.append(S.ybox(f"hood_lamp{x}", (0.06, 0.02, 0.02), (x, 0.875, -0.19), "EMIT_btn_amber", coll=coll))
-    # --- screens: radar in the middle, two wide side screens turned toward the eye
-    for name, c, w, h, yaw in (("SCREEN_radar", (0, 0.9, -0.34), 0.40, 0.23, 0.0),
-                               ("SCREEN_left", (-0.56, 0.86, -0.35), 0.56, 0.22, -18.0),
-                               ("SCREEN_right", (0.56, 0.86, -0.35), 0.56, 0.22, 18.0)):
-        screens.append(screen(name, c, w, h, yaw, 15, coll))
-        geo += bezel(name + "_bz", c, w, h, yaw, 15, coll, t=0.045, depth=0.035)
-    # --- button rows under the side screens
-    for side in (-1, 1):
+    TILT = 12.0
+    # --- console body: a deep slab under the screens + top cover strip + lower face
+    geo.append(bbox_("console_top", (3.4, 0.55, 0.07), (0, 1.2, -0.125), "ck_orange", coll, rot=(math.radians(-8), 0, 0)))
+    geo.append(bbox_("console_lip", (3.4, 0.06, 0.09), (0, 0.93, -0.15), "ck_metal", coll))
+    geo.append(bbox_("console_body", (3.4, 0.6, 0.9), (0, 1.3, -0.62), "ck_worn", coll, bev=0.03))
+    geo.append(bbox_("console_lower", (3.0, 0.08, 0.55), (0, 0.86, -0.7), "ck_worn", coll, rot=(math.radians(-28), 0, 0), bev=0.02))
+    geo.append(bbox_("console_lower_band", (3.0, 0.085, 0.06), (0, 0.92, -0.47), "ck_orange", coll, rot=(math.radians(-28), 0, 0), bev=0.005))
+    for sx in (-1, 1):
+        geo.append(bbox_(f"console_wing{sx}", (0.7, 0.9, 0.5), (sx * 1.45, 0.75, -0.6), "ck_worn", coll,
+                         rot=(0, 0, sx * math.radians(-25)), bev=0.04))
+        geo.append(bbox_(f"console_wingtop{sx}", (0.72, 0.92, 0.06), (sx * 1.45, 0.75, -0.33), "ck_orange", coll,
+                         rot=(0, 0, sx * math.radians(-25))))
+    # --- screens with chamfered bezels and a dark backing plate
+    for name, c, w, h, yaw in (("SCREEN_radar", (0, 0.9, -0.265), 0.44, 0.25, 0.0),
+                               ("SCREEN_left", (-0.57, 0.87, -0.275), 0.60, 0.26, -16.0),
+                               ("SCREEN_right", (0.57, 0.87, -0.275), 0.60, 0.26, 16.0)):
+        screens.append(screen(name, c, w, h, yaw, TILT, coll))
+        parts = [frame_ring(name + "_bezel", w, h, 0.05, 0.05, 0.07, "ck_worn", coll),
+                 bbox_(name + "_back", (w + 0.14, 0.06, h + 0.14), (0, 0.05, 0), "ck_metal", coll),
+                 bbox_(name + "_lip", (w * 0.5, 0.05, 0.03), (0, -0.03, h / 2 + 0.055), "ck_bezel", coll, bev=0.006)]
+        # tiny status lamps on the bezel
+        lamps = [bbox_(name + f"_lamp{k}", (0.03, 0.01, 0.012), ((k - 0.5) * w * 0.7, -0.04, h / 2 + 0.035), "EMIT_lamp_amber", coll, bev=0)
+                 for k in range(2)]
+        place(parts + lamps, c, yaw, TILT)
+        geo += parts
+        glows += lamps
+    # dividers between screens
+    for sx in (-1, 1):
+        geo.append(bbox_(f"divider{sx}", (0.07, 0.35, 0.36), (sx * 0.255, 1.05, -0.3), "ck_metal", coll, bev=0.015))
+    # --- hood over the radar with amber lamps
+    geo.append(bbox_("hood", (0.62, 0.3, 0.07), (0, 1.02, -0.11), "ck_worn", coll, rot=(math.radians(12), 0, 0), bev=0.02))
+    for x in (-0.2, 0.2):
+        glows.append(bbox_(f"hood_lamp{x}", (0.07, 0.015, 0.022), (x, 0.88, -0.118), "EMIT_lamp_amber", coll, bev=0))
+    # --- button blocks under the side screens (2 x 3 lit buttons in a housing)
+    for sx in (-1, 1):
+        hx = sx * 0.43
+        geo.append(bbox_(f"btn_house{sx}", (0.24, 0.1, 0.13), (hx, 0.8, -0.5), "ck_metal", coll, rot=(math.radians(-30), 0, 0), bev=0.015))
         for k in range(6):
-            mt = ("EMIT_btn_amber", "EMIT_btn_red", "EMIT_btn_green")[(k + (side > 0)) % 3] if k % 2 == 0 else "ck_black"
-            x = side * (0.36 + (k % 3) * 0.05)
-            z = -0.52 - (k // 3) * 0.045
-            b = S.ybox(f"btn{side}_{k}", (0.04, 0.02, 0.032), (x, 0.74 - (k // 3) * 0.03, z), mt, coll=coll,
-                       rot=(math.radians(-38), 0, 0))
+            mt = ["EMIT_btn_amber", "EMIT_btn_red", "ck_black", "EMIT_btn_amber", "ck_black", "EMIT_btn_red"][(k + (sx > 0) * 2) % 6]
+            b = bbox_(f"btn{sx}_{k}", (0.055, 0.03, 0.04), (hx + (k % 3 - 1) * 0.07, 0.755 - (k // 3) * 0.03, -0.47 - (k // 3) * 0.05),
+                      mt, coll, rot=(math.radians(-30), 0, 0), bev=0.006)
             (glows if mt.startswith("EMIT") else geo).append(b)
-    # --- canopy pillars (thin, leaning outward) and the top bar
-    for side in (-1, 1):
-        geo.append(S.beam(f"pillar{side}", (side * 0.8, 1.02, -0.25), (side * 0.98, 0.56, 0.62), 0.06, "ck_worn", coll))
-        geo.append(S.beam(f"pillar_stripe{side}", (side * 0.8, 1.0, -0.21), (side * 0.85, 0.86, 0.05), 0.062, "ck_orange", coll))
-        geo.append(S.beam(f"pillar_o{side}", (side * 1.6, 0.9, -0.3), (side * 1.45, 0.3, 0.75), 0.1, "ck_metal", coll))
-        glows.append(S.ybox(f"alarm_lamp{side}", (0.05, 0.02, 0.035), (side * 0.82, 0.74, 0.53), "EMITANIM_alarm", coll=coll))
-        glows.append(S.ybox(f"alarm_lamp_low{side}", (0.045, 0.02, 0.03), (side * 0.8, 0.98, -0.2), "EMITANIM_alarm", coll=coll))
-    geo.append(S.beam("topbar", (-1.1, 0.75, 0.535), (1.1, 0.75, 0.535), 0.055, "ck_metal", coll))
-    geo.append(S.ybox("topvent", (0.5, 0.3, 0.08), (0, 0.7, 0.57), "ck_worn", coll=coll))
-    geo.append(S.beam("topbar_o", (-1.6, 0.3, 0.8), (1.6, 0.3, 0.8), 0.12, "ck_metal", coll))
-    # --- side consoles, centre column (stick housing) and pipes, mostly below the frame
-    for side in (-1, 1):
-        geo.append(S.ybox(f"console{side}", (0.45, 0.6, 0.22), (side * 0.95, 0.55, -0.55), "ck_metal", coll=coll,
-                          rot=(0, side * math.radians(-12), 0)))
-        geo.append(S.ybox(f"console_band{side}", (0.46, 0.09, 0.23), (side * 0.95, 0.7, -0.55), "ck_orange", coll=coll,
-                          rot=(0, side * math.radians(-12), 0)))
-        geo.append(S.ycyl(f"pipe{side}", 0.025, 0.7, (side * 0.75, 0.55, -0.62), "ck_black", n=8, coll=coll))
-        glows.append(S.ybox(f"strip{side}", (0.006, 0.45, 0.01), (side * 1.18, 0.55, -0.43), "EMIT_strip_cyan", coll=coll))
-    geo.append(S.ybox("column", (0.26, 0.22, 0.3), (0, 0.6, -0.6), "ck_worn", coll=coll, rot=(math.radians(-25), 0, 0)))
-    geo.append(S.ybox("column_top", (0.22, 0.16, 0.05), (0, 0.58, -0.44), "ck_metal", coll=coll))
-    geo.append(S.ybox("column_haz", (0.27, 0.03, 0.07), (0, 0.5, -0.52), "ck_hazard", coll=coll, rot=(math.radians(-25), 0, 0)))
+    # --- control column + yoke grips
+    geo.append(bbox_("column", (0.3, 0.3, 0.42), (0, 0.66, -0.66), "ck_worn", coll, rot=(math.radians(-22), 0, 0), bev=0.03))
+    geo.append(bbox_("column_band", (0.31, 0.06, 0.43), (0, 0.6, -0.65), "ck_orange", coll, rot=(math.radians(-22), 0, 0)))
+    geo.append(bbox_("column_haz", (0.32, 0.02, 0.06), (0, 0.53, -0.5), "ck_hazard", coll, rot=(math.radians(-22), 0, 0), bev=0))
+    for sx in (-1, 1):
+        g = S.ycyl(f"grip{sx}", 0.035, 0.22, (sx * 0.13, 0.52, -0.46), "ck_rubber", n=10, coll=coll, axis="Z")
+        g.rotation_euler = (math.radians(15), sx * math.radians(12), 0)
+        geo.append(g)
+    geo.append(bbox_("yoke_bar", (0.3, 0.05, 0.05), (0, 0.54, -0.56), "ck_metal", coll, bev=0.01))
+    # --- canopy pillars: heavy, orange-chipped outer face, grey inner face, leaning outward
+    for sx in (-1, 1):
+        geo.append(S.beam(f"pillar{sx}", (sx * 0.82, 1.05, -0.13), (sx * 1.0, 0.56, 0.62), 0.13, "ck_orange", coll))
+        geo.append(S.beam(f"pillar_in{sx}", (sx * 0.77, 1.02, -0.12), (sx * 0.95, 0.54, 0.6), 0.06, "ck_metal", coll))
+        geo.append(S.beam(f"pillar_o{sx}", (sx * 1.55, 0.95, -0.3), (sx * 1.42, 0.3, 0.8), 0.16, "ck_worn", coll))
+        for k in range(4):
+            t = 0.15 + 0.22 * k
+            p0 = Vector((sx * 0.82, 1.05, -0.13)).lerp(Vector((sx * 1.0, 0.56, 0.62)), t)
+            geo.append(bbox_(f"pclamp{sx}{k}", (0.15, 0.12, 0.025), tuple(p0), "ck_metal", coll, bev=0.006))
+        glows.append(bbox_(f"alarm_lamp{sx}", (0.05, 0.02, 0.035), (sx * 0.83, 0.72, 0.53), "EMITANIM_alarm", coll, bev=0))
+        glows.append(bbox_(f"alarm_lamp_low{sx}", (0.045, 0.02, 0.03), (sx * 0.8, 1.0, -0.08), "EMITANIM_alarm", coll, bev=0))
+        # top corner amber lamps like the concept
+        geo.append(bbox_(f"corner_lamp_house{sx}", (0.16, 0.1, 0.08), (sx * 0.86, 0.6, 0.6), "ck_metal", coll, bev=0.01))
+        glows.append(bbox_(f"corner_lamp{sx}", (0.1, 0.02, 0.045), (sx * 0.86, 0.545, 0.6), "EMIT_lamp_amber", coll, bev=0))
+    # --- top frame: thick bar with vents
+    geo.append(S.beam("topbar", (-1.15, 0.72, 0.56), (1.15, 0.72, 0.56), 0.09, "ck_worn", coll))
+    geo.append(bbox_("topvent", (0.6, 0.3, 0.09), (0, 0.66, 0.6), "ck_metal", coll, bev=0.015))
+    for k in range(6):
+        geo.append(bbox_(f"vent_slat{k}", (0.5, 0.012, 0.02), (0, 0.505 + 0.0, 0.565 + k * 0.012), "ck_black", coll, bev=0))
+    geo.append(S.beam("topbar_o", (-1.6, 0.3, 0.82), (1.6, 0.3, 0.82), 0.16, "ck_worn", coll))
+    # --- side hoses and consoles (mostly below the frame edges)
+    for sx in (-1, 1):
+        pts = [(sx * 0.95, 0.95, -0.38), (sx * 1.1, 0.8, -0.48), (sx * 1.05, 0.6, -0.62), (sx * 0.9, 0.5, -0.8)]
+        geo.append(G.tube_path(f"hose{sx}", pts, 0.035, "ck_rubber", n=10, coll=coll))
+        pts2 = [(sx * 0.75, 0.9, -0.45), (sx * 0.85, 0.75, -0.6), (sx * 0.78, 0.55, -0.85)]
+        geo.append(G.tube_path(f"hose2{sx}", pts2, 0.022, "ck_orange", n=8, coll=coll))
+        glows.append(bbox_(f"strip{sx}", (0.006, 0.45, 0.01), (sx * 1.2, 0.6, -0.36), "EMIT_strip_cyan", coll, bev=0))
     return geo, glows, screens
 
 

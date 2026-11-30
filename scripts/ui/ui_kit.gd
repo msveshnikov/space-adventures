@@ -12,13 +12,32 @@ const DIM := Color(0.6, 0.72, 0.8)
 const GLASS := Color(0.02, 0.07, 0.11, 0.82)
 
 static var _theme: Theme
+static var _bold: FontVariation
+
+
+## UI scale: everything built with label()/button()/px() grows with it (phones get more).
+static func scale() -> float:
+	return 1.5 if Game.is_mobile() or Game.use_touch() else 1.3
+
+
+static func px(v: float) -> int:
+	return int(round(v * scale()))
+
+
+static func bold() -> Font:
+	if _bold == null:
+		_bold = FontVariation.new()
+		_bold.base_font = ThemeDB.fallback_font
+		_bold.variation_embolden = 0.7
+		_bold.spacing_glyph = 1
+	return _bold
 
 
 static func theme() -> Theme:
 	if _theme:
 		return _theme
 	var t := Theme.new()
-	t.default_font_size = 22
+	t.default_font_size = px(22)
 	t.set_color("font_color", "Label", TEXT)
 	var bn := panel_style(Color(0.03, 0.12, 0.17, 0.92), TEAL_DIM, 2)
 	var bh := panel_style(Color(0.05, 0.2, 0.26, 0.95), TEAL, 2)
@@ -75,16 +94,18 @@ static func panel_style(bg: Color, border: Color, w: int = 2, radius: int = 6) -
 static func label(text: String, size: int = 22, color: Color = TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", px(size))
 	l.add_theme_color_override("font_color", color)
+	if size >= 24:
+		l.add_theme_font_override("font", bold())
 	return l
 
 
 static func button(text: String, cb: Callable, size: int = 22, min_w: int = 0) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.add_theme_font_size_override("font_size", size)
-	b.custom_minimum_size = Vector2(min_w, 46 if size >= 20 else 36)
+	b.add_theme_font_size_override("font_size", px(size))
+	b.custom_minimum_size = Vector2(px(min_w), px(46 if size >= 20 else 38))
 	b.focus_mode = Control.FOCUS_ALL
 	b.pressed.connect(func():
 		Sfx.play("ui_click")

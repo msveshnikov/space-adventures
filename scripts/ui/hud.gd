@@ -57,11 +57,11 @@ func _build_tutorial_panel() -> void:
 	tut_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	tut_panel.offset_left = 16
 	tut_panel.offset_top = 16
-	tut_panel.custom_minimum_size = Vector2(520, 0)
+	tut_panel.custom_minimum_size = Vector2(UiKit.px(460), 0)
 	var h := UiKit.hbox(12)
 	var tr := TextureRect.new()
 	tr.texture = load("res://assets/ui/portraits/instructor.jpg")
-	tr.custom_minimum_size = Vector2(96, 96)
+	tr.custom_minimum_size = Vector2(UiKit.px(84), UiKit.px(84))
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	h.add_child(tr)
@@ -69,7 +69,7 @@ func _build_tutorial_panel() -> void:
 	v.add_child(UiKit.label(Game.name_of(Game.tutorial_data.get("instructor", {})), 18, UiKit.ORANGE))
 	tut_text = UiKit.label("", 19)
 	tut_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tut_text.custom_minimum_size = Vector2(380, 0)
+	tut_text.custom_minimum_size = Vector2(UiKit.px(340), 0)
 	v.add_child(tut_text)
 	h.add_child(v)
 	tut_panel.add_child(h)
@@ -242,6 +242,7 @@ func _draw_hud() -> void:
 		var d := Vector2.from_angle(k * PI / 2.0)
 		draw.draw_line(c + d * 28, c + d * 40, rc, 2.0)
 	draw.draw_circle(c, 2.0, rc)
+	_draw_glass(c, vp, p)
 	# --- target
 	if p.target and is_instance_valid(p.target) and not cam.is_position_behind(p.target.global_position):
 		var tp := cam.unproject_position(p.target.global_position)
@@ -300,31 +301,6 @@ func _draw_hud() -> void:
 		_text(Vector2(vp.x * 0.35, vp.y * 0.55 - 8), ("Прыжок: %s" if Game.lang() == "ru" else "Jump: %s") % Game.sys_name(world.jump_target), 18, UiKit.TEAL)
 
 
-func _draw_left(r: Rect2, p: PlayerShip) -> void:
-	var pad := r.size.x * 0.06
-	var x := r.position.x + pad
-	var w := r.size.x * 0.6
-	var y := r.position.y + r.size.y * 0.2
-	var h := maxf(8.0, r.size.y * 0.1)
-	var fs := int(clampf(r.size.y * 0.11, 11, 18))
-	var rows := [[Game.t("shield"), p.shield / maxf(p.max_shield, 1), UiKit.TEAL], [Game.t("hull"), p.hull / maxf(p.max_hull, 1), UiKit.GREEN if p.hull > p.max_hull * 0.35 else UiKit.RED],
-		[Game.t("energy"), p.energy / maxf(p.max_energy, 1), Color(1, 0.85, 0.3)]]
-	for i in rows.size():
-		var yy := y + i * r.size.y * 0.27
-		_text(Vector2(x, yy), str(rows[i][0]), fs, UiKit.DIM)
-		UiKit.bar(draw, Rect2(x, yy + 4, w, h), rows[i][1], rows[i][2], 14)
-	# pips S E W
-	var px := r.position.x + r.size.x * 0.75
-	var labels := ["S", "E", "W"] if Game.lang() != "ru" else ["Щ", "Д", "О"]
-	for k in 3:
-		var cx := px + k * r.size.x * 0.075
-		for j in 4:
-			var on := j < int(p.pips[k])
-			var rr := Rect2(cx, r.position.y + r.size.y * (0.72 - j * 0.14), r.size.x * 0.05, r.size.y * 0.1)
-			draw.draw_rect(rr, UiKit.ORANGE if on else Color(UiKit.ORANGE, 0.15))
-		_text(Vector2(cx, r.position.y + r.size.y * 0.95), labels[k], fs - 2, UiKit.DIM)
-
-
 func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 	var c := r.get_center() + Vector2(0, r.size.y * 0.05)
 	var rx := r.size.x * 0.46
@@ -335,6 +311,11 @@ func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 	draw.draw_line(c - Vector2(rx, 0), c + Vector2(rx, 0), Color(col, 0.3), 1.0)
 	draw.draw_line(c - Vector2(0, ry), c + Vector2(0, ry), Color(col, 0.3), 1.0)
 	draw.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(5, 5), c + Vector2(-5, 5)]), UiKit.TEAL)
+	for k in 8:
+		var ang := TAU * k / 8.0
+		draw.draw_line(c, c + Vector2(cos(ang) * rx, sin(ang) * ry), Color(col, 0.18), 1.0)
+	var sw := fmod(Time.get_ticks_msec() / 1000.0 * 1.6, TAU)
+	draw.draw_line(c, c + Vector2(cos(sw) * rx, sin(sw) * ry), Color(UiKit.TEAL, 0.55), 2.0)
 	var any_enemy := world.enemies_near(4000.0) > 0
 	radar_range = 4000.0 if any_enemy else 12000.0
 	var inv := p.global_basis.inverse()
@@ -376,33 +357,147 @@ func _ellipse(c: Vector2, rx: float, ry: float, col: Color, w: float) -> void:
 	draw.draw_polyline(pts, col, w)
 
 
+const SHIP_ICON := [Vector2(0, -1), Vector2(0.22, -0.35), Vector2(0.3, 0.1), Vector2(0.75, 0.45), Vector2(0.8, 0.75),
+	Vector2(0.35, 0.7), Vector2(0.28, 1.0), Vector2(-0.28, 1.0), Vector2(-0.35, 0.7), Vector2(-0.8, 0.75),
+	Vector2(-0.75, 0.45), Vector2(-0.3, 0.1), Vector2(-0.22, -0.35), Vector2(0, -1)]
+
+
+func _icon(kind: String, c: Vector2, s: float, col: Color) -> void:
+	match kind:
+		"shield":
+			draw.draw_polyline(PackedVector2Array([c + Vector2(-s, -s * 0.8), c + Vector2(0, -s), c + Vector2(s, -s * 0.8),
+				c + Vector2(s * 0.8, s * 0.3), c + Vector2(0, s), c + Vector2(-s * 0.8, s * 0.3), c + Vector2(-s, -s * 0.8)]), col, 2.0)
+		"hull":
+			draw.draw_rect(Rect2(c - Vector2(s, s * 0.7), Vector2(s * 2, s * 1.4)), col, false, 2.0)
+			draw.draw_line(c - Vector2(s, 0), c + Vector2(s, 0), col, 1.5)
+		"energy":
+			for k in 2:
+				var o := Vector2(-s * 0.6 + k * s * 0.8, 0)
+				draw.draw_polyline(PackedVector2Array([c + o + Vector2(-s * 0.4, -s * 0.7), c + o + Vector2(s * 0.3, 0), c + o + Vector2(-s * 0.4, s * 0.7)]), col, 2.5)
+		"heat":
+			draw.draw_line(c + Vector2(0, -s), c + Vector2(0, s * 0.4), col, 3.0)
+			draw.draw_circle(c + Vector2(0, s * 0.6), s * 0.38, col)
+		"missile":
+			draw.draw_line(c + Vector2(-s, s * 0.6), c + Vector2(s, -s * 0.6), col, 3.0)
+			draw.draw_colored_polygon(PackedVector2Array([c + Vector2(s, -s * 0.6), c + Vector2(s * 0.45, -s * 0.55), c + Vector2(s * 0.75, -s * 0.15)]), col)
+
+
+func _grad_bar(r: Rect2, frac: float, segments: int) -> void:
+	draw.draw_rect(r, Color(0, 0, 0, 0.45))
+	var gap := 2.0
+	var w := (r.size.x - gap * (segments - 1)) / segments
+	var n := int(ceil(clampf(frac, 0, 1) * segments))
+	for i in segments:
+		var t := float(i) / maxf(segments - 1, 1)
+		var c := Color(0.3, 1.0, 0.4).lerp(Color(1.0, 0.85, 0.2), clampf(t * 2.0, 0, 1)).lerp(Color(1.0, 0.25, 0.15), clampf(t * 2.0 - 1.0, 0, 1))
+		draw.draw_rect(Rect2(r.position.x + i * (w + gap), r.position.y, w, r.size.y), c if i < n else Color(c, 0.12))
+
+
+func _draw_left(r: Rect2, p: PlayerShip) -> void:
+	var fs := int(clampf(r.size.y * 0.13, 11, 22))
+	# ship hologram (hull state tints it)
+	var ic := Vector2(r.position.x + r.size.x * 0.17, r.get_center().y)
+	var isz := r.size.y * 0.3
+	var hf := p.hull / maxf(p.max_hull, 1)
+	var hc := UiKit.TEAL.lerp(UiKit.RED, clampf(1.0 - hf * 1.4, 0, 1))
+	var pts := PackedVector2Array()
+	for v in SHIP_ICON:
+		pts.append(ic + v * isz)
+	draw.draw_colored_polygon(pts, Color(hc, 0.14))
+	draw.draw_polyline(pts, hc, 2.0)
+	draw.draw_line(ic + Vector2(0, -isz * 0.6), ic + Vector2(0, isz * 0.8), Color(hc, 0.5), 1.0)
+	if p.shield > 0.0:
+		draw.draw_arc(ic, isz * 1.05, -PI * 0.8, -PI * 0.2, 20, Color(UiKit.TEAL, 0.25 + 0.6 * p.shield / maxf(p.max_shield, 1)), 2.0)
+	# bars with icons
+	var x0 := r.position.x + r.size.x * 0.36
+	var bw := r.size.x * 0.46
+	var bh := maxf(9.0, r.size.y * 0.13)
+	var rows := [["shield", p.shield / maxf(p.max_shield, 1), UiKit.TEAL], ["hull", hf, UiKit.GREEN if hf > 0.35 else UiKit.RED],
+		["energy", p.energy / maxf(p.max_energy, 1), Color(1, 0.82, 0.25)]]
+	for i in rows.size():
+		var yy := r.position.y + r.size.y * (0.2 + i * 0.27)
+		_icon(rows[i][0], Vector2(x0 - r.size.x * 0.05, yy + bh * 0.5), bh * 0.55, rows[i][2])
+		UiKit.bar(draw, Rect2(x0 + r.size.x * 0.02, yy, bw, bh), rows[i][1], rows[i][2], 14)
+	# energy pips S / E / W at the right edge
+	var labels := ["Щ", "Д", "О"] if Game.lang() == "ru" else ["S", "E", "W"]
+	for k in 3:
+		var cx := r.position.x + r.size.x * (0.86 + k * 0.04)
+		for j in 4:
+			var on := j < int(p.pips[k])
+			draw.draw_rect(Rect2(cx, r.position.y + r.size.y * (0.66 - j * 0.15), r.size.x * 0.025, r.size.y * 0.11), UiKit.ORANGE if on else Color(UiKit.ORANGE, 0.15))
+		_text(Vector2(cx - 1, r.position.y + r.size.y * 0.93), labels[k], fs - 4, UiKit.DIM)
+
+
 func _draw_right(r: Rect2, p: PlayerShip) -> void:
-	var fs := int(clampf(r.size.y * 0.12, 11, 20))
-	var x := r.position.x + r.size.x * 0.06
-	var y := r.position.y + r.size.y * 0.3
+	var fs := int(clampf(r.size.y * 0.13, 11, 22))
+	# speed arc gauge
+	var gc := Vector2(r.position.x + r.size.x * 0.22, r.position.y + r.size.y * 0.46)
+	var gr := r.size.y * 0.3
 	var spd := p.speed()
-	var s := ("%d м/с" % int(spd)) if spd < 1000.0 else ("%.1f км/с" % (spd / 1000.0))
-	if Game.lang() != "ru":
-		s = ("%d m/s" % int(spd)) if spd < 1000.0 else ("%.1f km/s" % (spd / 1000.0))
-	_text(Vector2(x, y), s, fs + 6, UiKit.TEAL)
-	# throttle (vertical bar)
-	var tr := Rect2(r.position.x + r.size.x * 0.88, r.position.y + r.size.y * 0.15, r.size.x * 0.05, r.size.y * 0.7)
+	var top := maxf(p.max_speed, 1.0)
+	var frac := clampf(spd / top, 0, 1) if spd < top * 1.5 else 1.0
+	draw.draw_arc(gc, gr, PI * 0.8, PI * 2.2, 36, Color(UiKit.TEAL, 0.2), r.size.y * 0.06)
+	draw.draw_arc(gc, gr, PI * 0.8, PI * 0.8 + PI * 1.4 * frac, 36, UiKit.TEAL if p.cruise < 0.1 else Color(0.6, 0.85, 1.0), r.size.y * 0.06)
+	var big := str(int(spd)) if spd < 1000.0 else ("%.1f" % (spd / 1000.0))
+	var unit := ("м/с" if spd < 1000.0 else "км/с") if Game.lang() == "ru" else ("m/s" if spd < 1000.0 else "km/s")
+	_text(gc + Vector2(-gr, fs * 0.45), big, int(fs * 1.7), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, gr * 2.0)
+	_text(gc + Vector2(-gr, fs * 1.5), unit, fs - 2, UiKit.DIM, HORIZONTAL_ALIGNMENT_CENTER, gr * 2.0)
+	# missiles
+	var my := r.position.y + r.size.y * 0.9
+	_icon("missile", Vector2(r.position.x + r.size.x * 0.08, my - fs * 0.4), fs * 0.55, UiKit.TEAL)
+	_text(Vector2(r.position.x + r.size.x * 0.13, my), "%02d" % p.missiles, int(fs * 1.25), Color.WHITE)
+	_text(Vector2(r.position.x + r.size.x * 0.27, my), "%d/%d %s" % [Game.cargo_used(), int(Game.stat("cargo")), "т" if Game.lang() == "ru" else "t"], fs - 3, UiKit.DIM)
+	# heat thermometer + gradient bar
+	var hx := r.position.x + r.size.x * 0.5
+	var hy := r.position.y + r.size.y * 0.66
+	_icon("heat", Vector2(hx, hy + r.size.y * 0.05), r.size.y * 0.09, UiKit.RED if p.overheated else UiKit.ORANGE)
+	_grad_bar(Rect2(hx + r.size.x * 0.04, hy, r.size.x * 0.36, maxf(9.0, r.size.y * 0.13)), p.heat, 12)
+	if p.overheated:
+		_text(Vector2(hx + r.size.x * 0.04, hy - 4), "ПЕРЕГРЕВ" if Game.lang() == "ru" else "OVERHEAT", fs - 3, UiKit.RED)
+	# throttle
+	var tr := Rect2(r.position.x + r.size.x * 0.93, r.position.y + r.size.y * 0.12, r.size.x * 0.035, r.size.y * 0.76)
 	draw.draw_rect(tr, Color(0, 0, 0, 0.5))
 	var tf := clampf(p.throttle_target, 0, 1)
 	draw.draw_rect(Rect2(tr.position.x, tr.end.y - tr.size.y * tf, tr.size.x, tr.size.y * tf), UiKit.TEAL)
-	# heat
-	var hy := r.position.y + r.size.y * 0.55
-	_text(Vector2(x, hy), Game.t("heat"), fs - 2, UiKit.DIM)
-	UiKit.bar(draw, Rect2(x, hy + 4, r.size.x * 0.45, maxf(7.0, r.size.y * 0.09)), p.heat, UiKit.RED if p.overheated else UiKit.ORANGE, 10)
-	# missiles + cargo
-	var my := r.position.y + r.size.y * 0.86
-	_text(Vector2(x, my), "%s %d" % ["Ракеты:" if Game.lang() == "ru" else "Missiles:", p.missiles], fs - 2, UiKit.TEXT)
-	_text(Vector2(r.position.x + r.size.x * 0.45, my), "%d/%d т" % [Game.cargo_used(), int(Game.stat("cargo"))] if Game.lang() == "ru" else "%d/%d t" % [Game.cargo_used(), int(Game.stat("cargo"))], fs - 2, UiKit.DIM)
 	# target box
 	if p.target and is_instance_valid(p.target):
 		var t := p.target as Ship
-		var tx := r.position.x + r.size.x * 0.52
-		var ty := r.position.y + r.size.y * 0.24
+		var tx := hx
+		var ty := r.position.y + r.size.y * 0.2
 		_text(Vector2(tx, ty), Game.name_of(Game.SHIPS.get(t.ship_id, {})), fs - 2, _faction_color(t))
-		UiKit.bar(draw, Rect2(tx, ty + 6, r.size.x * 0.3, 6), t.shield / maxf(t.max_shield, 1), UiKit.TEAL, 8)
-		UiKit.bar(draw, Rect2(tx, ty + 15, r.size.x * 0.3, 6), t.hull / maxf(t.max_hull, 1), UiKit.GREEN, 8)
+		UiKit.bar(draw, Rect2(tx, ty + 6, r.size.x * 0.36, 6), t.shield / maxf(t.max_shield, 1), UiKit.TEAL, 10)
+		UiKit.bar(draw, Rect2(tx, ty + 16, r.size.x * 0.36, 6), t.hull / maxf(t.max_hull, 1), UiKit.GREEN, 10)
+
+
+## Holographic glass frame like the concept: bracket arcs around the view, heading ruler on top, pitch ticks.
+func _draw_glass(c: Vector2, vp: Vector2, p: PlayerShip) -> void:
+	var col := Color(UiKit.TEAL, 0.55)
+	var rx := vp.y * 0.36
+	var ry := vp.y * 0.26
+	for side in [-1.0, 1.0]:
+		var pts := PackedVector2Array()
+		for i in 21:
+			var a := lerpf(-0.55, 0.55, i / 20.0)
+			pts.append(c + Vector2(side * cos(a) * rx, sin(a) * ry))
+		draw.draw_polyline(pts, col, 2.0)
+		for k in 7:
+			var a2 := lerpf(-0.45, 0.45, k / 6.0)
+			var q := c + Vector2(side * cos(a2) * rx, sin(a2) * ry)
+			draw.draw_line(q, q + Vector2(-side * (10.0 if k == 3 else 5.0), 0), col, 1.5)
+	# heading ruler
+	var fwd := p.forward()
+	var heading := atan2(fwd.x, -fwd.z)
+	var y := c.y - ry * 1.12
+	var w := rx * 1.3
+	draw.draw_line(Vector2(c.x - w, y), Vector2(c.x + w, y), Color(col, 0.4), 1.0)
+	var step := deg_to_rad(10.0)
+	var px_per_rad := w / 0.9
+	var start: float = floorf((heading - 0.9) / step) * step
+	var a: float = start
+	while a <= heading + 0.9:
+		var x: float = c.x + (a - heading) * px_per_rad
+		var major := int(round(rad_to_deg(a))) % 30 == 0
+		draw.draw_line(Vector2(x, y), Vector2(x, y - (10.0 if major else 5.0)), col, 1.5)
+		a += step
+	draw.draw_colored_polygon(PackedVector2Array([Vector2(c.x, y + 2), Vector2(c.x - 5, y + 9), Vector2(c.x + 5, y + 9)]), UiKit.TEAL)
+	_text(Vector2(c.x - 40, y - 14), "%03d" % int(fposmod(rad_to_deg(heading), 360.0)), 14, col, HORIZONTAL_ALIGNMENT_CENTER, 80)

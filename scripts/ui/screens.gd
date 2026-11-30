@@ -83,14 +83,14 @@ static func settings(on_back: Callable) -> Control:
 	for k in [["music", 0.0, 1.0], ["sfx", 0.0, 1.0], ["sensitivity", 0.4, 2.0]]:
 		var h := UiKit.hbox(12)
 		var l := UiKit.label(Game.t(k[0]), 20)
-		l.custom_minimum_size.x = 260
+		l.custom_minimum_size.x = UiKit.px(220)
 		h.add_child(l)
 		var s := HSlider.new()
 		s.min_value = k[1]
 		s.max_value = k[2]
 		s.step = 0.05
 		s.value = float(Game.settings.get(k[0], 1.0))
-		s.custom_minimum_size = Vector2(320, 32)
+		s.custom_minimum_size = Vector2(UiKit.px(280), UiKit.px(30))
 		var key: String = k[0]
 		s.value_changed.connect(func(val: float):
 			Game.settings[key] = val
@@ -101,14 +101,14 @@ static func settings(on_back: Callable) -> Control:
 		var cb := CheckButton.new()
 		cb.text = Game.t({"invert_y": "invert", "gyro": "gyro", "aim_assist": "aim_assist"}[k])
 		cb.button_pressed = bool(Game.settings.get(k, false))
-		cb.add_theme_font_size_override("font_size", 20)
+		cb.add_theme_font_size_override("font_size", UiKit.px(20))
 		var key2: String = k
 		cb.toggled.connect(func(on: bool): Game.settings[key2] = on)
 		v.add_child(cb)
 	for opt in [["touch", ["auto", "on", "off"]], ["quality", ["auto", "low", "high"]], ["lang", ["ru", "en"]]]:
 		var h2 := UiKit.hbox(12)
 		var l2 := UiKit.label(Game.t({"touch": "touch", "quality": "quality", "lang": "language"}[opt[0]]), 20)
-		l2.custom_minimum_size.x = 260
+		l2.custom_minimum_size.x = UiKit.px(220)
 		h2.add_child(l2)
 		var ob := OptionButton.new()
 		for item in opt[1]:
@@ -124,7 +124,7 @@ static func settings(on_back: Callable) -> Control:
 		("Controls: mouse steers (virtual stick from the centre), W/S throttle, A/D roll, arrows pitch/yaw, LMB/Space fire, RMB/R missile, " +
 		"T target, J cruise, H jump, M map, F dock, 1/2/3 power to shields/engines/weapons, Esc pause."), 15, UiKit.DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.custom_minimum_size.x = 640
+	help.custom_minimum_size.x = UiKit.px(560)
 	v.add_child(help)
 	v.add_child(UiKit.accent_button(Game.t("back"), func():
 		Game.save_settings()
@@ -152,7 +152,7 @@ static func captured(ransom: int, cargo_lost: int, on_continue: Callable) -> Con
 	var h := UiKit.hbox(18)
 	var tr := TextureRect.new()
 	tr.texture = load("res://assets/ui/portraits/pirate_captain.jpg")
-	tr.custom_minimum_size = Vector2(240, 240)
+	tr.custom_minimum_size = Vector2(UiKit.px(200), UiKit.px(200))
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	h.add_child(tr)
@@ -161,7 +161,7 @@ static func captured(ransom: int, cargo_lost: int, on_continue: Callable) -> Con
 	var say := UiKit.label(("«Хороший кораблик был. Был. Плати — и проваливай на ближайшую станцию».") if ru else
 		"\"Nice little ship you had. Had. Pay up and get lost to the nearest station.\"", 19, UiKit.TEXT)
 	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	say.custom_minimum_size.x = 420
+	say.custom_minimum_size.x = UiKit.px(380)
 	col.add_child(say)
 	col.add_child(UiKit.label("%s: %s" % [Game.t("ransom"), UiKit.money(ransom)], 22, UiKit.ORANGE))
 	col.add_child(UiKit.label("%s: %d %s" % [Game.t("lost_cargo"), cargo_lost, "т" if ru else "t"], 20, UiKit.TEXT))
