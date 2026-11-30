@@ -191,6 +191,10 @@ python blender/scripts/galaxy_map.py                               # renders/gal
 blender -b --factory-startup -P blender/scripts/build_system.py -- --id 0 --id 1   # renders/system_<id>_*.png
 ```
 
+Music: the three tracks were made in Suno (Warmth in the Void, Orbiting Hope, Space Adventures - Combat; sources in
+`concept/music/`). `python blender/scripts/make_music.py` trims them, crossfades the end into the start for a seamless
+loop, matches loudness (−20 LUFS) and writes `assets/audio/music_{menu,flight,combat}.ogg`.
+
 Economy, population, effects (task4), strictly after galaxy_gen.py (each step adds to system_<id>.json):
 
 ```
