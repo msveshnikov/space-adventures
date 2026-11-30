@@ -27,7 +27,7 @@ build/        сборки — .gdignore
 
 ## Rebuild
 
-Порядок: текстуры → планеты/небо → станции → пропсы → проверка стиля. Blender = `"C:\Program Files\Blender Foundation\Blender 5.2blender.exe"`.
+Порядок: текстуры → планеты/небо → станции → пропсы → проверка стиля. Blender = `"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"`.
 
 ```
 python blender/scripts/make_textures.py            # обшивка, полосы, окна, солнечные панели, породы, спрайты солнца (~15 с)
