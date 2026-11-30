@@ -7,6 +7,8 @@ var _bolts: Array = []      # {node, vel, owner, dmg, life}
 var _pool: Array[MeshInstance3D] = []
 var _missiles: Array = []   # {node, vel, owner, target, life, spd}
 var _bolt_mesh: CylinderMesh
+var player_hits := 0
+var player_shots := 0
 var _plume_tex: Texture2D
 
 
@@ -40,6 +42,8 @@ func _get_bolt(color: Color) -> MeshInstance3D:
 
 
 func bolt(from: Vector3, vel: Vector3, owner_: Node3D, dmg: float, color: Color) -> void:
+	if owner_ is PlayerShip:
+		player_shots += 1
 	var mi := _get_bolt(color)
 	mi.global_position = from
 	mi.global_basis = Basis.looking_at(vel.normalized(), Vector3.UP if absf(vel.normalized().y) < 0.99 else Vector3.RIGHT) * Basis(Vector3.RIGHT, PI / 2.0)
@@ -86,6 +90,8 @@ func _physics_process(dt: float) -> void:
 			var col: Object = res["collider"]
 			var pos: Vector3 = res["position"]
 			if col is Ship:
+				if b["owner"] is PlayerShip:
+					player_hits += 1
 				(col as Ship).take_damage(float(b["dmg"]), b["owner"] if is_instance_valid(b["owner"]) else null, pos)
 				if b["owner"] is PlayerShip:
 					Sfx.play("lock_beep", -14.0, 0.7)

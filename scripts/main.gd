@@ -271,6 +271,7 @@ func _shots() -> void:
 	await _wait(1.0)
 	_save(out + "s%d_docked.png" % world.sys_id)
 	launch()
+	mouse_flight = false
 	await _wait(0.5)
 	var p := world.player
 	var st := world.stations[0]

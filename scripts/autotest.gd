@@ -153,6 +153,7 @@ func _run() -> void:
 	main.station_ui.show_tab("market")
 	# ---- 2. launch
 	main.launch()
+	Main.mouse_flight = false
 	await wait(4.5)
 	check(w().docked_at == null, "launched")
 	check(p().global_position.distance_to(w().stations[0].global_position) > 150.0, "left the hangar")

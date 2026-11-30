@@ -58,7 +58,7 @@ func setup(d: Dictionary, low: bool) -> void:
 		var cm := ShaderMaterial.new()
 		cm.shader = load("res://shaders/clouds.gdshader")
 		cm.set_shader_parameter("clouds_tex", load("res://assets/textures/planets/clouds_%d.png" % ci))
-		cm.set_shader_parameter("opacity", 0.55 if kind == "volcanic" else 0.9)
+		cm.set_shader_parameter("opacity", 0.55 if kind == "volcanic" else 0.72)
 		if kind == "volcanic":
 			cm.set_shader_parameter("tint", Color(0.35, 0.32, 0.3))
 		clouds.material_override = cm

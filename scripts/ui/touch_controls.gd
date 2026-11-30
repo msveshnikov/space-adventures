@@ -21,12 +21,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ru := Game.lang() == "ru"
 	_buttons = [
-		["fire", Rect2(0.80, 0.56, 0.12, 0.2), "ОГОНЬ" if ru else "FIRE"],
-		["missile", Rect2(0.68, 0.64, 0.1, 0.14), "РАКЕТА" if ru else "MISSILE"],
-		["target", Rect2(0.68, 0.48, 0.1, 0.13), "ЦЕЛЬ" if ru else "TARGET"],
-		["cruise", Rect2(0.80, 0.38, 0.12, 0.13), "МАРШ" if ru else "CRUISE"],
-		["jump", Rect2(0.68, 0.33, 0.1, 0.12), "ПРЫЖОК" if ru else "JUMP"],
-		["dock", Rect2(0.56, 0.33, 0.1, 0.12), "СТЫКОВКА" if ru else "DOCK"],
+		["fire", Rect2(0.80, 0.64, 0.13, 0.24), "ОГОНЬ" if ru else "FIRE"],
+		["missile", Rect2(0.80, 0.48, 0.13, 0.13), "РАКЕТА" if ru else "MISSILE"],
+		["target", Rect2(0.80, 0.34, 0.13, 0.11), "ЦЕЛЬ" if ru else "TARGET"],
+		["cruise", Rect2(0.665, 0.14, 0.11, 0.1), "МАРШ" if ru else "CRUISE"],
+		["jump", Rect2(0.665, 0.26, 0.11, 0.1), "ПРЫЖОК" if ru else "JUMP"],
+		["dock", Rect2(0.665, 0.38, 0.11, 0.1), "СТЫКОВКА" if ru else "DOCK"],
 		["map", Rect2(0.80, 0.03, 0.09, 0.09), "КАРТА" if ru else "MAP"],
 		["pause", Rect2(0.905, 0.03, 0.07, 0.09), "II"],
 	]

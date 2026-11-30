@@ -137,6 +137,7 @@ func _physics_process(dt: float) -> void:
 
 func _read_input(dt: float) -> void:
 	if auto_input:
+		input_vec = Vector3.ZERO   # the autotest steers by setting the basis directly
 		return
 	if World.inst.in_tunnel:
 		input_vec = Vector3.ZERO
@@ -147,9 +148,11 @@ func _read_input(dt: float) -> void:
 	var y := Input.get_axis("yaw_left", "yaw_right")
 	var r := Input.get_axis("roll_left", "roll_right")
 	# mouse virtual stick (desktop): offset from the screen centre
-	if not Game.use_touch() and Main.mouse_flight:
-		var vp := get_viewport().get_visible_rect().size
-		var m := get_viewport().get_mouse_position() - vp * 0.5
+	var vp := get_viewport().get_visible_rect().size
+	var mp := get_viewport().get_mouse_position()
+	var mouse_in := mp.x >= 0.0 and mp.y >= 0.0 and mp.x <= vp.x and mp.y <= vp.y
+	if not Game.use_touch() and Main.mouse_flight and mouse_in and DisplayServer.window_is_focused():
+		var m := mp - vp * 0.5
 		var full := vp.y * 0.32
 		var dz := vp.y * 0.03
 		var mv := Vector2(m.x, m.y)
@@ -392,7 +395,19 @@ func request_dock() -> void:
 		Game.notify("Станция далеко — подлетите ближе 20 км" if Game.lang() == "ru" else "Station too far - get within 20 km", "warn")
 		return
 	if Game.stat("docking_computer") < 1.0 and not auto_input:
-		Game.notify("Нужен стыковочный компьютер (верфь). Влетайте в щель вдоль оси вручную." if Game.lang() == "ru" else "Docking computer needed (shipyard). Fly into the slot along its axis.", "warn")
+		# no computer: station traffic control takes over only right in front of the slot
+		var mouth := st.slot_transform().origin
+		var along := (global_position - mouth).dot(st.axis_out())
+		var off := ((global_position - mouth) - st.axis_out() * along).length()
+		if along < 0.0 or along > 3000.0 or off > 600.0:
+			Game.notify("Подлетите к шлюзу: до 3 км перед щелью (зелёные и красные огни) — диспетчер заведёт вас внутрь. Или купите стыковочный компьютер." if Game.lang() == "ru" else
+				"Fly to the slot: within 3 km in front of it (green/red lights) and traffic control will guide you in. Or buy a docking computer.", "warn")
+			return
+		autopilot = "dock"
+		_ap_station = st
+		_ap_final = true
+		drop_cruise(false)
+		Game.notify("Диспетчер станции ведёт вас к шлюзу" if Game.lang() == "ru" else "Station traffic control is guiding you in", "info")
 		return
 	autopilot = "dock"
 	_ap_station = st
