@@ -520,6 +520,8 @@ const STR := {
 	"pause": ["ПАУЗА", "PAUSED"], "resume": ["Продолжить", "Resume"], "to_menu": ["В главное меню", "Main menu"],
 	"captured": ["ВЫ В ПЛЕНУ У ПИРАТОВ", "CAPTURED BY PIRATES"], "ransom": ["Выкуп", "Ransom"],
 	"lost_cargo": ["Груз потерян", "Cargo lost"], "lost_ship": ["Корабль потерян", "Ship lost"],
+	"arrested": ["ВЫ АРЕСТОВАНЫ", "ARRESTED BY THE POLICE"], "fine": ["Штраф", "Fine"],
+	"seized_cargo": ["Груз конфискован", "Cargo seized"], "seized_ship": ["Корабль конфискован", "Ship impounded"],
 	"music": ["Музыка", "Music"], "sfx": ["Звуки", "Sound"], "sensitivity": ["Чувствительность", "Sensitivity"],
 	"invert": ["Инверсия по вертикали", "Invert vertical"], "gyro": ["Доводка наклоном (гироскоп)", "Gyro fine aim"],
 	"quality": ["Графика", "Graphics"], "language": ["Язык", "Language"], "touch": ["Экранное управление", "Touch controls"],

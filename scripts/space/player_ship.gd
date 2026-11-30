@@ -388,6 +388,9 @@ func die(killer: Node) -> void:
 	if dead:
 		return
 	dead = true
+	var by: Node = killer if is_instance_valid(killer) else (last_attacker if is_instance_valid(last_attacker) else null)
+	var was_wanted := bool(Game.state.get("wanted", false))
+	World.inst.death_cause = "police" if (by is AiShip and (by as AiShip).faction == "police") 		or (was_wanted and by is RemoteShip) else "pirates"
 	Game.state["wanted"] = false      # the law is satisfied (online the server clears it too)
 	if is_instance_valid(last_attacker) and last_attacker is RemoteShip:
 		Net.send_died((last_attacker as RemoteShip).net_id)

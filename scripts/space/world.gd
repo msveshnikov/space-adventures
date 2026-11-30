@@ -35,6 +35,7 @@ var env: Environment
 var sun: DirectionalLight3D
 var star_sprite: Node3D
 var docked_at: Station = null
+var death_cause := "pirates"    # "police" = arrested (shot down by the law or by a bounty hunter while wanted)
 var nav_target: Node3D = null
 var jump_charge := -1.0
 var jump_target := -1

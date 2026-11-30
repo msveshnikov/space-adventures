@@ -177,27 +177,36 @@ static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable,
 	return root
 
 
-static func captured(ransom: int, cargo_lost: int, on_continue: Callable) -> Control:
-	var root := _modal(Color(0.12, 0.01, 0.01, 0.85))
+## Shot down: captured by pirates, or arrested by the Confederation police (arrested = true).
+static func captured(ransom: int, cargo_lost: int, arrested: bool, on_continue: Callable) -> Control:
+	var root := _modal(Color(0.01, 0.03, 0.12, 0.85) if arrested else Color(0.12, 0.01, 0.01, 0.85))
+	root.set_meta("arrested", arrested)
 	var v := root.get_meta("box") as VBoxContainer
 	var ru := Game.lang() == "ru"
 	var h := UiKit.hbox(18)
 	var tr := TextureRect.new()
-	tr.texture = load("res://assets/ui/portraits/pirate_captain.jpg")
+	tr.texture = load("res://assets/ui/portraits/police.jpg" if arrested else "res://assets/ui/portraits/pirate_captain.jpg")
 	tr.custom_minimum_size = Vector2(UiKit.px(200), UiKit.px(200))
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	h.add_child(tr)
 	var col := UiKit.vbox(8)
-	col.add_child(UiKit.label(Game.t("captured"), 32, UiKit.RED))
-	var say := UiKit.label(("«Хороший кораблик был. Был. Плати — и проваливай на ближайшую станцию».") if ru else
-		"\"Nice little ship you had. Had. Pay up and get lost to the nearest station.\"", 19, UiKit.TEXT)
+	col.add_child(UiKit.label(Game.t("arrested" if arrested else "captured"), 32, Color(0.45, 0.7, 1.0) if arrested else UiKit.RED))
+	var say: Label
+	if arrested:
+		say = UiKit.label(("«Пилот, вы задержаны за нападение на мирных граждан. Штраф списан, корабль конфискован. "
+			+ "Розыск снят — и впредь без глупостей».") if ru else
+			("\"Pilot, you are under arrest for attacking lawful citizens. The fine is paid, your ship is impounded. "
+			+ "Your record is cleared - no more nonsense.\""), 19, UiKit.TEXT)
+	else:
+		say = UiKit.label(("«Хороший кораблик был. Был. Плати — и проваливай на ближайшую станцию».") if ru else
+			"\"Nice little ship you had. Had. Pay up and get lost to the nearest station.\"", 19, UiKit.TEXT)
 	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	say.custom_minimum_size.x = UiKit.px(380)
 	col.add_child(say)
-	col.add_child(UiKit.label("%s: %s" % [Game.t("ransom"), UiKit.money(ransom)], 22, UiKit.ORANGE))
-	col.add_child(UiKit.label("%s: %d %s" % [Game.t("lost_cargo"), cargo_lost, "т" if ru else "t"], 20, UiKit.TEXT))
-	col.add_child(UiKit.label(Game.t("lost_ship") + (" — новый «Воробей» ждёт на станции" if ru else " - a new Sparrow waits at the station"), 20, UiKit.TEXT))
+	col.add_child(UiKit.label("%s: %s" % [Game.t("fine" if arrested else "ransom"), UiKit.money(ransom)], 22, UiKit.ORANGE))
+	col.add_child(UiKit.label("%s: %d %s" % [Game.t("seized_cargo" if arrested else "lost_cargo"), cargo_lost, "т" if ru else "t"], 20, UiKit.TEXT))
+	col.add_child(UiKit.label(Game.t("seized_ship" if arrested else "lost_ship") + (" — новый «Воробей» ждёт на станции" if ru else " - a new Sparrow waits at the station"), 20, UiKit.TEXT))
 	h.add_child(col)
 	v.add_child(h)
 	v.add_child(UiKit.accent_button(Game.t("continue"), on_continue, 24))

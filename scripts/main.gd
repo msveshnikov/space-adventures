@@ -356,7 +356,7 @@ func _on_player_died() -> void:
 	Game.save_game()
 	hud.visible = false
 	touch.visible = false
-	_set_overlay(Screens.captured(ransom, lost, func():
+	_set_overlay(Screens.captured(ransom, lost, world.death_cause == "police", func():
 		_clear_overlay()
 		world.load_system(world.sys_id, "docked", 0)
 		_on_docked(world.docked_at)))

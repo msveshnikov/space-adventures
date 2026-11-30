@@ -289,6 +289,23 @@ func _run() -> void:
 		(btns[-1] as Button).pressed.emit()
 	await wait(1.5)
 	check(w().docked_at != null, "respawned docked")
+	check(main.overlay == null or not bool(main.overlay.get_meta("arrested", false)), "pirate capture is not an arrest")
+	# ---- 10b. shot down by the police while wanted -> arrested
+	main.launch()
+	await wait(4.0)
+	Game.state["wanted"] = true
+	var cop := w().spawn_ai_near("police", "police", w().true_pos(p()) + p().forward() * 500.0)
+	p().shield = 0
+	p().take_damage(99999, cop, p().global_position)
+	await wait(3.0)
+	await shot("15b_arrested")
+	check(main.overlay != null and bool(main.overlay.get_meta("arrested", false)), "arrested by the police screen")
+	check(not bool(Game.state.get("wanted", false)), "wanted cleared after arrest")
+	if main.overlay:
+		var btns2 := main.overlay.find_children("*", "Button", true, false)
+		(btns2[-1] as Button).pressed.emit()
+	await wait(1.5)
+	check(w().docked_at != null, "released at the station")
 	# ---- 11. pause + settings + title
 	main.launch()
 	await wait(4.0)
