@@ -146,7 +146,7 @@
 						"NORMAL":13,
 						"TEXCOORD_0":14
 					},
-					"indices":15,
+					"indices":7,
 					"material":3
 				}
 			]
@@ -340,12 +340,6 @@
 			"componentType":5126,
 			"count":72,
 			"type":"VEC2"
-		},
-		{
-			"bufferView":15,
-			"componentType":5123,
-			"count":180,
-			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
@@ -438,12 +432,6 @@
 			"byteLength":576,
 			"byteOffset":9720,
 			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":360,
-			"byteOffset":10296,
-			"target":34963
 		}
 	],
 	"samplers":[
@@ -454,7 +442,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":10656,
+			"byteLength":10296,
 			"uri":"wreck_engine.bin"
 		}
 	]

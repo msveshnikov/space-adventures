@@ -450,7 +450,7 @@
 		{
 			"bufferView":19,
 			"componentType":5126,
-			"count":264,
+			"count":320,
 			"max":[
 				3.450000047683716,
 				-2.783493757247925,
@@ -466,13 +466,13 @@
 		{
 			"bufferView":20,
 			"componentType":5126,
-			"count":264,
+			"count":320,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":21,
 			"componentType":5126,
-			"count":264,
+			"count":320,
 			"type":"VEC2"
 		},
 		{
@@ -599,26 +599,26 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":3168,
+			"byteLength":3840,
 			"byteOffset":12544,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3168,
-			"byteOffset":15712,
+			"byteLength":3840,
+			"byteOffset":16384,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2112,
-			"byteOffset":18880,
+			"byteLength":2560,
+			"byteOffset":20224,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1728,
-			"byteOffset":20992,
+			"byteOffset":22784,
 			"target":34963
 		}
 	],
@@ -630,7 +630,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":22720,
+			"byteLength":24512,
 			"uri":"nav_beacon.bin"
 		}
 	]

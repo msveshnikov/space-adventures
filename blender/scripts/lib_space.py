@@ -100,9 +100,9 @@ def ybox(name, size, loc=(0, 0, 0), m=None, bevel=0.0, coll=None, rot=None):
     return ob
 
 
-def ycyl(name, r, h, loc=(0, 0, 0), m=None, n=16, r2=None, coll=None, bevel=0.0, axis="Y"):
+def ycyl(name, r, h, loc=(0, 0, 0), m=None, n=16, r2=None, coll=None, bevel=0.0, axis="Y", cap=True):
     """Cylinder centred at loc, along an axis (Y default)."""
-    ob = G.cyl(name, r, h, (0, 0, 0), m, n=n, r2=r2, coll=coll, bevel=bevel)
+    ob = G.cyl(name, r, h, (0, 0, 0), m, n=n, r2=r2, coll=coll, bevel=bevel, cap=cap)
     for v in ob.data.vertices:
         v.co.z -= h / 2
     if axis == "Y":

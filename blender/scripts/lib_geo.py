@@ -383,11 +383,10 @@ def smooth(ob, angle=40):
         return
     for p in me.polygons:
         p.use_smooth = True
-    try:
-        # Blender 4.1+: smooth by angle via set_sharpness_by_angle
-        me.set_sharpness_by_angle(angle=math.radians(angle))
-    except Exception:
-        pass
+    for fn in ("set_sharp_from_angle", "set_sharpness_by_angle"):  # Blender 5.x / 4.1+
+        if hasattr(me, fn):
+            getattr(me, fn)(angle=math.radians(angle))
+            break
 
 
 def crooked(ob, shear=0.0, taper=0.0, height=None):

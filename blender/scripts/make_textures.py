@@ -211,8 +211,28 @@ def fx():
     save(np.dstack([dot] * 3 + [dot]), "fx/soft_dot.png", "RGBA")
 
 
+def damage(name="damage_mask"):
+    """Ship damage reveal mask (L, tileable): the Godot hull shader shows scorch where mask < damage level,
+    so burns spread from a few hot spots as hull drops. Plus a scorch colour texture."""
+    rng = np.random.default_rng(91)
+    base = fbm(S, 3, 6, rng)
+    spots = np.zeros((S, S), np.float32)
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    for _ in range(9):
+        cx, cy, r = rng.random() * S, rng.random() * S, 60 + rng.random() * 160
+        dx = (xx - cx + S / 2) % S - S / 2
+        dy = (yy - cy + S / 2) % S - S / 2
+        spots = np.maximum(spots, np.exp(-(dx * dx + dy * dy) / (2 * r * r)))
+    m = np.clip(1 - (0.65 * spots + 0.35 * base), 0, 1)
+    m = (m - m.min()) / np.ptp(m)
+    save(m, f"{name}.png", "L")
+    sc = ramp(fbm(S, 12, 5, rng), [(0, "#0b0908"), (0.6, "#2a211c"), (1, "#5a3a22")])
+    save(sc, "scorch_albedo.png")
+
+
 JOBS = {
-    "hull": lambda: (hull("hull_panels", 8, 1, "#dedbd3"), hull("hull_dark", 4, 2, "#9aa0a8", metal_base=0.55)),
+    "damage": damage,
+    "hull":lambda: (hull("hull_panels", 8, 1, "#dedbd3"), hull("hull_dark", 4, 2, "#9aa0a8", metal_base=0.55)),
     "rusty": lambda: hull("hull_rusty", 8, 4, "#b8afa3", rust=0.6, metal_base=0.4),
     "hazard": hazard,
     "windows": windows,

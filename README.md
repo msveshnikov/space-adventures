@@ -39,6 +39,15 @@ blender -b --factory-startup -P blender/scripts/build_props.py -- [--only astero
 blender -b --factory-startup -P blender/scripts/style_check.py   # renders/style_check_*.png (нужны stations.blend и props.blend)
 ```
 
+Корабли и кабина (task2):
+
+```
+python blender/scripts/make_textures.py --only damage   # маска повреждений + подпалины
+blender -b --factory-startup -P blender/scripts/build_ships.py -- [--only sparrow,police,pirate_hulk,pirate_raider,pirate_interceptor,trader] [--no-render]
+blender -b --factory-startup -P blender/scripts/build_cockpit.py -- [--no-render]
+python blender/scripts/ship_sheets.py                   # ship_<id>_sheet.jpg (4 вида + концепт), ships_lineup.jpg
+```
+
 Внимание: `build_stations.py --only X` перезаписывает `blender/stations.blend` только станцией X — для style_check собирать обе.
 
 ### Ассеты task1
@@ -55,6 +64,20 @@ blender -b --factory-startup -P blender/scripts/style_check.py   # renders/style
 | assets/textures/planets/ | `<тип>_<v>_albedo.png`, `_data.png` (R высота, G шероховатость, B свечение), `clouds_0..3`, `ring_0..1` | |
 | assets/textures/sky/sky_{yellow,red,blue,nebula}.png | панорамы неба (equirect) | |
 | assets/textures/fx/ | sun_glow, sun_rays, flare_ring, flare_hex, soft_dot | |
+
+### Ассеты task2
+
+| Файл | Корабль | Треугольники LOD0/1/2 |
+|---|---|---|
+| assets/ships/sparrow.gltf | «Воробей», 14 м | 1.9k / 0.8k / 0.24k |
+| assets/ships/police.gltf | патруль Конфедерации, 20 м | 1.9k / 0.8k / 0.24k |
+| assets/ships/pirate_hulk.gltf | «Корыто», класс 3, 22 м | 2.3k / 0.9k / 0.28k |
+| assets/ships/pirate_raider.gltf | «Рейдер», класс 4, 18 м | 2.0k / 0.8k / 0.24k |
+| assets/ships/pirate_interceptor.gltf | «Перехватчик», класс 5, 16 м | 1.5k / 0.6k / 0.18k |
+| assets/ships/trader.gltf | грузовик, 60 м | 4.9k / 2.1k / 0.64k |
+| assets/ships/cockpit_sparrow.gltf | кабина изнутри, экраны `SCREEN_*` | 0.7k |
+
+Характеристики кораблей — ships_list.md. Узлы и правила — decisions.md («Решения task2»).
 
 Узлы станций: `DOCK_slot` (центр устья шлюза, −Z Godot смотрит наружу), `DOCK_pad` (точка стоянки внутри),
 `LIGHT_dock_0..2`, `*-colonly` (боксы коллизии, щель шлюза открыта). Материалы `hull` и `livery` Godot перекрашивает
