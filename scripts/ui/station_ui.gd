@@ -7,6 +7,7 @@ signal open_map
 
 var station: Station
 var tab := "market"
+var _top_asked := -100.0
 var content: VBoxContainer
 var header: Label
 var money_label: Label
@@ -15,6 +16,9 @@ var _tabs: Dictionary = {}
 
 func _ready() -> void:
 	theme = UiKit.theme()
+	Net.top_changed.connect(func():
+		if visible and tab == "bounties":
+			show_tab(tab))
 	UiKit.full(self)
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0.02, 0.04, 0.35)
@@ -287,6 +291,28 @@ func _bounties() -> void:
 	content.add_child(_row(["Попаданий в плен" if ru else "Times captured", str(Game.state.get("deaths", 0))], w, [UiKit.TEXT, UiKit.TEAL]))
 	content.add_child(UiKit.label(("Награды за пиратов: «Корыто» 900, «Рейдер» 2200, «Перехватчик» 4500 кр (на окраинах ×1.2, в диком космосе ×1.5). Выплачиваются при стыковке." if ru else
 		"Pirate bounties: Hulk 900, Raider 2200, Interceptor 4500 cr (frontier x1.2, wild x1.5). Paid when you dock."), 16, UiKit.DIM))
+	content.add_child(UiKit.label("Галактические рейтинги" if ru else "Galaxy leaderboard", 26, UiKit.ORANGE))
+	if not Net.online:
+		content.add_child(UiKit.label("Нет связи с сервером — рейтинги недоступны." if ru else "Offline - the leaderboard is unavailable.", 18, UiKit.DIM))
+	else:
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - _top_asked > 10.0:
+			_top_asked = now
+			Net.request_top()
+		var h := UiKit.hbox(30)
+		for col in [["kills", "Сбито пиратов" if ru else "Pirates destroyed"], ["profit", "Прибыль от торговли" if ru else "Trade profit"]]:
+			var v := UiKit.vbox(2)
+			v.add_child(UiKit.label(col[1], 20, UiKit.TEAL))
+			var rows: Array = Net.top.get(col[0], [])
+			if rows.is_empty():
+				v.add_child(UiKit.label("—", 18, UiKit.DIM))
+			for i in rows.size():
+				var me: bool = str(rows[i]["name"]) == Net.pilot
+				v.add_child(UiKit.label("%d. %s — %s" % [i + 1, str(rows[i]["name"]), str(rows[i]["v"]) if col[0] == "kills" else UiKit.money(int(rows[i]["v"]))],
+					18, UiKit.ORANGE if me else UiKit.TEXT))
+			h.add_child(v)
+		content.add_child(h)
+		content.add_child(UiKit.label(("Пилот: %s · пилотов в галактике: %d · сейчас в игре: %d" if ru else "Pilot: %s · pilots: %d · online now: %d") % [Net.pilot, Net.pilots_total, Net.players_online], 16, UiKit.DIM))
 	var tp := TextureRect.new()
 	tp.texture = load("res://assets/ui/portraits/police.jpg")
 	tp.custom_minimum_size = Vector2(UiKit.px(150), UiKit.px(150))

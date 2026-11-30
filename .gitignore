@@ -5,3 +5,6 @@ build/*
 *.tmp
 export_credentials.cfg
 renders/game/
+server/node_modules/
+server/data/
+server/galaxy.json

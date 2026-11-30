@@ -1,0 +1,266 @@
+// Space Adventures multiplayer server.
+//
+// One shared galaxy: a room per star system. Clients send their ship state ~5 times a second; the server forwards
+// it to everyone else in the same system. It also keeps accounts (pilot name + secret device key, unique names),
+// server-side progress, shared market prices (sales push a price down for everyone, it drifts back to normal),
+// PvP law (attacking a lawful pilot in a core/frontier system makes you wanted, with a bounty) and the global
+// leaderboard (pirate kills, trade profit).
+//
+//   PORT=8092 HOST=127.0.0.1 node relay.js
+//   clients connect to wss://severance.lol/space-ws
+//
+// Logs: readable lines to stdout (journalctl -u space-relay). Data: data/space.sqlite, data/prices.json.
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+const { DatabaseSync } = require('node:sqlite');
+
+const PORT = Number(process.env.PORT) || 8092;
+const HOST = process.env.HOST || '127.0.0.1';
+const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
+fs.mkdirSync(DATA, { recursive: true });
+
+// security level per system (0 core, 1 frontier, 2 wild) and goods; kept in sync with assets/levels/galaxy.json
+const GALAXY = JSON.parse(fs.readFileSync(path.join(__dirname, 'galaxy.json'), 'utf8'));
+const SECURITY = Object.fromEntries(GALAXY.systems.map((s) => [s.id, s.security]));
+const RULES = { k: 0.35, halfLifeMs: 900_000, maxOff: 0.5 };
+const MAX_PROFILE = 96 * 1024;
+const WANTED_BOUNTY = 2500;
+
+// ------------------------------------------------------------------ storage
+const db = new DatabaseSync(path.join(DATA, 'space.sqlite'));
+db.exec('PRAGMA journal_mode = WAL');
+db.exec(`CREATE TABLE IF NOT EXISTS accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, name_lc TEXT NOT NULL UNIQUE, key TEXT NOT NULL UNIQUE,
+  profile TEXT, kills INTEGER NOT NULL DEFAULT 0, profit INTEGER NOT NULL DEFAULT 0, pvp INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
+const q = {
+  byKey: db.prepare('SELECT * FROM accounts WHERE key = ?'),
+  byName: db.prepare('SELECT id FROM accounts WHERE name_lc = ?'),
+  create: db.prepare('INSERT INTO accounts (name, name_lc, key, created, updated) VALUES (?, ?, ?, ?, ?)'),
+  save: db.prepare('UPDATE accounts SET profile = ?, kills = ?, profit = ?, updated = ? WHERE id = ?'),
+  rename: db.prepare('UPDATE accounts SET name = ?, name_lc = ? WHERE id = ?'),
+  pvp: db.prepare('UPDATE accounts SET pvp = pvp + 1 WHERE id = ?'),
+  topKills: db.prepare('SELECT name, kills AS v FROM accounts WHERE kills > 0 ORDER BY kills DESC, id LIMIT 10'),
+  topProfit: db.prepare('SELECT name, profit AS v FROM accounts WHERE profit > 0 ORDER BY profit DESC, id LIMIT 10'),
+  count: db.prepare('SELECT COUNT(*) AS n FROM accounts'),
+  count: db.prepare('SELECT COUNT(*) AS n FROM accounts'),
+};
+
+const PRICES_FILE = path.join(DATA, 'prices.json');
+let prices = {}; // "sys:good" -> { off, t }
+try { prices = JSON.parse(fs.readFileSync(PRICES_FILE, 'utf8')); } catch { prices = {}; }
+setInterval(() => fs.writeFile(PRICES_FILE, JSON.stringify(prices), () => {}), 60_000);
+
+function offNow(key) {
+  const p = prices[key];
+  if (!p) return 0;
+  return p.off * Math.pow(0.5, (Date.now() - p.t) / RULES.halfLifeMs);
+}
+
+function systemPrices(sys) {
+  const out = {};
+  for (const key of Object.keys(prices)) {
+    const [s, g] = key.split(':');
+    if (Number(s) === sys) {
+      const v = offNow(key);
+      if (Math.abs(v) > 0.002) out[g] = Number(v.toFixed(4));
+    }
+  }
+  return out;
+}
+
+function top() {
+  let online = 0;
+  for (const c of clients.values()) if (c.account) online++;
+  return { kills: q.topKills.all(), profit: q.topProfit.all(), pilots: q.count.get().n, online };
+}
+
+// ------------------------------------------------------------------ rooms
+const clients = new Map(); // id -> client
+const rooms = new Map(); // sys -> Set<client>
+let nextId = 1;
+
+function send(c, obj) {
+  if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(obj));
+}
+
+function toRoom(sys, obj, except) {
+  const room = rooms.get(sys);
+  if (!room) return;
+  const text = JSON.stringify(obj);
+  for (const c of room) if (c !== except && c.ws.readyState === c.ws.OPEN) c.ws.send(text);
+}
+
+function toAll(obj) {
+  const text = JSON.stringify(obj);
+  for (const c of clients.values()) if (c.account && c.ws.readyState === c.ws.OPEN) c.ws.send(text);
+}
+
+function pub(c) {
+  return { id: c.id, name: c.name, ship: c.ship, wanted: c.wanted, docked: c.docked };
+}
+
+function leave(c) {
+  if (c.sys == null) return;
+  const room = rooms.get(c.sys);
+  if (room) {
+    room.delete(c);
+    if (!room.size) rooms.delete(c.sys);
+  }
+  toRoom(c.sys, { t: 'left', id: c.id });
+  c.sys = null;
+}
+
+function cleanName(s) {
+  return String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
+}
+
+function limited(c, kind, perSec) {
+  const now = Date.now();
+  const b = (c.rate[kind] ||= { t: now, n: 0 });
+  if (now - b.t > 1000) { b.t = now; b.n = 0; }
+  return ++b.n > perSec;
+}
+
+const wss = new WebSocketServer({ port: PORT, host: HOST, maxPayload: 128 * 1024 });
+
+wss.on('connection', (ws, req) => {
+  const c = { id: nextId++, ws, name: '', account: null, sys: null, ship: 'sparrow', wanted: false, docked: true,
+    rate: {}, since: Date.now(), country: String(req.headers['x-country-code'] || '') };
+  clients.set(c.id, c);
+
+  ws.on('message', (raw) => {
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m.t !== 'string') return;
+    if (m.t !== 'hello' && !c.account) return;
+    switch (m.t) {
+      case 'hello': return hello(c, m);
+      case 'join': {
+        const sys = Number(m.sys);
+        if (!(sys in SECURITY)) return;
+        if (c.sys !== sys) {
+          leave(c);
+          c.sys = sys;
+          if (!rooms.has(sys)) rooms.set(sys, new Set());
+          const room = rooms.get(sys);
+          send(c, { t: 'roster', sys, players: [...room].map(pub), prices: systemPrices(sys) });
+          room.add(c);
+          c.docked = !!m.docked;
+          toRoom(sys, { t: 'joined', ...pub(c) }, c);
+        }
+        return;
+      }
+      case 's': {
+        if (c.sys == null || limited(c, 's', 12)) return;
+        c.docked = !!m.dk;
+        c.ship = String(m.ship || 'sparrow').slice(0, 24);
+        toRoom(c.sys, { t: 's', id: c.id, p: m.p, q: m.q, v: m.v, sh: m.sh, hu: m.hu, dk: c.docked, th: m.th, ship: c.ship }, c);
+        return;
+      }
+      case 'fire': {
+        if (c.sys == null || limited(c, 'fire', 15)) return;
+        toRoom(c.sys, { t: 'fire', id: c.id, p: m.p, d: m.d, k: m.k }, c);
+        return;
+      }
+      case 'hit': {
+        if (c.sys == null || limited(c, 'hit', 20)) return;
+        const target = clients.get(Number(m.to));
+        if (!target || target.sys !== c.sys || target.docked) return;
+        const dmg = Math.max(0, Math.min(Number(m.dmg) || 0, 70));
+        // the law: attacking a lawful pilot outside wild space makes you wanted
+        if (SECURITY[c.sys] < 2 && !target.wanted && !c.wanted) {
+          c.wanted = true;
+          toAll({ t: 'wanted', id: c.id, name: c.name, bounty: WANTED_BOUNTY, sys: c.sys });
+          console.log(`wanted ${JSON.stringify(c.name)} for attacking ${JSON.stringify(target.name)} in system ${c.sys}`);
+        }
+        send(target, { t: 'hit', from: c.id, fromName: c.name, dmg });
+        return;
+      }
+      case 'died': {
+        if (c.sys == null) return;
+        const killer = clients.get(Number(m.by));
+        if (killer && killer.account) {
+          q.pvp.run(killer.account.id);
+          if (c.wanted) send(killer, { t: 'reward', cr: WANTED_BOUNTY, reason: 'wanted', victim: c.name });
+          toAll({ t: 'killfeed', killer: killer.name, victim: c.name, sys: c.sys });
+        }
+        if (c.wanted) {
+          c.wanted = false;
+          toAll({ t: 'clear', id: c.id });
+        }
+        return;
+      }
+      case 'trade': {
+        if (limited(c, 'trade', 20)) return;
+        const sys = Number(m.sys);
+        const good = String(m.good || '').slice(0, 24);
+        const n = Math.max(0, Math.min(Number(m.q) || 0, 1000));
+        const stock = Math.max(1, Number(m.stock) || 50);
+        if (!(sys in SECURITY) || !good || !n) return;
+        const key = `${sys}:${good}`;
+        let off = offNow(key);
+        off += m.sell ? -RULES.k * n / (stock + n) : RULES.k * n / Math.max(stock - n, 1);
+        off = Math.max(-RULES.maxOff, Math.min(RULES.maxOff, off));
+        prices[key] = { off, t: Date.now() };
+        toRoom(sys, { t: 'price', sys, good, off: Number(off.toFixed(4)) });
+        return;
+      }
+      case 'save': {
+        if (limited(c, 'save', 2)) return;
+        const text = JSON.stringify(m.state || {});
+        if (text.length > MAX_PROFILE) return send(c, { t: 'err', code: 'too_big' });
+        const kills = Math.max(0, Math.floor(Number(m.kills) || 0));
+        const profit = Math.max(0, Math.floor(Number(m.profit) || 0));
+        q.save.run(text, kills, profit, Date.now(), c.account.id);
+        return;
+      }
+      case 'top': return send(c, { t: 'top', ...top(), pilots: q.count.get().n, online: [...clients.values()].filter((x) => x.account).length });
+      case 'rename': {
+        const name = cleanName(m.name);
+        if (name.length < 2) return send(c, { t: 'err', code: 'name_short' });
+        const other = q.byName.get(name.toLowerCase());
+        if (other && other.id !== c.account.id) return send(c, { t: 'err', code: 'name_taken' });
+        q.rename.run(name, name.toLowerCase(), c.account.id);
+        c.name = name;
+        return send(c, { t: 'renamed', name });
+      }
+    }
+  });
+
+  ws.on('close', () => {
+    leave(c);
+    clients.delete(c.id);
+    if (c.account) console.log(`bye ${JSON.stringify(c.name)} after ${Math.round((Date.now() - c.since) / 1000)}s`);
+  });
+});
+
+function hello(c, m) {
+  const key = String(m.key || '');
+  let acc = key ? q.byKey.get(key) : null;
+  if (!acc) {
+    const name = cleanName(m.name);
+    if (name.length < 2) return send(c, { t: 'err', code: 'name_short' });
+    if (q.byName.get(name.toLowerCase())) return send(c, { t: 'err', code: 'name_taken' });
+    const newKey = crypto.randomBytes(24).toString('hex');
+    const now = Date.now();
+    q.create.run(name, name.toLowerCase(), newKey, now, now);
+    acc = q.byKey.get(newKey);
+    console.log(`new pilot ${JSON.stringify(name)} (${c.country || '?'})`);
+  }
+  // one connection per account: an older one is dropped
+  for (const other of clients.values()) {
+    if (other !== c && other.account && other.account.id === acc.id) other.ws.close(4000, 'replaced');
+  }
+  c.account = acc;
+  c.name = acc.name;
+  let profile = null;
+  try { profile = acc.profile ? JSON.parse(acc.profile) : null; } catch { profile = null; }
+  send(c, { t: 'welcome', id: c.id, name: acc.name, key: acc.key, profile, updated: acc.updated, ...top() });
+  console.log(`hello ${JSON.stringify(acc.name)} v=${String(m.v || '').slice(0, 16)} os=${String(m.os || '').slice(0, 16)}`);
+}
+
+console.log(`space relay on ws://${HOST}:${PORT}`);

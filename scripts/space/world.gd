@@ -47,6 +47,9 @@ var _combat := 0.0
 var _hyper: MeshInstance3D
 var tutorial_drone: Ship = null
 var in_tunnel := false
+var remotes: Dictionary = {}    # net id -> RemoteShip
+var _names: Dictionary = {}      # net id -> pilot name
+var _law_t := 0.0
 
 
 func _init() -> void:
@@ -79,6 +82,15 @@ func _ready() -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = false
 	add_child(sun)
+	Net.player_state.connect(_on_net_state)
+	Net.player_left.connect(_on_net_left)
+	Net.player_fire.connect(_on_net_fire)
+	Net.got_hit.connect(_on_net_hit)
+	Net.roster.connect(func(players: Array):
+		_on_net_left(-1)
+		for p in players:
+			_names[int(p["id"])] = str(p.get("name", "")))
+	Net.player_joined.connect(func(p: Dictionary): _names[int(p["id"])] = str(p.get("name", "")))
 
 
 # ------------------------------------------------------------------ build / clear
@@ -96,6 +108,7 @@ func clear_system() -> void:
 	docked_at = null
 	nav_target = null
 	tutorial_drone = null
+	remotes.clear()
 	universe.position = Vector3.ZERO
 
 
@@ -167,6 +180,7 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 	if arrive == "jump":
 		_arrival_pirates()
 	Sfx.music("music_flight")
+	Net.join(id, arrive == "docked")
 	system_loaded.emit(id)
 	Game.save_game()
 
@@ -270,6 +284,16 @@ func _physics_process(dt: float) -> void:
 		_tick_planet_crash()
 	_combat = maxf(0.0, _combat - dt)
 	Game.tick_market(dt)
+	if not player.dead:
+		Net.send_state(true_pos(player), player.global_basis.get_rotation_quaternion(), player.velocity, player.shield,
+			player.hull, docked_at != null, player.throttle + player.cruise * 2.0)
+	_law_t -= dt
+	if _law_t <= 0.0:
+		_law_t = 2.0
+		if bool(Game.state.get("wanted", false)) and int(sys.get("security", 2)) < 2 and docked_at == null:
+			for s in ships:
+				if is_instance_valid(s) and (s as AiShip).faction == "police" and not (s as AiShip).is_provoked:
+					(s as AiShip).provoked(player)
 
 
 func _process(dt: float) -> void:
@@ -666,6 +690,57 @@ func _tunnel_fx(on: bool) -> void:
 	_hyper.basis = Basis(Vector3.RIGHT, PI / 2.0)
 	var tw := _hyper.create_tween()
 	tw.tween_method(func(v: float): m.uv1_offset = Vector3(0, v, 0), 0.0, 12.0, 2.4)
+
+
+# ------------------------------------------------------------------ other pilots (Net)
+func _on_net_state(id: int, m: Dictionary) -> void:
+	if bool(m.get("dk", false)):
+		_on_net_left(id)
+		return
+	var r: RemoteShip = remotes.get(id)
+	if r == null or not is_instance_valid(r):
+		r = RemoteShip.new()
+		universe.add_child(r)
+		r.setup_remote(id, _pilot_name(id), str(m.get("ship", "sparrow")))
+		remotes[id] = r
+	if r.pilot == "":
+		r.pilot = _pilot_name(id)
+	r.apply_state(m, self)
+
+
+func _pilot_name(id: int) -> String:
+	if _names.has(id):
+		return str(_names[id])
+	return ("Пилот #%d" if Game.lang() == "ru" else "Pilot #%d") % id
+
+
+func _on_net_left(id: int) -> void:
+	if id < 0:
+		for k in remotes.keys():
+			if is_instance_valid(remotes[k]):
+				(remotes[k] as Node).queue_free()
+		remotes.clear()
+		return
+	if remotes.has(id):
+		if is_instance_valid(remotes[id]):
+			(remotes[id] as Node).queue_free()
+		remotes.erase(id)
+
+
+func _on_net_fire(id: int, m: Dictionary) -> void:
+	var r: RemoteShip = remotes.get(id)
+	if r and is_instance_valid(r):
+		var p: Array = m.get("p", [0, 0, 0])
+		var d: Array = m.get("d", [0, 0, -1])
+		r.show_fire(Vector3(p[0], p[1], p[2]), Vector3(d[0], d[1], d[2]).normalized())
+
+
+func _on_net_hit(from_id: int, dmg: float, from_name: String) -> void:
+	if player == null or player.dead or docked_at != null:
+		return
+	var r = remotes.get(from_id)
+	player.take_damage(dmg, r if r and is_instance_valid(r) else null, player.global_position + player.forward() * 4.0)
+	mark_combat()
 
 
 # ------------------------------------------------------------------ planets, tutorial

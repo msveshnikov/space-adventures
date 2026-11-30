@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": data tables (JSON from Blender tasks 3-4), player state, live market, save/load,
 ## settings, input map (built in code) and UI strings (ru/en).
 
-const SAVE_PATH := "user://save.json"
+var SAVE_PATH := "user://save.json"   # test runs (--autotest, --shots, --pilot) keep their own file
 const SETTINGS_PATH := "user://settings.json"
 const LEVELS := "res://assets/levels/"
 
@@ -65,6 +65,8 @@ func _ready() -> void:
 		upgrades_by_id[u["id"]] = u
 	_load_settings()
 	_build_input_map()
+	if has_arg("--autotest") or has_arg("--shots") or arg_value("--pilot") != "":
+		SAVE_PATH = "user://save_test.json"
 	if has_arg("--fresh") or not load_game():
 		new_game()
 
@@ -243,6 +245,7 @@ func _impact(sys_id: int, good: String, q: int, selling: bool) -> void:
 		off += k * q / maxf(s - q, 1.0)
 		market_offsets["stock:%d:%s" % [sys_id, good]] = maxi(int(s) - q, 0)
 	market_offsets[key] = clampf(off, -0.5, 0.5)
+	Net.trade(sys_id, good, q, selling, int(s))
 
 
 func buy(good: String, q: int) -> int:
@@ -339,6 +342,33 @@ func save_game() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
+	Net.save_progress()
+
+
+## Progress from the server (it is authoritative when online): normalise JSON numbers like load_game does.
+func adopt_server_state(prof: Dictionary) -> void:
+	state = prof.duplicate(true)
+	play_time = float(state.get("time", play_time))
+	_normalise_state()
+	save_game()
+
+
+func _normalise_state() -> void:
+	for k in ["system", "station", "cash", "bank", "kills", "trade_profit", "earned", "pending_bounty", "jump_target", "deaths", "missiles"]:
+		if state.has(k):
+			state[k] = int(state[k])
+	for k in state.get("cargo", {}).keys():
+		state["cargo"][k] = int(state["cargo"][k])
+	for k in state.get("upgrades", {}).keys():
+		state["upgrades"][k] = int(state["upgrades"][k])
+	var v: Array = []
+	for x in state.get("visited", []):
+		v.append(int(x))
+	state["visited"] = v
+	if not state.has("cargo"):
+		state["cargo"] = {}
+	if not state.has("upgrades"):
+		state["upgrades"] = {}
 
 
 func load_game() -> bool:

@@ -263,6 +263,9 @@ func hostiles() -> Array:
 	for s in World.inst.ships:
 		if is_instance_valid(s) and not (s as Ship).dead:
 			out.append(s)
+	for r in World.inst.remotes.values():
+		if is_instance_valid(r):
+			out.append(r)
 	return out
 
 
@@ -271,7 +274,7 @@ func cycle_target() -> void:
 	for s in hostiles():
 		var to: Vector3 = (s as Node3D).global_position - global_position
 		if to.length() < 15000.0:
-			cand.append([forward().angle_to(to.normalized()) + (0.0 if (s as AiShip).hostile_to_player() else 1.0), s])
+			cand.append([forward().angle_to(to.normalized()) + (0.0 if s.hostile_to_player() else 1.0), s])
 	cand.sort_custom(func(a, b): return a[0] < b[0])
 	if cand.is_empty():
 		target = null
@@ -292,7 +295,7 @@ func _auto_target() -> void:
 	target = null
 	var best := 0.35
 	for s in hostiles():
-		if not (s as AiShip).hostile_to_player() and (s as AiShip).faction != "drone":
+		if not s.hostile_to_player() and (s as Ship).faction != "drone":
 			continue
 		var to: Vector3 = (s as Node3D).global_position - global_position
 		if to.length() > 6000.0:
@@ -377,7 +380,7 @@ func take_damage(amount: float, by: Node, at: Vector3, collision := false) -> vo
 	if hull < max_hull * 0.35:
 		Sfx.play("alarm", -8.0)
 	Sfx.play("shield_hit" if shield > 0.0 else "hull_hit", -2.0)
-	if by and by is AiShip:
+	if by and (by is AiShip or by is RemoteShip):
 		World.inst.mark_combat()
 
 
@@ -385,6 +388,10 @@ func die(killer: Node) -> void:
 	if dead:
 		return
 	dead = true
+	if is_instance_valid(last_attacker) and last_attacker is RemoteShip:
+		Net.send_died((last_attacker as RemoteShip).net_id)
+	else:
+		Net.send_died(-1)
 	World.inst.fx.explosion(global_position + forward() * 30.0, 50.0)
 	Sfx.set_engine(0, false, false)
 	World.inst.player_died.emit()

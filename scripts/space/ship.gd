@@ -138,6 +138,10 @@ func _prepare_model(n: Node) -> void:
 		smoke_point = n as Node3D
 
 
+func hostile_to_player() -> bool:
+	return false
+
+
 func forward() -> Vector3:
 	return -global_basis.z
 
@@ -242,6 +246,8 @@ func fire_lasers(dir: Vector3) -> bool:
 		World.inst.proj.bolt(hp.global_position, dir * spd + velocity, self, dmg, BOLT_COLORS.get(faction, Color.WHITE))
 	if faction == "player":
 		Sfx.play("laser", -4.0, randf_range(0.95, 1.05))
+		if Net.online:
+			Net.send_fire(World.inst.true_pos(lasers[0]), dir)
 	else:
 		Sfx.play_at("laser_enemy", global_position, -2.0)
 	return true

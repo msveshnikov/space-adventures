@@ -1,0 +1,293 @@
+extends Node
+## Autoload "Net": the shared galaxy (server/relay.js at wss://severance.lol/space-ws).
+## Account = pilot name + secret device key (user://account.json); progress lives on the server; a room per star
+## system; ship state 5 times a second; PvP hits, the law (wanted pilots), shared prices and the leaderboard.
+## Without a server the game simply stays single-player.
+## Overrides: desktop `-- --server=ws://127.0.0.1:8092`, web `?server=...`, `--offline`.
+
+signal welcomed(first_time: bool)
+signal name_error(code: String)
+signal roster(players: Array)
+signal player_joined(p: Dictionary)
+signal player_left(id: int)
+signal player_state(id: int, m: Dictionary)
+signal player_fire(id: int, m: Dictionary)
+signal got_hit(from_id: int, dmg: float, from_name: String)
+signal top_changed
+
+const DEFAULT_SERVER := "wss://severance.lol/space-ws"
+var ACCOUNT := "user://account.json"
+
+var server := DEFAULT_SERVER
+var ws: WebSocketPeer
+var online := false
+var my_id := -1
+var pilot := ""
+var key := ""
+var wanted_ids: Dictionary = {}
+var top: Dictionary = {}
+var pilots_total := 0
+var players_online := 0
+var _state := WebSocketPeer.STATE_CLOSED
+var _retry := 0.0
+var _backoff := 2.0
+var _want := false
+var _pending_name := ""
+var _sys := -1
+var _send_t := 0.0
+var _fire_t := 0.0
+var _first := false
+var upload_local := false   # "new game": the fresh local state replaces the server profile
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--server="):
+			server = a.substr(9)
+		if a.begins_with("--pilot="):      # test: several pilots on one computer
+			ACCOUNT = "user://account_%s.json" % a.substr(8).md5_text().substr(0, 8)
+	if OS.has_feature("web"):
+		var qs = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('server') || ''", true)
+		if qs is String and qs != "":
+			server = qs
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var f := FileAccess.open(ACCOUNT, FileAccess.READ)
+	if f:
+		var d = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			pilot = str(d.get("name", ""))
+			key = str(d.get("key", ""))
+
+
+func disabled() -> bool:
+	return Game.has_arg("--offline") or Game.has_arg("--autotest") or Game.has_arg("--shots")
+
+
+func has_account() -> bool:
+	return key != ""
+
+
+## Start (or resume) the connection. `name` is only used to register a new pilot.
+func start(name_: String = "") -> void:
+	if disabled():
+		return
+	_pending_name = name_
+	_want = true
+	_retry = 0.0
+	if ws == null or _state == WebSocketPeer.STATE_CLOSED:
+		_connect()
+
+
+func stop() -> void:
+	_want = false
+	if ws:
+		ws.close()
+	online = false
+
+
+func _connect() -> void:
+	ws = WebSocketPeer.new()
+	ws.inbound_buffer_size = 1 << 20
+	var err := ws.connect_to_url(server)
+	if err != OK:
+		push_warning("Net: cannot connect to %s (%s)" % [server, error_string(err)])
+		_retry = _backoff
+	_state = WebSocketPeer.STATE_CONNECTING
+
+
+func _process(dt: float) -> void:
+	if ws == null:
+		return
+	ws.poll()
+	var st := ws.get_ready_state()
+	if st != _state:
+		_state = st
+		if st == WebSocketPeer.STATE_OPEN:
+			_backoff = 2.0
+			var os := "web" if OS.has_feature("web") else OS.get_name()
+			_send({"t": "hello", "name": _pending_name if _pending_name != "" else pilot, "key": key,
+				"v": str(ProjectSettings.get_setting("application/config/version", "")), "os": os})
+		elif st == WebSocketPeer.STATE_CLOSED:
+			if ws.get_close_code() == 4000:     # the same pilot signed in from another device
+				_want = false
+				Game.notify("Этот пилот вошёл в игру с другого устройства — здесь офлайн" if Game.lang() == "ru" else
+					"This pilot signed in on another device - offline here", "warn")
+			elif online:
+				Game.notify("Связь с галактикой потеряна — летаем в одиночку" if Game.lang() == "ru" else "Lost connection - flying solo", "warn")
+			online = false
+			_sys = -1
+			player_left.emit(-1)
+			if _want:
+				_retry = _backoff
+				_backoff = minf(_backoff * 2.0, 30.0)
+	if st == WebSocketPeer.STATE_OPEN:
+		while ws.get_available_packet_count() > 0:
+			var m = JSON.parse_string(ws.get_packet().get_string_from_utf8())
+			if m is Dictionary:
+				_on_message(m)
+	elif st == WebSocketPeer.STATE_CLOSED and _want:
+		_retry -= dt
+		if _retry <= 0.0:
+			_connect()
+	_send_t -= dt
+	_fire_t -= dt
+
+
+func _send(m: Dictionary) -> void:
+	if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		ws.send_text(JSON.stringify(m))
+
+
+func _save_account() -> void:
+	var f := FileAccess.open(ACCOUNT, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"name": pilot, "key": key}))
+
+
+# ------------------------------------------------------------------ incoming
+func _on_message(m: Dictionary) -> void:
+	match str(m.get("t", "")):
+		"welcome":
+			_first = key == ""
+			my_id = int(m["id"])
+			pilot = str(m["name"])
+			key = str(m["key"])
+			_save_account()
+			online = true
+			_set_top(m)
+			var prof = m.get("profile")
+			if prof is Dictionary and not (prof as Dictionary).is_empty() and not upload_local:
+				Game.adopt_server_state(prof)
+			else:
+				save_progress()      # a new pilot (or a new game) carries the local progress to the server
+			upload_local = false
+			welcomed.emit(_first)
+			if _sys >= 0:
+				var s := _sys
+				_sys = -1
+				join(s, bool(Game.state.get("docked", true)))
+		"err":
+			var code := str(m.get("code", ""))
+			if code in ["name_taken", "name_short"]:
+				_want = false
+				ws.close()
+			name_error.emit(code)
+		"roster":
+			wanted_ids.clear()
+			for p in m.get("players", []):
+				if bool(p.get("wanted", false)):
+					wanted_ids[int(p["id"])] = true
+			_apply_prices(int(m.get("sys", -1)), m.get("prices", {}))
+			roster.emit(m.get("players", []))
+		"joined":
+			player_joined.emit(m)
+			Game.notify(("Пилот %s в системе" if Game.lang() == "ru" else "Pilot %s entered the system") % str(m.get("name", "")), "info")
+		"left":
+			player_left.emit(int(m["id"]))
+		"s":
+			player_state.emit(int(m["id"]), m)
+		"fire":
+			player_fire.emit(int(m["id"]), m)
+		"hit":
+			got_hit.emit(int(m["from"]), float(m["dmg"]), str(m.get("fromName", "")))
+		"wanted":
+			wanted_ids[int(m["id"])] = true
+			if int(m["id"]) == my_id:
+				Game.state["wanted"] = true
+				Game.notify("Вы напали на мирного пилота — вы в розыске! За вашу голову назначена награда." if Game.lang() == "ru" else
+					"You attacked a lawful pilot - you are WANTED, with a bounty on your head.", "danger")
+			else:
+				Game.notify(("%s объявлен в розыск: награда %d кр" if Game.lang() == "ru" else "%s is wanted: bounty %d cr") % [str(m.get("name", "")), int(m.get("bounty", 0))], "warn")
+		"clear":
+			wanted_ids.erase(int(m["id"]))
+			if int(m["id"]) == my_id:
+				Game.state["wanted"] = false
+		"reward":
+			Game.add_cash(int(m.get("cr", 0)))
+			Game.notify(("Награда за преступника %s: %d кр" if Game.lang() == "ru" else "Bounty for %s: %d cr") % [str(m.get("victim", "")), int(m.get("cr", 0))], "good")
+		"killfeed":
+			Game.notify(("%s сбил %s" if Game.lang() == "ru" else "%s shot down %s") % [str(m.get("killer", "")), str(m.get("victim", ""))], "info")
+		"price":
+			Game.market_offsets["%d:%s" % [int(m["sys"]), str(m["good"])]] = float(m["off"])
+		"top":
+			_set_top(m)
+		"renamed":
+			pilot = str(m["name"])
+			_save_account()
+
+
+func _set_top(m: Dictionary) -> void:
+	top = {"kills": m.get("kills", []), "profit": m.get("profit", [])}
+	pilots_total = int(m.get("pilots", pilots_total))
+	players_online = int(m.get("online", players_online))
+	top_changed.emit()
+
+
+func _apply_prices(sys: int, offs) -> void:
+	if not (offs is Dictionary):
+		return
+	for g in Game.goods_by_id:
+		var k := "%d:%s" % [sys, g]
+		Game.market_offsets[k] = float((offs as Dictionary).get(g, 0.0))
+
+
+# ------------------------------------------------------------------ outgoing
+func join(sys: int, docked: bool) -> void:
+	if sys == _sys:
+		return
+	_sys = sys
+	if online:
+		_send({"t": "join", "sys": sys, "docked": docked})
+
+
+func send_state(true_pos: Vector3, q: Quaternion, vel: Vector3, shield: float, hull: float, docked: bool, thr: float) -> void:
+	if not online or _send_t > 0.0:
+		return
+	_send_t = 0.2
+	_send({"t": "s", "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
+		"q": [snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001)],
+		"v": [snappedf(vel.x, 0.1), snappedf(vel.y, 0.1), snappedf(vel.z, 0.1)], "sh": int(shield), "hu": int(hull), "dk": docked,
+		"ship": Game.state.get("ship", "sparrow"), "th": snappedf(thr, 0.01)})
+
+
+func send_fire(true_pos: Vector3, dir: Vector3) -> void:
+	if not online or _fire_t > 0.0:
+		return
+	_fire_t = 0.15
+	_send({"t": "fire", "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
+		"d": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001), snappedf(dir.z, 0.001)]})
+
+
+func send_hit(to: int, dmg: float) -> void:
+	if online:
+		_send({"t": "hit", "to": to, "dmg": dmg})
+
+
+func send_died(by: int) -> void:
+	if online:
+		_send({"t": "died", "by": by})
+
+
+func trade(sys: int, good: String, q: int, sell: bool, stock: int) -> void:
+	if online:
+		_send({"t": "trade", "sys": sys, "good": good, "q": q, "sell": sell, "stock": stock})
+
+
+func save_progress() -> void:
+	if online:
+		var st := Game.state.duplicate(true)
+		st["time"] = Game.play_time
+		_send({"t": "save", "state": st, "kills": int(Game.state.get("kills", 0)), "profit": maxi(int(Game.state.get("trade_profit", 0)), 0)})
+
+
+func request_top() -> void:
+	if online:
+		_send({"t": "top"})
+
+
+func is_wanted(id: int) -> bool:
+	return wanted_ids.has(id)

@@ -37,6 +37,48 @@ func _ready() -> void:
 		add_child(at)
 		return
 	show_title()
+	if Game.arg_value("--pilot") != "":
+		_mp_test(Game.arg_value("--pilot"), Game.arg_value("--mptest", "A"))
+
+
+## Two-client check against the live server: `-- --fresh --pilot=Name --mptest=A` and `... --mptest=B`.
+## A hovers near the station, B appears 400 m in front of it and shoots at it; both save a screenshot.
+func _mp_test(pilot: String, role: String) -> void:
+	await get_tree().process_frame
+	await _connect_then_play(pilot)
+	await _wait(1.0)
+	launch()
+	mouse_flight = false
+	await _wait(3.0 if role == "A" else 5.0)
+	var p := world.player
+	var st := world.stations[0]
+	p.autopilot = ""
+	var base := world.true_pos(st) + Vector3(0, 900, 2500)
+	var me := base + (Vector3.ZERO if role == "A" else Vector3(0, 0, -400))
+	p.global_position = world.to_global_from_true(me)
+	p.global_basis = Basis.looking_at(Vector3(0, 0, 1) if role == "A" else Vector3(0, 0, 1), Vector3.UP)
+	if role == "B":
+		p.global_basis = Basis.looking_at(Vector3(0, 0, 1), Vector3.UP)
+	else:
+		p.global_basis = Basis.looking_at(Vector3(0, 0, -1), Vector3.UP)
+	p.velocity = Vector3.ZERO
+	p.throttle = 0.0
+	for i in (140 if role == "A" else 70):
+		p.velocity = Vector3.ZERO
+		p.throttle = 0.0
+		if role == "B" and i > 25 and i < 45:
+			var aim := Vector3(0, 0, 1)
+			for r in world.remotes.values():
+				aim = ((r as Node3D).global_position - p.global_position).normalized()
+				p.global_basis = Basis.looking_at(aim, Vector3.UP)
+			p.fire_lasers(aim)
+		await _wait(0.1)
+	var out := ProjectSettings.globalize_path("res://renders/game/")
+	_save(out + "mp_%s.png" % role)
+	print("MPTEST %s online=%s id=%d remotes=%d hull=%d shield=%d wanted=%s pilots=%d" % [role, Net.online, Net.my_id,
+		world.remotes.size(), int(p.hull), int(p.shield), str(Game.state.get("wanted", false)), Net.players_online])
+	await _wait(2.0)
+	get_tree().quit()
 
 
 # ------------------------------------------------------------------ title
@@ -61,6 +103,51 @@ func show_title() -> void:
 
 
 func _play() -> void:
+	if Net.disabled() or Net.online or bool(Game.settings.get("offline", false)):
+		_enter_game()
+	elif Net.has_account():
+		_connect_then_play("")
+	else:
+		_set_overlay(Screens.pilot_name(func(n: String): _connect_then_play(n), func():
+			Game.settings["offline"] = true
+			Game.save_settings()
+			_enter_game(), _clear_overlay))
+
+
+## Connect to the shared galaxy before the world loads (the server keeps the pilot's progress).
+func _connect_then_play(pilot: String) -> void:
+	var box := Screens.connecting()
+	_set_overlay(box)
+	var res := {"done": false, "err": ""}
+	var ok_cb := func(_first: bool): res["done"] = true
+	var err_cb := func(code: String):
+		res["done"] = true
+		res["err"] = code
+	Net.welcomed.connect(ok_cb)
+	Net.name_error.connect(err_cb)
+	Net.start(pilot)
+	var t := 0.0
+	while not bool(res["done"]) and t < 6.0 and is_instance_valid(box):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	Net.welcomed.disconnect(ok_cb)
+	Net.name_error.disconnect(err_cb)
+	if not is_instance_valid(box) or state != "title":
+		return
+	if str(res["err"]) != "":
+		var msg := {"name_taken": "Это имя уже занято другим пилотом" if Game.lang() == "ru" else "This name is taken by another pilot",
+			"name_short": "Имя слишком короткое" if Game.lang() == "ru" else "The name is too short"}
+		_set_overlay(Screens.pilot_name(func(n: String): _connect_then_play(n), func(): _enter_game(), _clear_overlay,
+			str(msg.get(str(res["err"]), res["err"]))))
+		return
+	if not Net.online:
+		Game.notify("Сервер недоступен — играем офлайн, переподключимся сами" if Game.lang() == "ru" else
+			"Server unreachable - playing offline, will reconnect", "warn")
+	_enter_game()
+
+
+func _enter_game() -> void:
+	_clear_overlay()
 	if title_scr:
 		title_scr.queue_free()
 		title_scr = null
@@ -69,6 +156,10 @@ func _play() -> void:
 
 func _new_game() -> void:
 	Game.wipe_save()
+	Net.upload_local = true
+	if Net.online:
+		Net.save_progress()
+		Net.upload_local = false
 	_play()
 
 

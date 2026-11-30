@@ -105,6 +105,17 @@ static func settings(on_back: Callable) -> Control:
 		var key2: String = k
 		cb.toggled.connect(func(on: bool): Game.settings[key2] = on)
 		v.add_child(cb)
+	var onl := CheckButton.new()
+	onl.text = ("Общая галактика (онлайн)" if ru else "Shared galaxy (online)") + ("" if Net.pilot == "" else "  ·  " + Net.pilot)
+	onl.button_pressed = not bool(Game.settings.get("offline", false))
+	onl.add_theme_font_size_override("font_size", UiKit.px(20))
+	onl.toggled.connect(func(on: bool):
+		Game.settings["offline"] = not on
+		if not on:
+			Net.stop()
+		elif Net.has_account():
+			Net.start())
+	v.add_child(onl)
 	for opt in [["touch", ["auto", "on", "off"]], ["quality", ["auto", "low", "high"]], ["lang", ["ru", "en"]]]:
 		var h2 := UiKit.hbox(12)
 		var l2 := UiKit.label(Game.t({"touch": "touch", "quality": "quality", "lang": "language"}[opt[0]]), 20)
@@ -169,6 +180,49 @@ static func captured(ransom: int, cargo_lost: int, on_continue: Callable) -> Con
 	h.add_child(col)
 	v.add_child(h)
 	v.add_child(UiKit.accent_button(Game.t("continue"), on_continue, 24))
+	return root
+
+
+## First start: the pilot's name in the shared galaxy (or play offline).
+static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable, error: String = "") -> Control:
+	var root := _modal()
+	var v := root.get_meta("box") as VBoxContainer
+	var ru := Game.lang() == "ru"
+	v.add_child(UiKit.label("Общая галактика" if ru else "Shared galaxy", 32, UiKit.ORANGE))
+	var info := UiKit.label(("Другие пилоты летают рядом с вами: можно торговать на общем рынке, охотиться на пиратов "
+		+ "и попадать в рейтинги. Напасть на мирного пилота в защищённой системе — значит попасть в розыск.") if ru else
+		("Other pilots fly next to you: one shared market, pirate hunting and leaderboards. "
+		+ "Attack a lawful pilot in secure space and you become WANTED."), 18, UiKit.TEXT)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = UiKit.px(520)
+	v.add_child(info)
+	v.add_child(UiKit.label("Позывной пилота:" if ru else "Pilot call sign:", 20, UiKit.TEAL))
+	var le := LineEdit.new()
+	le.max_length = 20
+	le.placeholder_text = "Орёл-7" if ru else "Hawk-7"
+	le.custom_minimum_size = Vector2(UiKit.px(520), UiKit.px(48))
+	le.add_theme_font_size_override("font_size", UiKit.px(24))
+	v.add_child(le)
+	if error != "":
+		v.add_child(UiKit.label(error, 18, UiKit.RED))
+	var go := func():
+		var n := le.text.strip_edges()
+		if n.length() >= 2:
+			on_ok.call(n)
+	le.text_submitted.connect(func(_t: String): go.call())
+	var h := UiKit.hbox(12)
+	h.add_child(UiKit.accent_button("В галактику" if ru else "Fly online", go, 24))
+	h.add_child(UiKit.button("Играть офлайн" if ru else "Play offline", on_offline, 20))
+	h.add_child(UiKit.button(Game.t("back"), on_back, 20))
+	v.add_child(h)
+	root.ready.connect(func(): le.grab_focus.call_deferred())
+	return root
+
+
+static func connecting() -> Control:
+	var root := _modal()
+	var v := root.get_meta("box") as VBoxContainer
+	v.add_child(UiKit.label("Связь с галактикой…" if Game.lang() == "ru" else "Connecting to the galaxy…", 28, UiKit.TEAL))
 	return root
 
 

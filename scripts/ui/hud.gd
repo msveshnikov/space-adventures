@@ -134,6 +134,10 @@ func _process(dt: float) -> void:
 			status = "  ·  " + ("МАРШЕВЫЙ" if Game.lang() == "ru" else "CRUISE")
 		if p.autopilot == "dock":
 			status = "  ·  " + ("АВТОСТЫКОВКА" if Game.lang() == "ru" else "AUTO-DOCK")
+		if bool(Game.state.get("wanted", false)):
+			status += "  ·  " + ("РАЗЫСКИВАЕТСЯ" if Game.lang() == "ru" else "WANTED")
+		if Net.online:
+			status += "  ·  " + (("пилотов рядом: %d" if Game.lang() == "ru" else "pilots here: %d") % world.remotes.size())
 		top_label.text = "%s  ·  %s%s" % [Game.sys_name(world.sys_id), sec, status]
 	_flash = maxf(0.0, _flash - dt)
 	draw.queue_redraw()
@@ -210,6 +214,8 @@ func _fmt_dist(m: float) -> String:
 
 
 func _faction_color(s: Node3D) -> Color:
+	if s is RemoteShip:
+		return UiKit.RED if (s as RemoteShip).hostile_to_player() else Color(0.75, 1.0, 1.0)
 	if s is AiShip:
 		var a := s as AiShip
 		if a.hostile_to_player():
@@ -259,7 +265,8 @@ func _draw_hud() -> void:
 			draw.draw_arc(lp, 9, 0, TAU, 16, col, 2.0)
 			draw.draw_line(tp, lp, Color(col, 0.35), 1.0)
 		var t := p.target as Ship
-		_text(tp + Vector2(size + 8, -size), Game.name_of(Game.SHIPS.get(t.ship_id, {})), 16, col)
+		var tname := (t as RemoteShip).pilot if t is RemoteShip else Game.name_of(Game.SHIPS.get(t.ship_id, {}))
+		_text(tp + Vector2(size + 8, -size), tname, 16, col)
 		_text(tp + Vector2(size + 8, -size + 18), _fmt_dist(p.global_position.distance_to(t.global_position)), 15, col)
 		if p.locked:
 			_text(tp + Vector2(-40, size + 20), "ЗАХВАТ" if Game.lang() == "ru" else "LOCKED", 16, UiKit.RED, HORIZONTAL_ALIGNMENT_CENTER, 80)
@@ -323,6 +330,9 @@ func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 	for s in world.ships:
 		if is_instance_valid(s):
 			items.append([(s as Node3D).global_position, _faction_color(s), s == p.target, 3.5])
+	for rs in world.remotes.values():
+		if is_instance_valid(rs):
+			items.append([(rs as Node3D).global_position, UiKit.RED if (rs as RemoteShip).hostile_to_player() else Color(0.75, 1.0, 1.0), rs == p.target, 4.0])
 	for st in world.stations:
 		items.append([st.global_position, UiKit.GREEN, false, 5.0])
 	for lt in world.loot:
@@ -463,6 +473,9 @@ func _draw_right(r: Rect2, p: PlayerShip) -> void:
 	if p.target and is_instance_valid(p.target):
 		var t := p.target as Ship
 		var tx := hx
+		if t is RemoteShip:
+			_text(Vector2(tx, r.position.y + r.size.y * 0.2), (t as RemoteShip).pilot, fs - 2, _faction_color(t))
+			return
 		var ty := r.position.y + r.size.y * 0.2
 		_text(Vector2(tx, ty), Game.name_of(Game.SHIPS.get(t.ship_id, {})), fs - 2, _faction_color(t))
 		UiKit.bar(draw, Rect2(tx, ty + 6, r.size.x * 0.36, 6), t.shield / maxf(t.max_shield, 1), UiKit.TEAL, 10)
