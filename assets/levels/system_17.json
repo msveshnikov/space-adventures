@@ -1,0 +1,515 @@
+{
+ "id": 17,
+ "name_en": "Ranis Minor",
+ "name_ru": "Ранис Минор",
+ "map_pos": [
+  69.95,
+  54.47
+ ],
+ "star": "yellow",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 2,
+ "security_id": "wild",
+ "security_ru": "Дикий космос",
+ "pvp_allowed": true,
+ "police_level": 0.0,
+ "pirate_level": 1.0,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_nebula.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.8,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Ranis Minor A",
+   "name_ru": "Ранис Минор А",
+   "type": "desert",
+   "texture": "planets/desert_1",
+   "hue_shift": 0.039,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 13823,
+   "position": [
+    -156525.7,
+    6249.6,
+    21783.6
+   ],
+   "axial_tilt": 4.2,
+   "rotation_period": 711,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -15.1,
+    83.0
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Ranis Minor B",
+   "name_ru": "Ранис Минор Б",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_0",
+   "hue_shift": -0.052,
+   "clouds": -1,
+   "ring": 0,
+   "radius": 33982,
+   "position": [
+    37107.7,
+    -10035.7,
+    361011.6
+   ],
+   "axial_tilt": -4.4,
+   "rotation_period": 1649,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -41.3,
+    -155.7
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Ranis Minor C",
+   "name_ru": "Ранис Минор В",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": -0.001,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 11574,
+   "position": [
+    -144409.8,
+    -14462.2,
+    -496621.3
+   ],
+   "axial_tilt": -1.6,
+   "rotation_period": 2000,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -49.2,
+    -44.0
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Ranis Minor D",
+   "name_ru": "Ранис Минор Г",
+   "type": "ice",
+   "texture": "planets/ice_0",
+   "hue_shift": 0.004,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 8159,
+   "position": [
+    -646539.0,
+    -26506.9,
+    77775.0
+   ],
+   "axial_tilt": 3.4,
+   "rotation_period": 838,
+   "atmosphere": false,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -17.0,
+    -67.6
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Ranis Minor A Port",
+   "name_ru": "Порт Ранис Минор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    -152284.0,
+    1697.1,
+    3171.8
+   ],
+   "forward": [
+    -0.0208,
+    -0.0093,
+    -0.9997
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.9,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Ranis Minor B Haven",
+   "name_ru": "Гавань Ранис Минор Б",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 1,
+   "position": [
+    -25662.5,
+    10388.9,
+    420916.2
+   ],
+   "forward": [
+    -0.9979,
+    0.0235,
+    -0.0608
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.16,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Ranis Minor C Hub",
+   "name_ru": "Узел Ранис Минор В",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 2,
+   "position": [
+    -128359.5,
+    -14479.0,
+    -495440.0
+   ],
+   "forward": [
+    0.968,
+    0.0034,
+    -0.2508
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.72,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Ranis Minor D Works",
+   "name_ru": "Завод Ранис Минор Г",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 3,
+   "position": [
+    -649540.2,
+    -25734.4,
+    63431.7
+   ],
+   "forward": [
+    -0.0967,
+    -0.0998,
+    -0.9903
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.57,
+   "hull_tint": "#8f8a84",
+   "livery": "#5a5f66",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    -154294.4,
+    -1131.4,
+    -46067.4
+   ],
+   "forward": [
+    0.0407,
+    0.0573,
+    0.9975
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    -152388.0,
+    1650.6,
+    -1826.7
+   ],
+   "forward": [
+    0.0208,
+    0.0093,
+    0.9997
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    -152388.0,
+    3150.6,
+    -1826.7
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    -30652.0,
+    10506.4,
+    420612.2
+   ],
+   "forward": [
+    0.9979,
+    -0.0235,
+    0.0608
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    -30652.0,
+    12006.4,
+    420612.2
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -123519.5,
+    -14462.0,
+    -496694.0
+   ],
+   "forward": [
+    -0.968,
+    -0.0034,
+    0.2508
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -123519.5,
+    -12962.0,
+    -496694.0
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    -650023.7,
+    -26233.4,
+    58480.2
+   ],
+   "forward": [
+    0.0967,
+    0.0998,
+    0.9903
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    -650023.7,
+    -24733.4,
+    58480.2
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "position": [
+    -154294.4,
+    -1931.4,
+    -46067.4
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    -150110.1,
+    -1248.0,
+    -34511.4
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    -155557.1,
+    725.4,
+    -22403.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    -152542.7,
+    -86.2,
+    -12008.2
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     -154294.4,
+     -1131.4,
+     -46067.4
+    ],
+    [
+     -150402.3,
+     494.2,
+     -24501.7
+    ],
+    [
+     -152388.0,
+     1650.6,
+     -1826.7
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     -154294.4,
+     -1131.4,
+     -46067.4
+    ],
+    [
+     -90808.8,
+     4397.1,
+     189751.4
+    ],
+    [
+     -30652.0,
+     10506.4,
+     420612.2
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     -154294.4,
+     -1131.4,
+     -46067.4
+    ],
+    [
+     -140690.9,
+     -7638.1,
+     -273787.4
+    ],
+    [
+     -123519.5,
+     -14462.0,
+     -496694.0
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     -154294.4,
+     -1131.4,
+     -46067.4
+    ],
+    [
+     -400046.4,
+     -14512.9,
+     8167.8
+    ],
+    [
+     -650023.7,
+     -26233.4,
+     58480.2
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [],
+ "seed": 1425356979
+}

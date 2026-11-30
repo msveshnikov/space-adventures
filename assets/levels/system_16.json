@@ -1,0 +1,230 @@
+{
+ "id": 16,
+ "name_en": "Branis",
+ "name_ru": "Бранис",
+ "map_pos": [
+  90.02,
+  30.01
+ ],
+ "star": "yellow",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 2,
+ "security_id": "wild",
+ "security_ru": "Дикий космос",
+ "pvp_allowed": true,
+ "police_level": 0.0,
+ "pirate_level": 1.0,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_nebula.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.8,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Branis A",
+   "name_ru": "Бранис А",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": 0.006,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 13822,
+   "position": [
+    -108367.9,
+    4078.5,
+    -34242.6
+   ],
+   "axial_tilt": -19.1,
+   "rotation_period": 2159,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -41.6,
+    -13.5
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Branis A Hub",
+   "name_ru": "Узел Бранис А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    -103458.8,
+    7126.8,
+    -53228.7
+   ],
+   "forward": [
+    0.4563,
+    -0.0732,
+    -0.8868
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 3.78,
+   "hull_tint": "#8f8a84",
+   "livery": "#5a5f66",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    -83744.4,
+    1204.6,
+    -77651.5
+   ],
+   "normal": [
+    -0.6172,
+    0.1854,
+    0.7646
+   ],
+   "radius": 10841,
+   "thickness": 3099,
+   "count": 310,
+   "seed": 995428032,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    -68675.9,
+    -3321.9,
+    -96318.7
+   ],
+   "forward": [
+    -0.6172,
+    0.1854,
+    0.7646
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    -101177.3,
+    6760.8,
+    -57662.7
+   ],
+   "forward": [
+    -0.4563,
+    0.0732,
+    0.8868
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    -101177.3,
+    8260.8,
+    -57662.7
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "position": [
+    -68675.9,
+    -4121.9,
+    -96318.7
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    -73294.1,
+    875.5,
+    -86513.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    -84046.4,
+    1767.8,
+    -74484.7
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    -95388.2,
+    5073.7,
+    -61519.2
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     -68675.9,
+     -3321.9,
+     -96318.7
+    ],
+    [
+     -85439.3,
+     1492.6,
+     -74043.5
+    ],
+    [
+     -101177.3,
+     6760.8,
+     -57662.7
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [],
+ "seed": 301865394
+}

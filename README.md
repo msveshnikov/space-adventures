@@ -48,6 +48,14 @@ blender -b --factory-startup -P blender/scripts/build_cockpit.py -- [--no-render
 python blender/scripts/ship_sheets.py                   # ship_<id>_sheet.jpg (4 вида + концепт), ships_lineup.jpg
 ```
 
+Галактика и системы (task3):
+
+```
+python blender/scripts/galaxy_gen.py [--seed 1977] [--count 20]   # assets/levels/galaxy.json + system_<id>.json
+python blender/scripts/galaxy_map.py                               # renders/galaxy_map.png (схема для экрана карты)
+blender -b --factory-startup -P blender/scripts/build_system.py -- --id 0 --id 1   # renders/system_<id>_*.png
+```
+
 Внимание: `build_stations.py --only X` перезаписывает `blender/stations.blend` только станцией X — для style_check собирать обе.
 
 ### Ассеты task1
@@ -82,3 +90,30 @@ python blender/scripts/ship_sheets.py                   # ship_<id>_sheet.jpg (4
 Узлы станций: `DOCK_slot` (центр устья шлюза, −Z Godot смотрит наружу), `DOCK_pad` (точка стоянки внутри),
 `LIGHT_dock_0..2`, `*-colonly` (боксы коллизии, щель шлюза открыта). Материалы `hull` и `livery` Godot перекрашивает
 по данным системы; `EMIT_*` светятся всегда, `EMITANIM_*` мигают кодом (огни шлюза, маяки).
+
+## Формат данных систем (assets/levels)
+
+Оси внутри системы = Godot: метры, +Y вверх, звезда в начале координат. Ориентация узла — `forward` (его −Z:
+куда смотрит устье шлюза / куда смотрит корабль на метке) и `up` → `Basis.looking_at(forward, up)`.
+Карта галактики — световые годы, x вправо, y вниз (как экран).
+
+`galaxy.json`: `seed`, `start_system`, `start_station`, `systems[]` (id, name_en, name_ru, map_pos, star, economy,
+economy_ru, security 0/1/2 + security_id core/frontier/wild, planets, stations, belt, file), `lanes[]` ([a, b, ly] для
+пар ≤ 12 св. лет; прыжок «Воробья» 10).
+
+`system_<id>.json`:
+- `lighting`: star (yellow/red/blue/white), sky (панорама), light_color/energy, ambient_color/energy, sky_energy,
+  star_radius (видимый радиус, м), glow.
+- `planets[]`: id, name_en/ru, type (terran, desert, ice, volcanic, ocean, toxic, gas_orange, gas_blue), texture
+  (`planets/<type>_<v>` → `_albedo.png` + `_data.png`), hue_shift, clouds (−1 = нет, иначе clouds_N), ring (−1/0/1),
+  radius, position, axial_tilt, rotation_period (с), atmosphere, solid, spaceport (+ spaceport_latlon — прогон 2).
+- `stations[]`: id, name_en/ru, kind (ring/mining), model, planet, position, forward/up (ось вращения = forward,
+  щель шлюза смотрит по forward), spin_deg_s, hull_tint, livery, services (market, shipyard, repair, bank, bounty,
+  price_digest, black_market).
+- `asteroid_fields[]`: kind belt, center, normal (толщина вдоль normal), radius, thickness, count, seed, size
+  [мин, макс диаметр, м], mix (доли пород stone/iron/carbon/metal/ice). Астероиды расставляются тем же PRNG
+  (mulberry32 из galaxy_gen.py) по seed поля — см. `field()` в build_system.py.
+- `markers[]`: kind + id + position (+ forward): `jump_in`, `station_approach_<n>` (5 км перед шлюзом, смотрит на
+  станцию), `nav_beacon_<n>`, `pirate_ambush_<n>`, `tutorial_*` (только Гелиос: undock, beacon, target, jump).
+- `trade_lanes[]` (точки jump_in → середина → подлёт), `patrol_routes[]` (кольцо из 6 точек у станции, loop).
+- `security`, `pvp_allowed`, `police_level`, `pirate_level` (0..1), `tutorial` (Гелиос: шаги и цель прыжка).

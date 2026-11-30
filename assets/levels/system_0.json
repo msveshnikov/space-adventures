@@ -1,0 +1,510 @@
+{
+ "id": 0,
+ "name_en": "Helios",
+ "name_ru": "Гелиос",
+ "map_pos": [
+  50.0,
+  31.0
+ ],
+ "star": "yellow",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 0,
+ "security_id": "core",
+ "security_ru": "Центр — мирная зона",
+ "pvp_allowed": false,
+ "police_level": 1.0,
+ "pirate_level": 0.15,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Helios A",
+   "name_ru": "Гелиос А",
+   "type": "terran",
+   "texture": "planets/terran_0",
+   "hue_shift": 0.014,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 9000,
+   "position": [
+    38415.2,
+    -4269.6,
+    124238.5
+   ],
+   "axial_tilt": -12.0,
+   "rotation_period": 2390,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    22.8,
+    -35.4
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Helios B",
+   "name_ru": "Гелиос Б",
+   "type": "desert",
+   "texture": "planets/desert_0",
+   "hue_shift": -0.041,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 8852,
+   "position": [
+    174714.0,
+    195.4,
+    192002.2
+   ],
+   "axial_tilt": 22.4,
+   "rotation_period": 686,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    27.4,
+    77.4
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Helios Gate",
+   "name_ru": "Врата Гелиоса",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    48723.6,
+    -2068.1,
+    115759.6
+   ],
+   "forward": [
+    0.9216,
+    0.0131,
+    -0.3879
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.65,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Helios A Outpost",
+   "name_ru": "Пост Гелиос А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    40891.1,
+    -1191.5,
+    138241.2
+   ],
+   "forward": [
+    -0.954,
+    0.1009,
+    0.2822
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.3,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Helios B Works",
+   "name_ru": "Завод Гелиос Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    159761.5,
+    3198.6,
+    192776.2
+   ],
+   "forward": [
+    -0.7691,
+    0.0466,
+    0.6374
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.61,
+   "hull_tint": "#ffffff",
+   "livery": "#2fb0a8",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    90290.1,
+    1699.9,
+    81391.4
+   ],
+   "forward": [
+    -0.7688,
+    -0.0697,
+    0.6357
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    53331.6,
+    -2002.6,
+    113820.1
+   ],
+   "forward": [
+    -0.9216,
+    -0.0131,
+    0.3879
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    53331.6,
+    -502.6,
+    113820.1
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    36121.1,
+    -687.0,
+    139652.2
+   ],
+   "forward": [
+    0.954,
+    -0.1009,
+    -0.2822
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    36121.1,
+    813.0,
+    139652.2
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    155916.0,
+    3431.6,
+    195963.2
+   ],
+   "forward": [
+    0.7691,
+    -0.0466,
+    -0.6374
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    155916.0,
+    4931.6,
+    195963.2
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "position": [
+    90290.1,
+    899.9,
+    81391.4
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    83890.3,
+    -514.6,
+    91309.4
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    71363.5,
+    423.6,
+    101928.2
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    63066.5,
+    215.7,
+    105974.6
+   ]
+  },
+  {
+   "kind": "tutorial",
+   "id": "tutorial_beacon",
+   "step": 2,
+   "position": [
+    56678.3,
+    -1963.3,
+    114038.9
+   ]
+  },
+  {
+   "kind": "tutorial",
+   "id": "tutorial_target",
+   "step": 3,
+   "position": [
+    58982.3,
+    -1530.5,
+    113069.2
+   ]
+  },
+  {
+   "kind": "tutorial",
+   "id": "tutorial_jump",
+   "step": 4,
+   "position": [
+    62547.6,
+    -1871.6,
+    109941.1
+   ]
+  },
+  {
+   "kind": "tutorial",
+   "id": "tutorial_undock",
+   "step": 1,
+   "position": [
+    53331.6,
+    -2002.6,
+    113820.1
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     90290.1,
+     1699.9,
+     81391.4
+    ],
+    [
+     71201.9,
+     398.6,
+     100491.4
+    ],
+    [
+     53331.6,
+     -2002.6,
+     113820.1
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     90290.1,
+     1699.9,
+     81391.4
+    ],
+    [
+     60627.9,
+     333.6,
+     108996.8
+    ],
+    [
+     36121.1,
+     -687.0,
+     139652.2
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     90290.1,
+     1699.9,
+     81391.4
+    ],
+    [
+     120432.9,
+     2430.0,
+     137316.4
+    ],
+    [
+     155916.0,
+     3431.6,
+     195963.2
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     57723.6,
+     -2068.1,
+     115759.6
+    ],
+    [
+     53223.6,
+     -769.1,
+     123553.8
+    ],
+    [
+     44223.6,
+     -3367.1,
+     123553.8
+    ],
+    [
+     39723.6,
+     -2068.1,
+     115759.6
+    ],
+    [
+     44223.6,
+     -769.1,
+     107965.4
+    ],
+    [
+     53223.6,
+     -3367.1,
+     107965.4
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     49891.1,
+     -1191.5,
+     138241.2
+    ],
+    [
+     45391.1,
+     107.5,
+     146035.4
+    ],
+    [
+     36391.1,
+     -2490.5,
+     146035.4
+    ],
+    [
+     31891.1,
+     -1191.5,
+     138241.2
+    ],
+    [
+     36391.1,
+     107.5,
+     130447.0
+    ],
+    [
+     45391.1,
+     -2490.5,
+     130447.0
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 155408514,
+ "tutorial": {
+  "jump_target": 1,
+  "steps": [
+   "undock",
+   "beacon",
+   "target",
+   "jump",
+   "sell"
+  ]
+ }
+}

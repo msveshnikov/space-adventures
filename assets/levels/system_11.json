@@ -1,0 +1,335 @@
+{
+ "id": 11,
+ "name_en": "Goluri",
+ "name_ru": "Голури",
+ "map_pos": [
+  77.24,
+  26.83
+ ],
+ "star": "white",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 2,
+ "security_id": "wild",
+ "security_ru": "Дикий космос",
+ "pvp_allowed": true,
+ "police_level": 0.0,
+ "pirate_level": 1.0,
+ "lighting": {
+  "star": "white",
+  "sky": "sky/sky_nebula.png",
+  "light_color": "#f4f6ff",
+  "light_energy": 1.8,
+  "ambient_color": "#22263a",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.8,
+  "star_radius": 3500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Goluri A",
+   "name_ru": "Голури А",
+   "type": "terran",
+   "texture": "planets/terran_0",
+   "hue_shift": 0.037,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 6086,
+   "position": [
+    149848.8,
+    -5833.1,
+    -27618.0
+   ],
+   "axial_tilt": -23.2,
+   "rotation_period": 820,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    22.5,
+    24.0
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Goluri B",
+   "name_ru": "Голури Б",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": -0.006,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 10039,
+   "position": [
+    178471.3,
+    11421.8,
+    253011.5
+   ],
+   "axial_tilt": -1.6,
+   "rotation_period": 2135,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -7.5,
+    -86.4
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Goluri A Dock",
+   "name_ru": "Док Голури А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    150479.7,
+    -3237.9,
+    -38136.5
+   ],
+   "forward": [
+    -0.2442,
+    0.109,
+    -0.9636
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 3.6,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Goluri B Port",
+   "name_ru": "Порт Голури Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    162809.4,
+    9166.7,
+    249034.7
+   ],
+   "forward": [
+    -0.8369,
+    -0.0159,
+    0.5471
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 3.66,
+   "hull_tint": "#8f8a84",
+   "livery": "#5a5f66",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    147886.1,
+    -2847.6,
+    -54505.8
+   ],
+   "normal": [
+    0.1564,
+    -0.0235,
+    0.9874
+   ],
+   "radius": 11789,
+   "thickness": 2781,
+   "count": 409,
+   "seed": 829617035,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    144368.0,
+    -2318.1,
+    -76710.4
+   ],
+   "forward": [
+    0.1564,
+    -0.0235,
+    0.9874
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    149258.7,
+    -2692.9,
+    -42954.5
+   ],
+   "forward": [
+    0.2442,
+    -0.109,
+    0.9636
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    149258.7,
+    -1192.9,
+    -42954.5
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    158624.9,
+    9087.2,
+    251770.2
+   ],
+   "forward": [
+    0.8369,
+    0.0159,
+    -0.5471
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    158624.9,
+    10587.2,
+    251770.2
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "position": [
+    144368.0,
+    -3118.1,
+    -76710.4
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    146994.9,
+    -1317.3,
+    -70524.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    144520.4,
+    -2503.4,
+    -57982.3
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    151417.7,
+    -2143.7,
+    -46917.0
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     144368.0,
+     -2318.1,
+     -76710.4
+    ],
+    [
+     144868.4,
+     -3287.8,
+     -57686.5
+    ],
+    [
+     149258.7,
+     -2692.9,
+     -42954.5
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     144368.0,
+     -2318.1,
+     -76710.4
+    ],
+    [
+     153124.7,
+     2668.7,
+     89945.7
+    ],
+    [
+     158624.9,
+     9087.2,
+     251770.2
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [],
+ "seed": 2975281801
+}

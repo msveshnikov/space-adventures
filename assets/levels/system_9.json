@@ -1,0 +1,238 @@
+{
+ "id": 9,
+ "name_en": "Theari Minor",
+ "name_ru": "Теяри Минор",
+ "map_pos": [
+  57.76,
+  27.53
+ ],
+ "star": "red",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 0,
+ "security_id": "core",
+ "security_ru": "Центр — мирная зона",
+ "pvp_allowed": false,
+ "police_level": 1.0,
+ "pirate_level": 0.15,
+ "lighting": {
+  "star": "red",
+  "sky": "sky/sky_red.png",
+  "light_color": "#ffb08a",
+  "light_energy": 1.15,
+  "ambient_color": "#2a1818",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 6500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Theari Minor A",
+   "name_ru": "Теяри Минор А",
+   "type": "terran",
+   "texture": "planets/terran_0",
+   "hue_shift": 0.005,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 6717,
+   "position": [
+    -88861.8,
+    3920.8,
+    132564.6
+   ],
+   "axial_tilt": 14.9,
+   "rotation_period": 1627,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    12.8,
+    37.6
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Theari Minor A Port",
+   "name_ru": "Порт Теяри Минор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    -98832.7,
+    2024.0,
+    138844.9
+   ],
+   "forward": [
+    -0.8096,
+    0.1112,
+    -0.5763
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.07,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    -126665.0,
+    10489.7,
+    116146.3
+   ],
+   "forward": [
+    0.7543,
+    -0.2294,
+    0.6152
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    -102880.7,
+    2580.0,
+    135963.4
+   ],
+   "forward": [
+    0.8096,
+    -0.1112,
+    0.5763
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    -102880.7,
+    4080.0,
+    135963.4
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "position": [
+    -126665.0,
+    9689.7,
+    116146.3
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    -117544.1,
+    8989.9,
+    118153.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    -112288.9,
+    5863.9,
+    130917.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    -104454.8,
+    5776.4,
+    129037.5
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     -126665.0,
+     10489.7,
+     116146.3
+    ],
+    [
+     -116865.9,
+     6530.2,
+     128204.1
+    ],
+    [
+     -102880.7,
+     2580.0,
+     135963.4
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     -89832.7,
+     2024.0,
+     138844.9
+    ],
+    [
+     -94332.7,
+     3323.0,
+     146639.1
+    ],
+    [
+     -103332.7,
+     725.0,
+     146639.1
+    ],
+    [
+     -107832.7,
+     2024.0,
+     138844.9
+    ],
+    [
+     -103332.7,
+     3323.0,
+     131050.7
+    ],
+    [
+     -94332.7,
+     725.0,
+     131050.7
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 370549707
+}

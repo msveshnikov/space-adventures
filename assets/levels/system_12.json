@@ -1,0 +1,520 @@
+{
+ "id": 12,
+ "name_en": "Liscas Major",
+ "name_ru": "Лискас Мажор",
+ "map_pos": [
+  85.1,
+  23.74
+ ],
+ "star": "white",
+ "economy": "agricultural",
+ "economy_ru": "аграрная",
+ "security": 2,
+ "security_id": "wild",
+ "security_ru": "Дикий космос",
+ "pvp_allowed": true,
+ "police_level": 0.0,
+ "pirate_level": 1.0,
+ "lighting": {
+  "star": "white",
+  "sky": "sky/sky_nebula.png",
+  "light_color": "#f4f6ff",
+  "light_energy": 1.8,
+  "ambient_color": "#22263a",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.8,
+  "star_radius": 3500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Liscas Major A",
+   "name_ru": "Лискас Мажор А",
+   "type": "ocean",
+   "texture": "planets/ocean_1",
+   "hue_shift": 0.006,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 8724,
+   "position": [
+    119976.4,
+    -3680.2,
+    -73007.4
+   ],
+   "axial_tilt": -19.2,
+   "rotation_period": 1249,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    47.9,
+    -131.9
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Liscas Major B",
+   "name_ru": "Лискас Мажор Б",
+   "type": "ocean",
+   "texture": "planets/ocean_1",
+   "hue_shift": -0.045,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 11395,
+   "position": [
+    -87423.9,
+    5132.8,
+    296266.8
+   ],
+   "axial_tilt": 4.9,
+   "rotation_period": 1106,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    32.0,
+    113.3
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Liscas Major C",
+   "name_ru": "Лискас Мажор В",
+   "type": "ocean",
+   "texture": "planets/ocean_1",
+   "hue_shift": 0.013,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 11468,
+   "position": [
+    -110891.9,
+    9916.9,
+    470382.8
+   ],
+   "axial_tilt": 13.0,
+   "rotation_period": 794,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    23.7,
+    55.9
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Liscas Major A Works",
+   "name_ru": "Завод Лискас Мажор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    112384.4,
+    -3630.5,
+    -84388.8
+   ],
+   "forward": [
+    -0.5988,
+    0.075,
+    -0.7974
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 3.69,
+   "hull_tint": "#8f8a84",
+   "livery": "#5a5f66",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Liscas Major A Gate",
+   "name_ru": "Врата Лискас Мажор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    134467.4,
+    -7148.3,
+    -76461.0
+   ],
+   "forward": [
+    0.4934,
+    0.0601,
+    0.8677
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.11,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Liscas Major B Hub",
+   "name_ru": "Узел Лискас Мажор Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    -77770.7,
+    5746.7,
+    311360.0
+   ],
+   "forward": [
+    0.9699,
+    0.0247,
+    0.2423
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.97,
+   "hull_tint": "#8f8a84",
+   "livery": "#5a5f66",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Liscas Major C Port",
+   "name_ru": "Порт Лискас Мажор В",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 2,
+   "position": [
+    -94680.5,
+    10125.3,
+    473850.0
+   ],
+   "forward": [
+    0.9773,
+    -0.0823,
+    0.1953
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.91,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    99003.6,
+    -3533.8,
+    -108236.1
+   ],
+   "normal": [
+    0.4893,
+    -0.0035,
+    0.8721
+   ],
+   "radius": 13951,
+   "thickness": 2772,
+   "count": 277,
+   "seed": 248453742,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    87102.6,
+    -3447.8,
+    -129446.0
+   ],
+   "forward": [
+    0.4893,
+    -0.0035,
+    0.8721
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    109390.4,
+    -3255.5,
+    -88375.8
+   ],
+   "forward": [
+    0.5988,
+    -0.075,
+    0.7974
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    109390.4,
+    -1755.5,
+    -88375.8
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    136934.4,
+    -6847.8,
+    -72122.5
+   ],
+   "forward": [
+    -0.4934,
+    -0.0601,
+    -0.8677
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    136934.4,
+    -5347.8,
+    -72122.5
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -72921.2,
+    5870.2,
+    312571.5
+   ],
+   "forward": [
+    -0.9699,
+    -0.0247,
+    -0.2423
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -72921.2,
+    7370.2,
+    312571.5
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    -89794.0,
+    9713.8,
+    474826.5
+   ],
+   "forward": [
+    -0.9773,
+    0.0823,
+    -0.1953
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    -89794.0,
+    11213.8,
+    474826.5
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "position": [
+    87102.6,
+    -4247.8,
+    -129446.0
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    93925.2,
+    -3028.3,
+    -122385.0
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    102644.0,
+    -4506.9,
+    -106925.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    107562.7,
+    -2688.3,
+    -93929.5
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     87102.6,
+     -3447.8,
+     -129446.0
+    ],
+    [
+     100634.8,
+     -3761.2,
+     -110679.6
+    ],
+    [
+     109390.4,
+     -3255.5,
+     -88375.8
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     87102.6,
+     -3447.8,
+     -129446.0
+    ],
+    [
+     114918.2,
+     -4765.5,
+     -101451.7
+    ],
+    [
+     136934.4,
+     -6847.8,
+     -72122.5
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     87102.6,
+     -3447.8,
+     -129446.0
+    ],
+    [
+     9156.2,
+     1080.4,
+     89390.9
+    ],
+    [
+     -72921.2,
+     5870.2,
+     312571.5
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     87102.6,
+     -3447.8,
+     -129446.0
+    ],
+    [
+     1354.7,
+     3829.8,
+     173795.9
+    ],
+    [
+     -89794.0,
+     9713.8,
+     474826.5
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [],
+ "seed": 1404323214
+}

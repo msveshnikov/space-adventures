@@ -1,0 +1,238 @@
+{
+ "id": 19,
+ "name_en": "Delna Minor",
+ "name_ru": "Делна Минор",
+ "map_pos": [
+  71.14,
+  21.52
+ ],
+ "star": "yellow",
+ "economy": "agricultural",
+ "economy_ru": "аграрная",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Delna Minor A",
+   "name_ru": "Делна Минор А",
+   "type": "ocean",
+   "texture": "planets/ocean_1",
+   "hue_shift": 0.006,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 13794,
+   "position": [
+    85145.5,
+    -4863.3,
+    114969.9
+   ],
+   "axial_tilt": 1.1,
+   "rotation_period": 1381,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -34.2,
+    -92.3
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Delna Minor A Gate",
+   "name_ru": "Врата Делна Минор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    104381.1,
+    -3501.2,
+    113677.1
+   ],
+   "forward": [
+    0.7352,
+    0.0622,
+    -0.675
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.14,
+   "hull_tint": "#c8b69a",
+   "livery": "#8a5a2b",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    127400.6,
+    -6756.7,
+    82791.0
+   ],
+   "forward": [
+    -0.5955,
+    0.0842,
+    0.799
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    108057.1,
+    -3190.2,
+    110302.1
+   ],
+   "forward": [
+    -0.7352,
+    -0.0622,
+    0.675
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    108057.1,
+    -1690.2,
+    110302.1
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "position": [
+    127400.6,
+    -7556.7,
+    82791.0
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    124543.0,
+    -6215.9,
+    91510.3
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    113630.3,
+    -3382.3,
+    102169.3
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    112986.8,
+    -5341.2,
+    107984.1
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     127400.6,
+     -6756.7,
+     82791.0
+    ],
+    [
+     114843.3,
+     -5232.8,
+     97325.3
+    ],
+    [
+     108057.1,
+     -3190.2,
+     110302.1
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     113381.1,
+     -3501.2,
+     113677.1
+    ],
+    [
+     108881.1,
+     -2202.2,
+     121471.3
+    ],
+    [
+     99881.1,
+     -4800.2,
+     121471.3
+    ],
+    [
+     95381.1,
+     -3501.2,
+     113677.1
+    ],
+    [
+     99881.1,
+     -2202.2,
+     105882.9
+    ],
+    [
+     108881.1,
+     -4800.2,
+     105882.9
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 4030089073
+}

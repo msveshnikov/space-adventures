@@ -1,0 +1,590 @@
+{
+ "id": 6,
+ "name_en": "Rador",
+ "name_ru": "Радор",
+ "map_pos": [
+  70.71,
+  44.7
+ ],
+ "star": "yellow",
+ "economy": "hightech",
+ "economy_ru": "высокотехнологичная",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Rador A",
+   "name_ru": "Радор А",
+   "type": "ice",
+   "texture": "planets/ice_1",
+   "hue_shift": -0.024,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 9341,
+   "position": [
+    125881.2,
+    -7001.3,
+    66752.4
+   ],
+   "axial_tilt": 3.2,
+   "rotation_period": 2137,
+   "atmosphere": false,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    30.8,
+    71.2
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Rador B",
+   "name_ru": "Радор Б",
+   "type": "terran",
+   "texture": "planets/terran_0",
+   "hue_shift": -0.049,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 7026,
+   "position": [
+    -167849.7,
+    -187.2,
+    -253654.5
+   ],
+   "axial_tilt": -1.1,
+   "rotation_period": 775,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    36.1,
+    13.8
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Rador C",
+   "name_ru": "Радор В",
+   "type": "gas_blue",
+   "texture": "planets/gas_blue_0",
+   "hue_shift": -0.021,
+   "clouds": -1,
+   "ring": 0,
+   "radius": 34457,
+   "position": [
+    -405039.8,
+    8417.0,
+    -151198.4
+   ],
+   "axial_tilt": 4.7,
+   "rotation_period": 717,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -18.5,
+    115.6
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Rador D",
+   "name_ru": "Радор Г",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": -0.012,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 11589,
+   "position": [
+    -511652.7,
+    392.9,
+    306874.4
+   ],
+   "axial_tilt": 2.9,
+   "rotation_period": 1756,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    28.1,
+    38.8
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Rador A Hub",
+   "name_ru": "Узел Радор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    140209.5,
+    -5130.6,
+    66466.6
+   ],
+   "forward": [
+    0.4278,
+    -0.0529,
+    -0.9023
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.58,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Rador B Port",
+   "name_ru": "Порт Радор Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    -167092.2,
+    -1842.5,
+    -264678.6
+   ],
+   "forward": [
+    0.8449,
+    -0.0416,
+    -0.5334
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.12,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Rador C Works",
+   "name_ru": "Завод Радор В",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 2,
+   "position": [
+    -365072.1,
+    11509.7,
+    -70096.9
+   ],
+   "forward": [
+    -0.1881,
+    -0.0721,
+    0.9795
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.47,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Rador D Dock",
+   "name_ru": "Док Радор Г",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 3,
+   "position": [
+    -501591.3,
+    -1961.6,
+    294163.5
+   ],
+   "forward": [
+    -0.5046,
+    0.0704,
+    -0.8605
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.16,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    157025.2,
+    -2538.2,
+    19454.6
+   ],
+   "forward": [
+    -0.3363,
+    -0.0519,
+    0.9403
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    142348.5,
+    -5395.1,
+    61955.1
+   ],
+   "forward": [
+    -0.4278,
+    0.0529,
+    0.9023
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    142348.5,
+    -3895.1,
+    61955.1
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    -162867.7,
+    -2050.5,
+    -267345.6
+   ],
+   "forward": [
+    -0.8449,
+    0.0416,
+    0.5334
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    -162867.7,
+    -550.5,
+    -267345.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -366012.6,
+    11149.2,
+    -65199.4
+   ],
+   "forward": [
+    0.1881,
+    0.0721,
+    -0.9795
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -366012.6,
+    12649.2,
+    -65199.4
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    -504114.3,
+    -1609.6,
+    289861.0
+   ],
+   "forward": [
+    0.5046,
+    -0.0704,
+    0.8605
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    -504114.3,
+    -109.6,
+    289861.0
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "position": [
+    157025.2,
+    -3338.2,
+    19454.6
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    150336.9,
+    -1851.1,
+    28931.7
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    145445.0,
+    -4465.6,
+    40250.1
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    144967.4,
+    -5371.6,
+    51023.2
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     157025.2,
+     -2538.2,
+     19454.6
+    ],
+    [
+     148420.9,
+     -3119.6,
+     38120.3
+    ],
+    [
+     142348.5,
+     -5395.1,
+     61955.1
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     157025.2,
+     -2538.2,
+     19454.6
+    ],
+    [
+     -5900.6,
+     -1942.9,
+     -123938.3
+    ],
+    [
+     -162867.7,
+     -2050.5,
+     -267345.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     157025.2,
+     -2538.2,
+     19454.6
+    ],
+    [
+     -106397.0,
+     4562.3,
+     -20567.7
+    ],
+    [
+     -366012.6,
+     11149.2,
+     -65199.4
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     157025.2,
+     -2538.2,
+     19454.6
+    ],
+    [
+     -176137.0,
+     -1815.5,
+     153170.3
+    ],
+    [
+     -504114.3,
+     -1609.6,
+     289861.0
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     149209.5,
+     -5130.6,
+     66466.6
+    ],
+    [
+     144709.5,
+     -3831.6,
+     74260.8
+    ],
+    [
+     135709.5,
+     -6429.6,
+     74260.8
+    ],
+    [
+     131209.5,
+     -5130.6,
+     66466.6
+    ],
+    [
+     135709.5,
+     -3831.6,
+     58672.4
+    ],
+    [
+     144709.5,
+     -6429.6,
+     58672.4
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     -158092.2,
+     -1842.5,
+     -264678.6
+    ],
+    [
+     -162592.2,
+     -543.5,
+     -256884.4
+    ],
+    [
+     -171592.2,
+     -3141.5,
+     -256884.4
+    ],
+    [
+     -176092.2,
+     -1842.5,
+     -264678.6
+    ],
+    [
+     -171592.2,
+     -543.5,
+     -272472.8
+    ],
+    [
+     -162592.2,
+     -3141.5,
+     -272472.8
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 3618327108
+}

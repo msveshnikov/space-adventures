@@ -1,0 +1,268 @@
+{
+ "id": 15,
+ "name_en": "Theata",
+ "name_ru": "Теята",
+ "map_pos": [
+  43.26,
+  18.2
+ ],
+ "star": "yellow",
+ "economy": "mining",
+ "economy_ru": "добывающая",
+ "security": 0,
+ "security_id": "core",
+ "security_ru": "Центр — мирная зона",
+ "pvp_allowed": false,
+ "police_level": 1.0,
+ "pirate_level": 0.15,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Theata A",
+   "name_ru": "Теята А",
+   "type": "desert",
+   "texture": "planets/desert_0",
+   "hue_shift": 0.014,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 13712,
+   "position": [
+    112640.6,
+    -1067.1,
+    15807.8
+   ],
+   "axial_tilt": 21.8,
+   "rotation_period": 646,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    40.0,
+    -32.1
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Theata A Haven",
+   "name_ru": "Гавань Теята А",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 0,
+   "position": [
+    100226.9,
+    -1155.5,
+    2413.0
+   ],
+   "forward": [
+    0.024,
+    0.0684,
+    -0.9974
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.87,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    94261.8,
+    2161.2,
+    -19124.4
+   ],
+   "normal": [
+    0.264,
+    -0.1468,
+    0.9533
+   ],
+   "radius": 10365,
+   "thickness": 3452,
+   "count": 353,
+   "seed": 265051750,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    87539.7,
+    5898.8,
+    -43395.0
+   ],
+   "forward": [
+    0.264,
+    -0.1468,
+    0.9533
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    100346.9,
+    -813.5,
+    -2574.0
+   ],
+   "forward": [
+    -0.024,
+    -0.0684,
+    0.9974
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    100346.9,
+    686.5,
+    -2574.0
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "position": [
+    87539.7,
+    5098.8,
+    -43395.0
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    86327.4,
+    4822.9,
+    -32993.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    92016.2,
+    1967.7,
+    -19336.6
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    100181.6,
+    1119.4,
+    -6685.4
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     87539.7,
+     5898.8,
+     -43395.0
+    ],
+    [
+     92774.9,
+     1719.6,
+     -20346.8
+    ],
+    [
+     100346.9,
+     -813.5,
+     -2574.0
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     109226.9,
+     -1155.5,
+     2413.0
+    ],
+    [
+     104726.9,
+     143.5,
+     10207.2
+    ],
+    [
+     95726.9,
+     -2454.5,
+     10207.2
+    ],
+    [
+     91226.9,
+     -1155.5,
+     2413.0
+    ],
+    [
+     95726.9,
+     143.5,
+     -5381.2
+    ],
+    [
+     104726.9,
+     -2454.5,
+     -5381.2
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 280831629
+}

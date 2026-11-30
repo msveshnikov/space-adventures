@@ -1,0 +1,620 @@
+{
+ "id": 8,
+ "name_en": "Yraur",
+ "name_ru": "Иравр",
+ "map_pos": [
+  70.61,
+  29.69
+ ],
+ "star": "yellow",
+ "economy": "mining",
+ "economy_ru": "добывающая",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Yraur A",
+   "name_ru": "Иравр А",
+   "type": "ice",
+   "texture": "planets/ice_0",
+   "hue_shift": 0.037,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 10001,
+   "position": [
+    56560.3,
+    -195.5,
+    -97963.4
+   ],
+   "axial_tilt": -7.3,
+   "rotation_period": 1282,
+   "atmosphere": false,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -10.4,
+    85.3
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Yraur B",
+   "name_ru": "Иравр Б",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_0",
+   "hue_shift": -0.049,
+   "clouds": -1,
+   "ring": 0,
+   "radius": 30913,
+   "position": [
+    31543.7,
+    -7226.6,
+    331033.7
+   ],
+   "axial_tilt": 5.5,
+   "rotation_period": 2043,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -14.9,
+    93.7
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Yraur C",
+   "name_ru": "Иравр В",
+   "type": "volcanic",
+   "texture": "planets/volcanic_1",
+   "hue_shift": -0.044,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 14116,
+   "position": [
+    -406055.3,
+    2786.5,
+    351650.5
+   ],
+   "axial_tilt": -22.9,
+   "rotation_period": 1185,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -1.7,
+    -82.2
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Yraur D",
+   "name_ru": "Иравр Г",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_0",
+   "hue_shift": 0.048,
+   "clouds": -1,
+   "ring": 1,
+   "radius": 37394,
+   "position": [
+    715678.5,
+    29485.2,
+    143317.9
+   ],
+   "axial_tilt": -19.9,
+   "rotation_period": 1889,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -37.0,
+    15.6
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Yraur A Gate",
+   "name_ru": "Врата Иравр А",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 0,
+   "position": [
+    54558.7,
+    3653.5,
+    -81826.8
+   ],
+   "forward": [
+    0.8291,
+    0.0831,
+    0.5528
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.27,
+   "hull_tint": "#c8b69a",
+   "livery": "#8a5a2b",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Yraur B Station",
+   "name_ru": "Станция Иравр Б",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 1,
+   "position": [
+    8646.0,
+    -10274.0,
+    408624.1
+   ],
+   "forward": [
+    -0.9995,
+    -0.0242,
+    0.0211
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.79,
+   "hull_tint": "#c8b69a",
+   "livery": "#8a5a2b",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Yraur C Outpost",
+   "name_ru": "Пост Иравр В",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 2,
+   "position": [
+    -415650.6,
+    4250.4,
+    367632.4
+   ],
+   "forward": [
+    0.6589,
+    -0.1038,
+    0.745
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.94,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Yraur D Hub",
+   "name_ru": "Узел Иравр Г",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 3,
+   "position": [
+    633380.0,
+    23474.1,
+    196329.7
+   ],
+   "forward": [
+    -0.2956,
+    0.0542,
+    0.9538
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.45,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    74062.7,
+    7601.1,
+    -77213.7
+   ],
+   "normal": [
+    -0.9548,
+    -0.1933,
+    -0.2258
+   ],
+   "radius": 13446,
+   "thickness": 3780,
+   "count": 300,
+   "seed": 214320157,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    94312.7,
+    11699.7,
+    -72424.2
+   ],
+   "forward": [
+    -0.9548,
+    -0.1933,
+    -0.2258
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    58704.2,
+    4069.0,
+    -79062.8
+   ],
+   "forward": [
+    -0.8291,
+    -0.0831,
+    -0.5528
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    58704.2,
+    5569.0,
+    -79062.8
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    3648.5,
+    -10395.0,
+    408729.6
+   ],
+   "forward": [
+    0.9995,
+    0.0242,
+    -0.0211
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    3648.5,
+    -8895.0,
+    408729.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -412356.1,
+    3731.4,
+    371357.4
+   ],
+   "forward": [
+    -0.6589,
+    0.1038,
+    -0.745
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -412356.1,
+    5231.4,
+    371357.4
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    631902.0,
+    23745.1,
+    201098.7
+   ],
+   "forward": [
+    0.2956,
+    -0.0542,
+    -0.9538
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    631902.0,
+    25245.1,
+    201098.7
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "position": [
+    94312.7,
+    10899.7,
+    -72424.2
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    85096.3,
+    9089.5,
+    -72173.4
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    73965.8,
+    6332.8,
+    -73695.2
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    65412.2,
+    5231.7,
+    -81311.0
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     94312.7,
+     11699.7,
+     -72424.2
+    ],
+    [
+     75741.2,
+     7783.1,
+     -78642.0
+    ],
+    [
+     58704.2,
+     4069.0,
+     -79062.8
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     94312.7,
+     11699.7,
+     -72424.2
+    ],
+    [
+     51744.9,
+     524.3,
+     166994.3
+    ],
+    [
+     3648.5,
+     -10395.0,
+     408729.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     94312.7,
+     11699.7,
+     -72424.2
+    ],
+    [
+     -159403.7,
+     8520.5,
+     146602.0
+    ],
+    [
+     -412356.1,
+     3731.4,
+     371357.4
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     94312.7,
+     11699.7,
+     -72424.2
+    ],
+    [
+     361245.2,
+     17714.3,
+     66689.4
+    ],
+    [
+     631902.0,
+     23745.1,
+     201098.7
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     63558.7,
+     3653.5,
+     -81826.8
+    ],
+    [
+     59058.7,
+     4952.5,
+     -74032.6
+    ],
+    [
+     50058.7,
+     2354.5,
+     -74032.6
+    ],
+    [
+     45558.7,
+     3653.5,
+     -81826.8
+    ],
+    [
+     50058.7,
+     4952.5,
+     -89621.0
+    ],
+    [
+     59058.7,
+     2354.5,
+     -89621.0
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     17646.0,
+     -10274.0,
+     408624.1
+    ],
+    [
+     13146.0,
+     -8975.0,
+     416418.3
+    ],
+    [
+     4146.0,
+     -11573.0,
+     416418.3
+    ],
+    [
+     -354.0,
+     -10274.0,
+     408624.1
+    ],
+    [
+     4146.0,
+     -8975.0,
+     400829.9
+    ],
+    [
+     13146.0,
+     -11573.0,
+     400829.9
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 4098773386
+}

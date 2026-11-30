@@ -1,0 +1,515 @@
+{
+ "id": 3,
+ "name_en": "Rivel Minor",
+ "name_ru": "Ривел Минор",
+ "map_pos": [
+  58.43,
+  42.98
+ ],
+ "star": "white",
+ "economy": "mining",
+ "economy_ru": "добывающая",
+ "security": 0,
+ "security_id": "core",
+ "security_ru": "Центр — мирная зона",
+ "pvp_allowed": false,
+ "police_level": 1.0,
+ "pirate_level": 0.15,
+ "lighting": {
+  "star": "white",
+  "sky": "sky/sky_blue.png",
+  "light_color": "#f4f6ff",
+  "light_energy": 1.8,
+  "ambient_color": "#22263a",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 3500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Rivel Minor A",
+   "name_ru": "Ривел Минор А",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_1",
+   "hue_shift": 0.06,
+   "clouds": -1,
+   "ring": 0,
+   "radius": 39914,
+   "position": [
+    -125094.8,
+    -177.9,
+    -93539.2
+   ],
+   "axial_tilt": -21.5,
+   "rotation_period": 1244,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    49.3,
+    89.5
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Rivel Minor B",
+   "name_ru": "Ривел Минор Б",
+   "type": "ice",
+   "texture": "planets/ice_1",
+   "hue_shift": -0.031,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 13069,
+   "position": [
+    -269696.6,
+    5593.7,
+    -164795.4
+   ],
+   "axial_tilt": -1.0,
+   "rotation_period": 1397,
+   "atmosphere": false,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    18.3,
+    -147.2
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Rivel Minor C",
+   "name_ru": "Ривел Минор В",
+   "type": "desert",
+   "texture": "planets/desert_1",
+   "hue_shift": -0.044,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 13327,
+   "position": [
+    -266816.1,
+    10719.7,
+    -369118.5
+   ],
+   "axial_tilt": 14.4,
+   "rotation_period": 1086,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -31.0,
+    162.1
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Rivel Minor A Outpost",
+   "name_ru": "Пост Ривел Минор А",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 0,
+   "position": [
+    -223285.4,
+    -22049.8,
+    -67037.5
+   ],
+   "forward": [
+    -0.287,
+    0.0605,
+    0.956
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.93,
+   "hull_tint": "#c9d4e6",
+   "livery": "#2f6fd0",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Rivel Minor B Port",
+   "name_ru": "Порт Ривел Минор Б",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 1,
+   "position": [
+    -281926.0,
+    7420.1,
+    -179073.6
+   ],
+   "forward": [
+    0.5352,
+    0.0607,
+    -0.8426
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.21,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Rivel Minor C Hub",
+   "name_ru": "Узел Ривел Минор В",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 2,
+   "position": [
+    -258863.3,
+    11374.8,
+    -352211.3
+   ],
+   "forward": [
+    -0.8058,
+    0.0079,
+    0.5922
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.64,
+   "hull_tint": "#ffffff",
+   "livery": "#2fb0a8",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    -223631.7,
+    -18835.2,
+    -51424.2
+   ],
+   "normal": [
+    0.0217,
+    -0.2016,
+    -0.9792
+   ],
+   "radius": 13806,
+   "thickness": 2719,
+   "count": 366,
+   "seed": 387250596,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    -224148.7,
+    -14034.7,
+    -28107.8
+   ],
+   "forward": [
+    0.0217,
+    -0.2016,
+    -0.9792
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    -224720.4,
+    -21747.3,
+    -62257.5
+   ],
+   "forward": [
+    0.287,
+    -0.0605,
+    -0.956
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    -224720.4,
+    -20247.3,
+    -62257.5
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    -279250.0,
+    7723.6,
+    -183286.6
+   ],
+   "forward": [
+    -0.5352,
+    -0.0607,
+    0.8426
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    -279250.0,
+    9223.6,
+    -183286.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -262892.3,
+    11414.3,
+    -349250.3
+   ],
+   "forward": [
+    0.8058,
+    -0.0079,
+    -0.5922
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -262892.3,
+    12914.3,
+    -349250.3
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "position": [
+    -224148.7,
+    -14834.7,
+    -28107.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    -227151.9,
+    -15888.3,
+    -38594.7
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    -220871.4,
+    -18090.9,
+    -46708.6
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    -220629.9,
+    -19765.1,
+    -59586.6
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     -224148.7,
+     -14034.7,
+     -28107.8
+    ],
+    [
+     -222944.3,
+     -17125.3,
+     -42694.1
+    ],
+    [
+     -224720.4,
+     -21747.3,
+     -62257.5
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     -224148.7,
+     -14034.7,
+     -28107.8
+    ],
+    [
+     -251821.3,
+     -2405.3,
+     -102795.1
+    ],
+    [
+     -279250.0,
+     7723.6,
+     -183286.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     -224148.7,
+     -14034.7,
+     -28107.8
+    ],
+    [
+     -240798.0,
+     -1865.4,
+     -187547.9
+    ],
+    [
+     -262892.3,
+     11414.3,
+     -349250.3
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     -214285.4,
+     -22049.8,
+     -67037.5
+    ],
+    [
+     -218785.4,
+     -20750.8,
+     -59243.3
+    ],
+    [
+     -227785.4,
+     -23348.8,
+     -59243.3
+    ],
+    [
+     -232285.4,
+     -22049.8,
+     -67037.5
+    ],
+    [
+     -227785.4,
+     -20750.8,
+     -74831.7
+    ],
+    [
+     -218785.4,
+     -23348.8,
+     -74831.7
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     -272926.0,
+     7420.1,
+     -179073.6
+    ],
+    [
+     -277426.0,
+     8719.1,
+     -171279.4
+    ],
+    [
+     -286426.0,
+     6121.1,
+     -171279.4
+    ],
+    [
+     -290926.0,
+     7420.1,
+     -179073.6
+    ],
+    [
+     -286426.0,
+     8719.1,
+     -186867.8
+    ],
+    [
+     -277426.0,
+     6121.1,
+     -186867.8
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 3326884225
+}

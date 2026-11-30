@@ -1,0 +1,590 @@
+{
+ "id": 2,
+ "name_en": "Cynauru",
+ "name_ru": "Синавру",
+ "map_pos": [
+  52.12,
+  39.32
+ ],
+ "star": "yellow",
+ "economy": "hightech",
+ "economy_ru": "высокотехнологичная",
+ "security": 0,
+ "security_id": "core",
+ "security_ru": "Центр — мирная зона",
+ "pvp_allowed": false,
+ "police_level": 1.0,
+ "pirate_level": 0.15,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Cynauru A",
+   "name_ru": "Синавру А",
+   "type": "gas_blue",
+   "texture": "planets/gas_blue_1",
+   "hue_shift": -0.056,
+   "clouds": -1,
+   "ring": 1,
+   "radius": 26260,
+   "position": [
+    -136400.2,
+    2068.4,
+    -65971.3
+   ],
+   "axial_tilt": -16.2,
+   "rotation_period": 1280,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -19.0,
+    -124.8
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Cynauru B",
+   "name_ru": "Синавру Б",
+   "type": "gas_blue",
+   "texture": "planets/gas_blue_1",
+   "hue_shift": -0.042,
+   "clouds": -1,
+   "ring": -1,
+   "radius": 32353,
+   "position": [
+    -69884.5,
+    -2213.5,
+    -339794.4
+   ],
+   "axial_tilt": -12.0,
+   "rotation_period": 674,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    21.4,
+    33.4
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Cynauru C",
+   "name_ru": "Синавру В",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": -0.047,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 9382,
+   "position": [
+    484055.7,
+    2230.7,
+    129094.9
+   ],
+   "axial_tilt": 3.6,
+   "rotation_period": 2106,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -2.8,
+    -49.9
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Cynauru D",
+   "name_ru": "Синавру Г",
+   "type": "gas_blue",
+   "texture": "planets/gas_blue_1",
+   "hue_shift": -0.03,
+   "clouds": -1,
+   "ring": -1,
+   "radius": 38558,
+   "position": [
+    -109961.4,
+    23653.6,
+    -646161.9
+   ],
+   "axial_tilt": 21.6,
+   "rotation_period": 1818,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -40.1,
+    99.3
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Cynauru A Outpost",
+   "name_ru": "Пост Синавру А",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 0,
+   "position": [
+    -116049.6,
+    2217.1,
+    -132637.2
+   ],
+   "forward": [
+    0.7502,
+    -0.0802,
+    -0.6564
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.13,
+   "hull_tint": "#ffffff",
+   "livery": "#2fb0a8",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Cynauru B Hub",
+   "name_ru": "Узел Синавру Б",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 1,
+   "position": [
+    -33442.8,
+    -9033.3,
+    -351366.4
+   ],
+   "forward": [
+    0.9939,
+    -0.0569,
+    -0.0946
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.66,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Cynauru C Dock",
+   "name_ru": "Док Синавру В",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 2,
+   "position": [
+    469956.4,
+    5225.4,
+    129475.6
+   ],
+   "forward": [
+    -0.2646,
+    0.0886,
+    0.9603
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.25,
+   "hull_tint": "#c9d4e6",
+   "livery": "#2f6fd0",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Cynauru D Port",
+   "name_ru": "Порт Синавру Г",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 3,
+   "position": [
+    -129996.3,
+    14361.7,
+    -608081.8
+   ],
+   "forward": [
+    -0.9766,
+    -0.0512,
+    0.2088
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.71,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    -80403.3,
+    4775.3,
+    -151379.9
+   ],
+   "forward": [
+    -0.8833,
+    -0.0634,
+    0.4645
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    -112298.6,
+    1816.1,
+    -135919.2
+   ],
+   "forward": [
+    -0.7502,
+    0.0802,
+    0.6564
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    -112298.6,
+    3316.1,
+    -135919.2
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    -28473.3,
+    -9317.8,
+    -351839.4
+   ],
+   "forward": [
+    -0.9939,
+    0.0569,
+    0.0946
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    -28473.3,
+    -7817.8,
+    -351839.4
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    468633.4,
+    5668.4,
+    134277.1
+   ],
+   "forward": [
+    0.2646,
+    -0.0886,
+    -0.9603
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    468633.4,
+    7168.4,
+    134277.1
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    -134879.3,
+    14105.7,
+    -607037.8
+   ],
+   "forward": [
+    0.9766,
+    0.0512,
+    -0.2088
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    -134879.3,
+    15605.7,
+    -607037.8
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "position": [
+    -80403.3,
+    3975.3,
+    -151379.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    -92435.9,
+    5490.0,
+    -144554.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    -101951.3,
+    3996.7,
+    -145137.7
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    -105156.7,
+    3798.7,
+    -134417.6
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     -80403.3,
+     4775.3,
+     -151379.9
+    ],
+    [
+     -94237.3,
+     2636.7,
+     -141625.1
+    ],
+    [
+     -112298.6,
+     1816.1,
+     -135919.2
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     -80403.3,
+     4775.3,
+     -151379.9
+    ],
+    [
+     -53242.8,
+     -1461.6,
+     -254239.4
+    ],
+    [
+     -28473.3,
+     -9317.8,
+     -351839.4
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     -80403.3,
+     4775.3,
+     -151379.9
+    ],
+    [
+     197113.8,
+     5135.1,
+     -8565.9
+    ],
+    [
+     468633.4,
+     5668.4,
+     134277.1
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     -80403.3,
+     4775.3,
+     -151379.9
+    ],
+    [
+     -107465.0,
+     9121.4,
+     -382186.6
+    ],
+    [
+     -134879.3,
+     14105.7,
+     -607037.8
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     -107049.6,
+     2217.1,
+     -132637.2
+    ],
+    [
+     -111549.6,
+     3516.1,
+     -124843.0
+    ],
+    [
+     -120549.6,
+     918.1,
+     -124843.0
+    ],
+    [
+     -125049.6,
+     2217.1,
+     -132637.2
+    ],
+    [
+     -120549.6,
+     3516.1,
+     -140431.4
+    ],
+    [
+     -111549.6,
+     918.1,
+     -140431.4
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     -24442.8,
+     -9033.3,
+     -351366.4
+    ],
+    [
+     -28942.8,
+     -7734.3,
+     -343572.2
+    ],
+    [
+     -37942.8,
+     -10332.3,
+     -343572.2
+    ],
+    [
+     -42442.8,
+     -9033.3,
+     -351366.4
+    ],
+    [
+     -37942.8,
+     -7734.3,
+     -359160.6
+    ],
+    [
+     -28942.8,
+     -10332.3,
+     -359160.6
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 2017809984
+}

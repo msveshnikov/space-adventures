@@ -1,0 +1,385 @@
+{
+ "id": 7,
+ "name_en": "Xisma",
+ "name_ru": "Ксисма",
+ "map_pos": [
+  75.99,
+  36.94
+ ],
+ "star": "red",
+ "economy": "agricultural",
+ "economy_ru": "аграрная",
+ "security": 2,
+ "security_id": "wild",
+ "security_ru": "Дикий космос",
+ "pvp_allowed": true,
+ "police_level": 0.0,
+ "pirate_level": 1.0,
+ "lighting": {
+  "star": "red",
+  "sky": "sky/sky_nebula.png",
+  "light_color": "#ffb08a",
+  "light_energy": 1.15,
+  "ambient_color": "#2a1818",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.8,
+  "star_radius": 6500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Xisma A",
+   "name_ru": "Ксисма А",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": 0.052,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 12358,
+   "position": [
+    92879.9,
+    -5928.3,
+    -94758.5
+   ],
+   "axial_tilt": 16.6,
+   "rotation_period": 1789,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -49.5,
+    20.0
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Xisma B",
+   "name_ru": "Ксисма Б",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": -0.04,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 10833,
+   "position": [
+    291764.2,
+    -9172.2,
+    -172211.8
+   ],
+   "axial_tilt": -22.2,
+   "rotation_period": 647,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -38.2,
+    25.2
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Xisma A Port",
+   "name_ru": "Порт Ксисма А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    78394.7,
+    -6679.7,
+    -103172.6
+   ],
+   "forward": [
+    -0.7943,
+    0.0688,
+    -0.6036
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.48,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Xisma A Station",
+   "name_ru": "Станция Ксисма А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    80472.5,
+    -6028.2,
+    -106513.7
+   ],
+   "forward": [
+    -0.7924,
+    -0.1173,
+    -0.5986
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.15,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Xisma B Haven",
+   "name_ru": "Гавань Ксисма Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    306919.5,
+    -7792.1,
+    -177683.8
+   ],
+   "forward": [
+    0.5007,
+    -0.0354,
+    0.8649
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.09,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    49555.2,
+    2497.0,
+    -153841.8
+   ],
+   "forward": [
+    0.4886,
+    -0.1555,
+    0.8585
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    74423.2,
+    -6335.7,
+    -106190.6
+   ],
+   "forward": [
+    0.7943,
+    -0.0688,
+    0.6036
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    74423.2,
+    -4835.7,
+    -106190.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    76510.5,
+    -6614.7,
+    -109506.7
+   ],
+   "forward": [
+    0.7924,
+    0.1173,
+    0.5986
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    76510.5,
+    -5114.7,
+    -109506.7
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    309423.0,
+    -7969.1,
+    -173359.3
+   ],
+   "forward": [
+    -0.5007,
+    0.0354,
+    -0.8649
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    309423.0,
+    -6469.1,
+    -173359.3
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "position": [
+    49555.2,
+    1697.0,
+    -153841.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    52586.8,
+    -374.3,
+    -142498.1
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    62092.1,
+    -1372.5,
+    -126973.1
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    73138.1,
+    -4953.0,
+    -116540.3
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     49555.2,
+     2497.0,
+     -153841.8
+    ],
+    [
+     59215.0,
+     -2111.6,
+     -131141.9
+    ],
+    [
+     74423.2,
+     -6335.7,
+     -106190.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     49555.2,
+     2497.0,
+     -153841.8
+    ],
+    [
+     64665.5,
+     -1823.1,
+     -134180.0
+    ],
+    [
+     76510.5,
+     -6614.7,
+     -109506.7
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     49555.2,
+     2497.0,
+     -153841.8
+    ],
+    [
+     181859.4,
+     -2709.8,
+     -165439.3
+    ],
+    [
+     309423.0,
+     -7969.1,
+     -173359.3
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [],
+ "seed": 632434053
+}

@@ -1,0 +1,565 @@
+{
+ "id": 4,
+ "name_en": "Yrta Major",
+ "name_ru": "Ирта Мажор",
+ "map_pos": [
+  66.48,
+  37.98
+ ],
+ "star": "yellow",
+ "economy": "hightech",
+ "economy_ru": "высокотехнологичная",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Yrta Major A",
+   "name_ru": "Ирта Мажор А",
+   "type": "desert",
+   "texture": "planets/desert_0",
+   "hue_shift": 0.019,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 14270,
+   "position": [
+    70030.1,
+    -1706.5,
+    -142811.2
+   ],
+   "axial_tilt": 16.1,
+   "rotation_period": 1932,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -41.1,
+    68.0
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Yrta Major B",
+   "name_ru": "Ирта Мажор Б",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_1",
+   "hue_shift": -0.013,
+   "clouds": -1,
+   "ring": -1,
+   "radius": 29786,
+   "position": [
+    301721.4,
+    1298.6,
+    -105891.7
+   ],
+   "axial_tilt": -7.6,
+   "rotation_period": 2006,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    40.6,
+    -152.6
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Yrta Major C",
+   "name_ru": "Ирта Мажор В",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_1",
+   "hue_shift": 0.054,
+   "clouds": -1,
+   "ring": 0,
+   "radius": 28127,
+   "position": [
+    -7521.3,
+    16944.0,
+    488505.7
+   ],
+   "axial_tilt": -17.9,
+   "rotation_period": 1502,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    41.4,
+    -7.5
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Yrta Major A Works",
+   "name_ru": "Завод Ирта Мажор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    89194.7,
+    -3022.5,
+    -147911.4
+   ],
+   "forward": [
+    0.8542,
+    -0.07,
+    0.5151
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.12,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Yrta Major A Hub",
+   "name_ru": "Узел Ирта Мажор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    55245.3,
+    3000.3,
+    -129622.1
+   ],
+   "forward": [
+    -0.9196,
+    0.0262,
+    -0.3919
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.91,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Yrta Major B Outpost",
+   "name_ru": "Пост Ирта Мажор Б",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 1,
+   "position": [
+    268787.1,
+    -2086.1,
+    -97602.7
+   ],
+   "forward": [
+    -0.3413,
+    -0.0126,
+    -0.9399
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.08,
+   "hull_tint": "#c8b69a",
+   "livery": "#8a5a2b",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Yrta Major C Station",
+   "name_ru": "Станция Ирта Мажор В",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 2,
+   "position": [
+    39565.6,
+    28241.8,
+    432264.6
+   ],
+   "forward": [
+    0.9921,
+    0.0865,
+    -0.0908
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.82,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    112604.6,
+    -3754.4,
+    -120678.6
+   ],
+   "forward": [
+    -0.6517,
+    0.0204,
+    -0.7582
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    93465.7,
+    -3372.5,
+    -145335.9
+   ],
+   "forward": [
+    -0.8542,
+    0.07,
+    -0.5151
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    93465.7,
+    -1872.5,
+    -145335.9
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    50647.3,
+    3131.3,
+    -131581.6
+   ],
+   "forward": [
+    0.9196,
+    -0.0262,
+    0.3919
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    50647.3,
+    4631.3,
+    -131581.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    267080.6,
+    -2149.1,
+    -102302.2
+   ],
+   "forward": [
+    0.3413,
+    0.0126,
+    0.9399
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    267080.6,
+    -649.1,
+    -102302.2
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    44526.1,
+    28674.3,
+    431810.6
+   ],
+   "forward": [
+    -0.9921,
+    -0.0865,
+    0.0908
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    44526.1,
+    30174.3,
+    431810.6
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "position": [
+    112604.6,
+    -4554.4,
+    -120678.6
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    108601.5,
+    -3448.7,
+    -124939.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    100842.2,
+    -2842.1,
+    -136813.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    92579.6,
+    -3022.6,
+    -143098.7
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     112604.6,
+     -3754.4,
+     -120678.6
+    ],
+    [
+     101952.1,
+     -3551.5,
+     -135804.9
+    ],
+    [
+     93465.7,
+     -3372.5,
+     -145335.9
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     112604.6,
+     -3754.4,
+     -120678.6
+    ],
+    [
+     81696.0,
+     -415.3,
+     -123132.7
+    ],
+    [
+     50647.3,
+     3131.3,
+     -131581.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     112604.6,
+     -3754.4,
+     -120678.6
+    ],
+    [
+     188253.4,
+     -3238.5,
+     -108962.1
+    ],
+    [
+     267080.6,
+     -2149.1,
+     -102302.2
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     112604.6,
+     -3754.4,
+     -120678.6
+    ],
+    [
+     80797.5,
+     11851.4,
+     153656.2
+    ],
+    [
+     44526.1,
+     28674.3,
+     431810.6
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     98194.7,
+     -3022.5,
+     -147911.4
+    ],
+    [
+     93694.7,
+     -1723.5,
+     -140117.2
+    ],
+    [
+     84694.7,
+     -4321.5,
+     -140117.2
+    ],
+    [
+     80194.7,
+     -3022.5,
+     -147911.4
+    ],
+    [
+     84694.7,
+     -1723.5,
+     -155705.6
+    ],
+    [
+     93694.7,
+     -4321.5,
+     -155705.6
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     64245.3,
+     3000.3,
+     -129622.1
+    ],
+    [
+     59745.3,
+     4299.3,
+     -121827.9
+    ],
+    [
+     50745.3,
+     1701.3,
+     -121827.9
+    ],
+    [
+     46245.3,
+     3000.3,
+     -129622.1
+    ],
+    [
+     50745.3,
+     4299.3,
+     -137416.3
+    ],
+    [
+     59745.3,
+     1701.3,
+     -137416.3
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 1755925638
+}

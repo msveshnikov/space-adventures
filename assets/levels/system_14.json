@@ -1,0 +1,490 @@
+{
+ "id": 14,
+ "name_en": "Nisdor Prime",
+ "name_ru": "Нисдор Прайм",
+ "map_pos": [
+  45.53,
+  24.98
+ ],
+ "star": "yellow",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 0,
+ "security_id": "core",
+ "security_ru": "Центр — мирная зона",
+ "pvp_allowed": false,
+ "police_level": 1.0,
+ "pirate_level": 0.15,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Nisdor Prime A",
+   "name_ru": "Нисдор Прайм А",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": 0.029,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 8291,
+   "position": [
+    23419.2,
+    -4868.0,
+    -107520.6
+   ],
+   "axial_tilt": 18.2,
+   "rotation_period": 2381,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    49.1,
+    -22.4
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Nisdor Prime B",
+   "name_ru": "Нисдор Прайм Б",
+   "type": "volcanic",
+   "texture": "planets/volcanic_0",
+   "hue_shift": 0.039,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 13135,
+   "position": [
+    246727.4,
+    -10951.9,
+    26208.7
+   ],
+   "axial_tilt": -13.8,
+   "rotation_period": 1041,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -7.4,
+    -27.5
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Nisdor Prime A Station",
+   "name_ru": "Станция Нисдор Прайм А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    12128.0,
+    -1956.3,
+    -98666.6
+   ],
+   "forward": [
+    -0.9924,
+    -0.0152,
+    -0.122
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.77,
+   "hull_tint": "#ffffff",
+   "livery": "#2fb0a8",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Nisdor Prime A Outpost",
+   "name_ru": "Пост Нисдор Прайм А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    8599.8,
+    -4597.1,
+    -108091.4
+   ],
+   "forward": [
+    -0.9933,
+    -0.0841,
+    -0.079
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.93,
+   "hull_tint": "#ffffff",
+   "livery": "#2fb0a8",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Nisdor Prime B Dock",
+   "name_ru": "Док Нисдор Прайм Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    228979.0,
+    -6755.9,
+    19772.6
+   ],
+   "forward": [
+    0.0855,
+    -0.1072,
+    -0.9905
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.61,
+   "hull_tint": "#ffffff",
+   "livery": "#2fb0a8",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    -16712.2,
+    -6605.9,
+    -92086.8
+   ],
+   "normal": [
+    0.9631,
+    0.1553,
+    -0.2197
+   ],
+   "radius": 12510,
+   "thickness": 3962,
+   "count": 348,
+   "seed": 366903895,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    -33269.5,
+    -9275.3,
+    -88309.3
+   ],
+   "forward": [
+    0.9631,
+    0.1553,
+    -0.2197
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    7166.0,
+    -2032.3,
+    -99276.6
+   ],
+   "forward": [
+    0.9924,
+    0.0152,
+    0.122
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    7166.0,
+    -532.3,
+    -99276.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    3633.3,
+    -5017.6,
+    -108486.4
+   ],
+   "forward": [
+    0.9933,
+    0.0841,
+    0.079
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    3633.3,
+    -3517.6,
+    -108486.4
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    229406.5,
+    -7291.9,
+    14820.1
+   ],
+   "forward": [
+    -0.0855,
+    0.1072,
+    0.9905
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    229406.5,
+    -5791.9,
+    14820.1
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "position": [
+    -33269.5,
+    -10075.3,
+    -88309.3
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    -21309.9,
+    -7729.3,
+    -93471.0
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    -12581.3,
+    -5718.7,
+    -93895.7
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    -640.0,
+    -3675.5,
+    -97841.9
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     -33269.5,
+     -9275.3,
+     -88309.3
+    ],
+    [
+     -15929.4,
+     -6256.3,
+     -93196.4
+    ],
+    [
+     7166.0,
+     -2032.3,
+     -99276.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     -33269.5,
+     -9275.3,
+     -88309.3
+    ],
+    [
+     -16993.6,
+     -7773.4,
+     -100366.1
+    ],
+    [
+     3633.3,
+     -5017.6,
+     -108486.4
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     -33269.5,
+     -9275.3,
+     -88309.3
+    ],
+    [
+     99706.6,
+     -9128.7,
+     -34377.7
+    ],
+    [
+     229406.5,
+     -7291.9,
+     14820.1
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     21128.0,
+     -1956.3,
+     -98666.6
+    ],
+    [
+     16628.0,
+     -657.3,
+     -90872.4
+    ],
+    [
+     7628.0,
+     -3255.3,
+     -90872.4
+    ],
+    [
+     3128.0,
+     -1956.3,
+     -98666.6
+    ],
+    [
+     7628.0,
+     -657.3,
+     -106460.8
+    ],
+    [
+     16628.0,
+     -3255.3,
+     -106460.8
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     17599.8,
+     -4597.1,
+     -108091.4
+    ],
+    [
+     13099.8,
+     -3298.1,
+     -100297.2
+    ],
+    [
+     4099.8,
+     -5896.1,
+     -100297.2
+    ],
+    [
+     -400.2,
+     -4597.1,
+     -108091.4
+    ],
+    [
+     4099.8,
+     -3298.1,
+     -115885.6
+    ],
+    [
+     13099.8,
+     -5896.1,
+     -115885.6
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 3266724684
+}

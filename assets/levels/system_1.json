@@ -1,0 +1,490 @@
+{
+ "id": 1,
+ "name_en": "Kordit",
+ "name_ru": "Кордит",
+ "map_pos": [
+  58.4,
+  35.9
+ ],
+ "star": "red",
+ "economy": "mining",
+ "economy_ru": "добывающая",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "lighting": {
+  "star": "red",
+  "sky": "sky/sky_red.png",
+  "light_color": "#ffb08a",
+  "light_energy": 1.15,
+  "ambient_color": "#2a1818",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 6500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Kordit A",
+   "name_ru": "Кордит А",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_0",
+   "hue_shift": 0.056,
+   "clouds": -1,
+   "ring": 0,
+   "radius": 32000,
+   "position": [
+    113783.9,
+    242.2,
+    -20206.0
+   ],
+   "axial_tilt": -4.3,
+   "rotation_period": 1160,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -13.9,
+    -97.0
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Kordit B",
+   "name_ru": "Кордит Б",
+   "type": "volcanic",
+   "texture": "planets/volcanic_0",
+   "hue_shift": 0.013,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 8000,
+   "position": [
+    -222706.0,
+    -10872.7,
+    -85162.0
+   ],
+   "axial_tilt": 10.3,
+   "rotation_period": 753,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    11.2,
+    49.9
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Kordit Deep Works",
+   "name_ru": "Глубинный завод Кордит",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 0,
+   "position": [
+    165686.1,
+    133.7,
+    -87228.9
+   ],
+   "forward": [
+    -0.4647,
+    -0.0704,
+    -0.8827
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.5,
+   "hull_tint": "#ffffff",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Kordit A Works",
+   "name_ru": "Завод Кордит А",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 0,
+   "position": [
+    61150.3,
+    17365.1,
+    41798.4
+   ],
+   "forward": [
+    -0.5607,
+    0.1135,
+    0.8202
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.46,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Kordit B Gate",
+   "name_ru": "Врата Кордит Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    -232372.4,
+    -13631.2,
+    -78228.7
+   ],
+   "forward": [
+    -0.3172,
+    -0.1076,
+    0.9422
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.0,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    160226.0,
+    -4985.8,
+    -114024.4
+   ],
+   "normal": [
+    0.1963,
+    0.184,
+    0.9631
+   ],
+   "radius": 9000,
+   "thickness": 3200,
+   "count": 650,
+   "seed": 770247331,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 3,
+    "iron": 3,
+    "carbon": 2,
+    "metal": 2,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    154765.9,
+    -10105.3,
+    -140819.9
+   ],
+   "forward": [
+    0.1963,
+    0.184,
+    0.9631
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    163362.6,
+    -218.3,
+    -91642.4
+   ],
+   "forward": [
+    0.4647,
+    0.0704,
+    0.8827
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    163362.6,
+    1281.7,
+    -91642.4
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    58346.8,
+    17932.6,
+    45899.4
+   ],
+   "forward": [
+    0.5607,
+    -0.1135,
+    -0.8202
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    58346.8,
+    19432.6,
+    45899.4
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -233958.4,
+    -14169.2,
+    -73517.7
+   ],
+   "forward": [
+    0.3172,
+    0.1076,
+    -0.9422
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -233958.4,
+    -12669.2,
+    -73517.7
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "position": [
+    154765.9,
+    -10905.3,
+    -140819.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    154199.5,
+    -8264.1,
+    -126150.2
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    159183.1,
+    -3960.4,
+    -117921.6
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    159865.0,
+    -2943.2,
+    -100513.6
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     154765.9,
+     -10105.3,
+     -140819.9
+    ],
+    [
+     162063.4,
+     -5139.0,
+     -116298.3
+    ],
+    [
+     163362.6,
+     -218.3,
+     -91642.4
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     154765.9,
+     -10105.3,
+     -140819.9
+    ],
+    [
+     105791.6,
+     3803.6,
+     -44561.4
+    ],
+    [
+     58346.8,
+     17932.6,
+     45899.4
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     154765.9,
+     -10105.3,
+     -140819.9
+    ],
+    [
+     -40479.6,
+     -12488.9,
+     -110014.1
+    ],
+    [
+     -233958.4,
+     -14169.2,
+     -73517.7
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     174686.1,
+     133.7,
+     -87228.9
+    ],
+    [
+     170186.1,
+     1432.7,
+     -79434.7
+    ],
+    [
+     161186.1,
+     -1165.3,
+     -79434.7
+    ],
+    [
+     156686.1,
+     133.7,
+     -87228.9
+    ],
+    [
+     161186.1,
+     1432.7,
+     -95023.1
+    ],
+    [
+     170186.1,
+     -1165.3,
+     -95023.1
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     70150.3,
+     17365.1,
+     41798.4
+    ],
+    [
+     65650.3,
+     18664.1,
+     49592.6
+    ],
+    [
+     56650.3,
+     16066.1,
+     49592.6
+    ],
+    [
+     52150.3,
+     17365.1,
+     41798.4
+    ],
+    [
+     56650.3,
+     18664.1,
+     34004.2
+    ],
+    [
+     65650.3,
+     16066.1,
+     34004.2
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 722152131
+}

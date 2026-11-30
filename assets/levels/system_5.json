@@ -1,0 +1,410 @@
+{
+ "id": 5,
+ "name_en": "Velne",
+ "name_ru": "Велне",
+ "map_pos": [
+  62.6,
+  49.01
+ ],
+ "star": "white",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "lighting": {
+  "star": "white",
+  "sky": "sky/sky_blue.png",
+  "light_color": "#f4f6ff",
+  "light_energy": 1.8,
+  "ambient_color": "#22263a",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 3500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Velne A",
+   "name_ru": "Велне А",
+   "type": "volcanic",
+   "texture": "planets/volcanic_1",
+   "hue_shift": -0.048,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 10047,
+   "position": [
+    126555.1,
+    -3819.8,
+    15028.0
+   ],
+   "axial_tilt": -13.8,
+   "rotation_period": 1282,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -26.1,
+    -39.3
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Velne B",
+   "name_ru": "Велне Б",
+   "type": "ice",
+   "texture": "planets/ice_0",
+   "hue_shift": 0.054,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 12075,
+   "position": [
+    206336.1,
+    -7836.1,
+    -225263.4
+   ],
+   "axial_tilt": 11.1,
+   "rotation_period": 2097,
+   "atmosphere": false,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -30.9,
+    -161.6
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Velne A Dock",
+   "name_ru": "Док Велне А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    111883.0,
+    -5771.6,
+    11070.1
+   ],
+   "forward": [
+    0.0984,
+    0.0294,
+    -0.9947
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.88,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Velne B Works",
+   "name_ru": "Завод Велне Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    224800.9,
+    -9389.2,
+    -221663.1
+   ],
+   "forward": [
+    0.7004,
+    0.0702,
+    0.7103
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.94,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    113513.0,
+    -4593.8,
+    -20346.5
+   ],
+   "normal": [
+    -0.0518,
+    -0.0374,
+    0.998
+   ],
+   "radius": 9366,
+   "thickness": 2535,
+   "count": 265,
+   "seed": 351704437,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    114680.6,
+    -3750.1,
+    -42849.1
+   ],
+   "forward": [
+    -0.0518,
+    -0.0374,
+    0.998
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    112375.0,
+    -5624.6,
+    6096.6
+   ],
+   "forward": [
+    -0.0984,
+    -0.0294,
+    0.9947
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    112375.0,
+    -4124.6,
+    6096.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    228302.9,
+    -9038.2,
+    -218111.6
+   ],
+   "forward": [
+    -0.7004,
+    -0.0702,
+    -0.7103
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    228302.9,
+    -7538.2,
+    -218111.6
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "position": [
+    114680.6,
+    -4550.1,
+    -42849.1
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    111129.3,
+    -4271.4,
+    -32422.0
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    115039.5,
+    -5147.4,
+    -16819.5
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    115636.7,
+    -4181.8,
+    -2131.8
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     114680.6,
+     -3750.1,
+     -42849.1
+    ],
+    [
+     110856.2,
+     -4033.7,
+     -17178.3
+    ],
+    [
+     112375.0,
+     -5624.6,
+     6096.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     114680.6,
+     -3750.1,
+     -42849.1
+    ],
+    [
+     174182.3,
+     -6342.5,
+     -131806.3
+    ],
+    [
+     228302.9,
+     -9038.2,
+     -218111.6
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     120883.0,
+     -5771.6,
+     11070.1
+    ],
+    [
+     116383.0,
+     -4472.6,
+     18864.3
+    ],
+    [
+     107383.0,
+     -7070.6,
+     18864.3
+    ],
+    [
+     102883.0,
+     -5771.6,
+     11070.1
+    ],
+    [
+     107383.0,
+     -4472.6,
+     3275.9
+    ],
+    [
+     116383.0,
+     -7070.6,
+     3275.9
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     233800.9,
+     -9389.2,
+     -221663.1
+    ],
+    [
+     229300.9,
+     -8090.2,
+     -213868.9
+    ],
+    [
+     220300.9,
+     -10688.2,
+     -213868.9
+    ],
+    [
+     215800.9,
+     -9389.2,
+     -221663.1
+    ],
+    [
+     220300.9,
+     -8090.2,
+     -229457.3
+    ],
+    [
+     229300.9,
+     -10688.2,
+     -229457.3
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 3064999879
+}

@@ -1,0 +1,670 @@
+{
+ "id": 10,
+ "name_en": "Kana",
+ "name_ru": "Кана",
+ "map_pos": [
+  56.76,
+  53.58
+ ],
+ "star": "blue",
+ "economy": "hightech",
+ "economy_ru": "высокотехнологичная",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "lighting": {
+  "star": "blue",
+  "sky": "sky/sky_blue.png",
+  "light_color": "#d6e6ff",
+  "light_energy": 2.1,
+  "ambient_color": "#1c2638",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 3000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Kana A",
+   "name_ru": "Кана А",
+   "type": "ice",
+   "texture": "planets/ice_0",
+   "hue_shift": -0.002,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 11574,
+   "position": [
+    -68015.4,
+    -5689.5,
+    132443.2
+   ],
+   "axial_tilt": 14.4,
+   "rotation_period": 1087,
+   "atmosphere": false,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -14.2,
+    -6.9
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Kana B",
+   "name_ru": "Кана Б",
+   "type": "gas_blue",
+   "texture": "planets/gas_blue_0",
+   "hue_shift": -0.018,
+   "clouds": -1,
+   "ring": 0,
+   "radius": 25580,
+   "position": [
+    -148354.6,
+    -11932.1,
+    321373.2
+   ],
+   "axial_tilt": 7.9,
+   "rotation_period": 671,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -24.7,
+    32.2
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Kana C",
+   "name_ru": "Кана В",
+   "type": "ocean",
+   "texture": "planets/ocean_1",
+   "hue_shift": -0.058,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 10518,
+   "position": [
+    -483985.6,
+    20189.1,
+    -288762.3
+   ],
+   "axial_tilt": 7.2,
+   "rotation_period": 1034,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -5.5,
+    -138.4
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Kana D",
+   "name_ru": "Кана Г",
+   "type": "ocean",
+   "texture": "planets/ocean_0",
+   "hue_shift": -0.017,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 14662,
+   "position": [
+    160328.1,
+    13409.8,
+    -745895.7
+   ],
+   "axial_tilt": -9.2,
+   "rotation_period": 1081,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    0.8,
+    30.6
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Kana A Haven",
+   "name_ru": "Гавань Кана А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    -66003.5,
+    -6445.4,
+    149170.6
+   ],
+   "forward": [
+    0.9143,
+    -0.0214,
+    0.4045
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.53,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Kana A Hub",
+   "name_ru": "Узел Кана А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    -53268.9,
+    -8317.3,
+    122358.3
+   ],
+   "forward": [
+    0.9138,
+    0.0819,
+    0.3978
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.23,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Kana B Port",
+   "name_ru": "Порт Кана Б",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 1,
+   "position": [
+    -172877.7,
+    -6741.6,
+    384508.2
+   ],
+   "forward": [
+    0.912,
+    0.0071,
+    0.4101
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.39,
+   "hull_tint": "#c8b69a",
+   "livery": "#8a5a2b",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Kana C Works",
+   "name_ru": "Завод Кана В",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 2,
+   "position": [
+    -494093.7,
+    20288.2,
+    -301635.8
+   ],
+   "forward": [
+    0.5197,
+    -0.0711,
+    -0.8514
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.03,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 4,
+   "name_en": "Kana D Gate",
+   "name_ru": "Врата Кана Г",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 3,
+   "position": [
+    160169.9,
+    10372.2,
+    -725165.5
+   ],
+   "forward": [
+    0.9764,
+    -0.0146,
+    0.2157
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.85,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    -26257.0,
+    -14323.6,
+    177319.4
+   ],
+   "forward": [
+    -0.8056,
+    0.1597,
+    -0.5705
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    -61432.0,
+    -6552.4,
+    151193.1
+   ],
+   "forward": [
+    -0.9143,
+    0.0214,
+    -0.4045
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    -61432.0,
+    -5052.4,
+    151193.1
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    -48699.9,
+    -7907.8,
+    124347.3
+   ],
+   "forward": [
+    -0.9138,
+    -0.0819,
+    -0.3978
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    -48699.9,
+    -6407.8,
+    124347.3
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -168317.7,
+    -6706.1,
+    386558.7
+   ],
+   "forward": [
+    -0.912,
+    -0.0071,
+    -0.4101
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -168317.7,
+    -5206.1,
+    386558.7
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    -491495.2,
+    19932.7,
+    -305892.8
+   ],
+   "forward": [
+    -0.5197,
+    0.0711,
+    0.8514
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    -491495.2,
+    21432.7,
+    -305892.8
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_4",
+   "station": 4,
+   "position": [
+    165051.9,
+    10299.2,
+    -724087.0
+   ],
+   "forward": [
+    -0.9764,
+    0.0146,
+    -0.2157
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "station": 4,
+   "position": [
+    165051.9,
+    11799.2,
+    -724087.0
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_5",
+   "position": [
+    -26257.0,
+    -15123.6,
+    177319.4
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    -39854.4,
+    -12229.8,
+    172462.1
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    -45004.0,
+    -9635.8,
+    158819.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    -52637.1,
+    -9575.3,
+    154932.9
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     -26257.0,
+     -14323.6,
+     177319.4
+    ],
+    [
+     -46568.3,
+     -10328.5,
+     165508.8
+    ],
+    [
+     -61432.0,
+     -6552.4,
+     151193.1
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     -26257.0,
+     -14323.6,
+     177319.4
+    ],
+    [
+     -34677.2,
+     -11561.8,
+     149856.6
+    ],
+    [
+     -48699.9,
+     -7907.8,
+     124347.3
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     -26257.0,
+     -14323.6,
+     177319.4
+    ],
+    [
+     -95439.5,
+     -11220.1,
+     284194.7
+    ],
+    [
+     -168317.7,
+     -6706.1,
+     386558.7
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     -26257.0,
+     -14323.6,
+     177319.4
+    ],
+    [
+     -256227.0,
+     2874.2,
+     -65692.9
+    ],
+    [
+     -491495.2,
+     19932.7,
+     -305892.8
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_4",
+   "station": 4,
+   "points": [
+    [
+     -26257.0,
+     -14323.6,
+     177319.4
+    ],
+    [
+     67662.5,
+     -2139.9,
+     -275827.9
+    ],
+    [
+     165051.9,
+     10299.2,
+     -724087.0
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     -57003.5,
+     -6445.4,
+     149170.6
+    ],
+    [
+     -61503.5,
+     -5146.4,
+     156964.8
+    ],
+    [
+     -70503.5,
+     -7744.4,
+     156964.8
+    ],
+    [
+     -75003.5,
+     -6445.4,
+     149170.6
+    ],
+    [
+     -70503.5,
+     -5146.4,
+     141376.4
+    ],
+    [
+     -61503.5,
+     -7744.4,
+     141376.4
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     -44268.9,
+     -8317.3,
+     122358.3
+    ],
+    [
+     -48768.9,
+     -7018.3,
+     130152.5
+    ],
+    [
+     -57768.9,
+     -9616.3,
+     130152.5
+    ],
+    [
+     -62268.9,
+     -8317.3,
+     122358.3
+    ],
+    [
+     -57768.9,
+     -7018.3,
+     114564.1
+    ],
+    [
+     -48768.9,
+     -9616.3,
+     114564.1
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 1666207560
+}

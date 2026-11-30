@@ -1,0 +1,595 @@
+{
+ "id": 13,
+ "name_en": "Opha Major",
+ "name_ru": "Офа Мажор",
+ "map_pos": [
+  78.7,
+  19.51
+ ],
+ "star": "blue",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 2,
+ "security_id": "wild",
+ "security_ru": "Дикий космос",
+ "pvp_allowed": true,
+ "police_level": 0.0,
+ "pirate_level": 1.0,
+ "lighting": {
+  "star": "blue",
+  "sky": "sky/sky_nebula.png",
+  "light_color": "#d6e6ff",
+  "light_energy": 2.1,
+  "ambient_color": "#1c2638",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.8,
+  "star_radius": 3000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Opha Major A",
+   "name_ru": "Офа Мажор А",
+   "type": "ice",
+   "texture": "planets/ice_1",
+   "hue_shift": -0.035,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 10224,
+   "position": [
+    12266.0,
+    5022.5,
+    123557.6
+   ],
+   "axial_tilt": 9.0,
+   "rotation_period": 1164,
+   "atmosphere": false,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    14.6,
+    -121.1
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Opha Major B",
+   "name_ru": "Офа Мажор Б",
+   "type": "desert",
+   "texture": "planets/desert_1",
+   "hue_shift": -0.023,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 13279,
+   "position": [
+    223161.9,
+    10329.4,
+    -126577.3
+   ],
+   "axial_tilt": -1.5,
+   "rotation_period": 1344,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    11.2,
+    37.1
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Opha Major C",
+   "name_ru": "Офа Мажор В",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_0",
+   "hue_shift": 0.022,
+   "clouds": -1,
+   "ring": 0,
+   "radius": 38127,
+   "position": [
+    125297.8,
+    -4887.7,
+    -440770.0
+   ],
+   "axial_tilt": 15.1,
+   "rotation_period": 1034,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -30.5,
+    -134.6
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Opha Major D",
+   "name_ru": "Офа Мажор Г",
+   "type": "gas_orange",
+   "texture": "planets/gas_orange_0",
+   "hue_shift": 0.004,
+   "clouds": -1,
+   "ring": -1,
+   "radius": 35026,
+   "position": [
+    73029.6,
+    11012.7,
+    -651027.6
+   ],
+   "axial_tilt": 14.6,
+   "rotation_period": 1964,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -47.9,
+    -125.6
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Opha Major A Port",
+   "name_ru": "Порт Офа Мажор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    28485.9,
+    2072.8,
+    125137.9
+   ],
+   "forward": [
+    0.9684,
+    0.1163,
+    -0.2205
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.21,
+   "hull_tint": "#8f8a84",
+   "livery": "#5a5f66",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Opha Major A Outpost",
+   "name_ru": "Пост Офа Мажор А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    20454.3,
+    1388.4,
+    110480.3
+   ],
+   "forward": [
+    0.9819,
+    -0.0529,
+    -0.1818
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.33,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Opha Major B Haven",
+   "name_ru": "Гавань Офа Мажор Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    241854.3,
+    11223.3,
+    -123101.8
+   ],
+   "forward": [
+    0.4533,
+    -0.0361,
+    0.8906
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 3.68,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Opha Major C Station",
+   "name_ru": "Станция Офа Мажор В",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 2,
+   "position": [
+    141943.9,
+    -11788.0,
+    -538030.4
+   ],
+   "forward": [
+    -0.9647,
+    0.0672,
+    -0.2545
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.44,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  },
+  {
+   "id": 4,
+   "name_en": "Opha Major D Gate",
+   "name_ru": "Врата Офа Мажор Г",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 3,
+   "position": [
+    78138.8,
+    14336.0,
+    -692555.9
+   ],
+   "forward": [
+    0.9873,
+    0.1132,
+    0.1114
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.26,
+   "hull_tint": "#a89f94",
+   "livery": "#a8281f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "black_market"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    72642.8,
+    12520.8,
+    119784.3
+   ],
+   "forward": [
+    -0.9664,
+    -0.2287,
+    0.1172
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    33327.9,
+    2654.3,
+    124035.4
+   ],
+   "forward": [
+    -0.9684,
+    -0.1163,
+    0.2205
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    33327.9,
+    4154.3,
+    124035.4
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    25363.8,
+    1123.9,
+    109571.3
+   ],
+   "forward": [
+    -0.9819,
+    0.0529,
+    0.1818
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    25363.8,
+    2623.9,
+    109571.3
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    244120.8,
+    11042.8,
+    -118648.8
+   ],
+   "forward": [
+    -0.4533,
+    0.0361,
+    -0.8906
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    244120.8,
+    12542.8,
+    -118648.8
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    137120.4,
+    -11452.0,
+    -539302.9
+   ],
+   "forward": [
+    0.9647,
+    -0.0672,
+    0.2545
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    137120.4,
+    -9952.0,
+    -539302.9
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_4",
+   "station": 4,
+   "position": [
+    83075.3,
+    14902.0,
+    -691998.9
+   ],
+   "forward": [
+    -0.9873,
+    -0.1132,
+    -0.1114
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "station": 4,
+   "position": [
+    83075.3,
+    16402.0,
+    -691998.9
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_5",
+   "position": [
+    72642.8,
+    11720.8,
+    119784.3
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    58979.8,
+    8982.0,
+    123396.6
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    52524.6,
+    8050.1,
+    123884.1
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    37356.6,
+    4355.6,
+    124563.5
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     72642.8,
+     12520.8,
+     119784.3
+    ],
+    [
+     50425.6,
+     8251.2,
+     120493.1
+    ],
+    [
+     33327.9,
+     2654.3,
+     124035.4
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     72642.8,
+     12520.8,
+     119784.3
+    ],
+    [
+     46942.0,
+     6825.1,
+     116857.5
+    ],
+    [
+     25363.8,
+     1123.9,
+     109571.3
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     72642.8,
+     12520.8,
+     119784.3
+    ],
+    [
+     156775.9,
+     11085.9,
+     -1868.8
+    ],
+    [
+     244120.8,
+     11042.8,
+     -118648.8
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     72642.8,
+     12520.8,
+     119784.3
+    ],
+    [
+     105566.4,
+     121.1,
+     -212650.7
+    ],
+    [
+     137120.4,
+     -11452.0,
+     -539302.9
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_4",
+   "station": 4,
+   "points": [
+    [
+     72642.8,
+     12520.8,
+     119784.3
+    ],
+    [
+     75929.7,
+     13204.6,
+     -288348.0
+    ],
+    [
+     83075.3,
+     14902.0,
+     -691998.9
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [],
+ "seed": 2713397455
+}

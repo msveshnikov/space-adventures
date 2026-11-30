@@ -1,0 +1,620 @@
+{
+ "id": 18,
+ "name_en": "Rizel Prime",
+ "name_ru": "Ризел Прайм",
+ "map_pos": [
+  35.25,
+  22.62
+ ],
+ "star": "yellow",
+ "economy": "agricultural",
+ "economy_ru": "аграрная",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Rizel Prime A",
+   "name_ru": "Ризел Прайм А",
+   "type": "ocean",
+   "texture": "planets/ocean_0",
+   "hue_shift": 0.008,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 9953,
+   "position": [
+    24884.8,
+    -3850.0,
+    -133616.2
+   ],
+   "axial_tilt": 10.1,
+   "rotation_period": 1988,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -18.4,
+    -86.6
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Rizel Prime B",
+   "name_ru": "Ризел Прайм Б",
+   "type": "terran",
+   "texture": "planets/terran_1",
+   "hue_shift": -0.058,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 11630,
+   "position": [
+    299791.1,
+    -7121.1,
+    -88135.5
+   ],
+   "axial_tilt": 7.0,
+   "rotation_period": 2069,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -46.8,
+    37.9
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Rizel Prime C",
+   "name_ru": "Ризел Прайм В",
+   "type": "ocean",
+   "texture": "planets/ocean_1",
+   "hue_shift": -0.005,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 11107,
+   "position": [
+    -441285.7,
+    -17133.7,
+    -61436.9
+   ],
+   "axial_tilt": 1.2,
+   "rotation_period": 1076,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    48.8,
+    -169.6
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Rizel Prime D",
+   "name_ru": "Ризел Прайм Г",
+   "type": "terran",
+   "texture": "planets/terran_0",
+   "hue_shift": 0.002,
+   "clouds": 3,
+   "ring": -1,
+   "radius": 13685,
+   "position": [
+    -548958.8,
+    -25578.9,
+    -249410.1
+   ],
+   "axial_tilt": -8.6,
+   "rotation_period": 1288,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -9.4,
+    146.9
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Rizel Prime A Dock",
+   "name_ru": "Док Ризел Прайм А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    31157.6,
+    -6353.9,
+    -121139.1
+   ],
+   "forward": [
+    0.9639,
+    -0.097,
+    0.2479
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.61,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Rizel Prime B Gate",
+   "name_ru": "Врата Ризел Прайм Б",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 1,
+   "position": [
+    301632.0,
+    -9776.4,
+    -105896.6
+   ],
+   "forward": [
+    -0.3305,
+    0.0679,
+    -0.9414
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.56,
+   "hull_tint": "#c8b69a",
+   "livery": "#8a5a2b",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Rizel Prime C Haven",
+   "name_ru": "Гавань Ризел Прайм В",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 2,
+   "position": [
+    -438128.5,
+    -17012.5,
+    -45525.4
+   ],
+   "forward": [
+    -0.1032,
+    -0.0612,
+    0.9928
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 4.42,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Rizel Prime D Station",
+   "name_ru": "Станция Ризел Прайм Г",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 3,
+   "position": [
+    -548341.9,
+    -27197.9,
+    -230210.2
+   ],
+   "forward": [
+    -0.3859,
+    0.077,
+    0.9193
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.84,
+   "hull_tint": "#d8d2c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    50628.5,
+    -9770.0,
+    -115248.7
+   ],
+   "normal": [
+    -0.9439,
+    0.1656,
+    -0.2856
+   ],
+   "radius": 13106,
+   "thickness": 3805,
+   "count": 344,
+   "seed": 706018985,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    71600.2,
+    -13449.4,
+    -108904.2
+   ],
+   "forward": [
+    -0.9439,
+    0.1656,
+    -0.2856
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    35977.1,
+    -6838.9,
+    -119899.6
+   ],
+   "forward": [
+    -0.9639,
+    0.097,
+    -0.2479
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    35977.1,
+    -5338.9,
+    -119899.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    299979.5,
+    -9436.9,
+    -110603.6
+   ],
+   "forward": [
+    0.3305,
+    -0.0679,
+    0.9414
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    299979.5,
+    -7936.9,
+    -110603.6
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -438644.5,
+    -17318.5,
+    -40561.4
+   ],
+   "forward": [
+    0.1032,
+    0.0612,
+    -0.9928
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -438644.5,
+    -15818.5,
+    -40561.4
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    -550271.4,
+    -26812.9,
+    -225613.7
+   ],
+   "forward": [
+    0.3859,
+    -0.077,
+    -0.9193
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    -550271.4,
+    -25312.9,
+    -225613.7
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "position": [
+    71600.2,
+    -14249.4,
+    -108904.2
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    62655.6,
+    -10883.4,
+    -108970.7
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    48022.2,
+    -8844.6,
+    -116973.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    44843.1,
+    -6510.2,
+    -115103.4
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     71600.2,
+     -13449.4,
+     -108904.2
+    ],
+    [
+     54171.8,
+     -9295.5,
+     -117253.7
+    ],
+    [
+     35977.1,
+     -6838.9,
+     -119899.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     71600.2,
+     -13449.4,
+     -108904.2
+    ],
+    [
+     182975.6,
+     -10636.5,
+     -110409.4
+    ],
+    [
+     299979.5,
+     -9436.9,
+     -110603.6
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     71600.2,
+     -13449.4,
+     -108904.2
+    ],
+    [
+     -186367.1,
+     -16210.7,
+     -75205.1
+    ],
+    [
+     -438644.5,
+     -17318.5,
+     -40561.4
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     71600.2,
+     -13449.4,
+     -108904.2
+    ],
+    [
+     -239425.4,
+     -20730.2,
+     -164320.8
+    ],
+    [
+     -550271.4,
+     -26812.9,
+     -225613.7
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     40157.6,
+     -6353.9,
+     -121139.1
+    ],
+    [
+     35657.6,
+     -5054.9,
+     -113344.9
+    ],
+    [
+     26657.6,
+     -7652.9,
+     -113344.9
+    ],
+    [
+     22157.6,
+     -6353.9,
+     -121139.1
+    ],
+    [
+     26657.6,
+     -5054.9,
+     -128933.3
+    ],
+    [
+     35657.6,
+     -7652.9,
+     -128933.3
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     310632.0,
+     -9776.4,
+     -105896.6
+    ],
+    [
+     306132.0,
+     -8477.4,
+     -98102.4
+    ],
+    [
+     297132.0,
+     -11075.4,
+     -98102.4
+    ],
+    [
+     292632.0,
+     -9776.4,
+     -105896.6
+    ],
+    [
+     297132.0,
+     -8477.4,
+     -113690.8
+    ],
+    [
+     306132.0,
+     -11075.4,
+     -113690.8
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 2906597488
+}

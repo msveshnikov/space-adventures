@@ -1,0 +1,552 @@
+{
+ "seed": 1977,
+ "version": 1,
+ "units": {
+  "map": "light years",
+  "system": "metres, Godot axes (+Y up), star at origin"
+ },
+ "start_system": 0,
+ "start_station": 0,
+ "map_size": [
+  100,
+  60
+ ],
+ "core_center": [
+  50.0,
+  31.0
+ ],
+ "systems": [
+  {
+   "id": 0,
+   "name_en": "Helios",
+   "name_ru": "Гелиос",
+   "map_pos": [
+    50.0,
+    31.0
+   ],
+   "star": "yellow",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 0,
+   "security_id": "core",
+   "planets": 2,
+   "stations": 3,
+   "belt": false,
+   "file": "system_0.json"
+  },
+  {
+   "id": 1,
+   "name_en": "Kordit",
+   "name_ru": "Кордит",
+   "map_pos": [
+    58.4,
+    35.9
+   ],
+   "star": "red",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 1,
+   "security_id": "frontier",
+   "planets": 2,
+   "stations": 3,
+   "belt": true,
+   "file": "system_1.json"
+  },
+  {
+   "id": 2,
+   "name_en": "Cynauru",
+   "name_ru": "Синавру",
+   "map_pos": [
+    52.12,
+    39.32
+   ],
+   "star": "yellow",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 0,
+   "security_id": "core",
+   "planets": 4,
+   "stations": 4,
+   "belt": false,
+   "file": "system_2.json"
+  },
+  {
+   "id": 3,
+   "name_en": "Rivel Minor",
+   "name_ru": "Ривел Минор",
+   "map_pos": [
+    58.43,
+    42.98
+   ],
+   "star": "white",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 0,
+   "security_id": "core",
+   "planets": 3,
+   "stations": 3,
+   "belt": true,
+   "file": "system_3.json"
+  },
+  {
+   "id": 4,
+   "name_en": "Yrta Major",
+   "name_ru": "Ирта Мажор",
+   "map_pos": [
+    66.48,
+    37.98
+   ],
+   "star": "yellow",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "frontier",
+   "planets": 3,
+   "stations": 4,
+   "belt": false,
+   "file": "system_4.json"
+  },
+  {
+   "id": 5,
+   "name_en": "Velne",
+   "name_ru": "Велне",
+   "map_pos": [
+    62.6,
+    49.01
+   ],
+   "star": "white",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 1,
+   "security_id": "frontier",
+   "planets": 2,
+   "stations": 2,
+   "belt": true,
+   "file": "system_5.json"
+  },
+  {
+   "id": 6,
+   "name_en": "Rador",
+   "name_ru": "Радор",
+   "map_pos": [
+    70.71,
+    44.7
+   ],
+   "star": "yellow",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "frontier",
+   "planets": 4,
+   "stations": 4,
+   "belt": false,
+   "file": "system_6.json"
+  },
+  {
+   "id": 7,
+   "name_en": "Xisma",
+   "name_ru": "Ксисма",
+   "map_pos": [
+    75.99,
+    36.94
+   ],
+   "star": "red",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 2,
+   "security_id": "wild",
+   "planets": 2,
+   "stations": 3,
+   "belt": false,
+   "file": "system_7.json"
+  },
+  {
+   "id": 8,
+   "name_en": "Yraur",
+   "name_ru": "Иравр",
+   "map_pos": [
+    70.61,
+    29.69
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 1,
+   "security_id": "frontier",
+   "planets": 4,
+   "stations": 4,
+   "belt": true,
+   "file": "system_8.json"
+  },
+  {
+   "id": 9,
+   "name_en": "Theari Minor",
+   "name_ru": "Теяри Минор",
+   "map_pos": [
+    57.76,
+    27.53
+   ],
+   "star": "red",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 0,
+   "security_id": "core",
+   "planets": 1,
+   "stations": 1,
+   "belt": false,
+   "file": "system_9.json"
+  },
+  {
+   "id": 10,
+   "name_en": "Kana",
+   "name_ru": "Кана",
+   "map_pos": [
+    56.76,
+    53.58
+   ],
+   "star": "blue",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "frontier",
+   "planets": 4,
+   "stations": 5,
+   "belt": false,
+   "file": "system_10.json"
+  },
+  {
+   "id": 11,
+   "name_en": "Goluri",
+   "name_ru": "Голури",
+   "map_pos": [
+    77.24,
+    26.83
+   ],
+   "star": "white",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "wild",
+   "planets": 2,
+   "stations": 2,
+   "belt": true,
+   "file": "system_11.json"
+  },
+  {
+   "id": 12,
+   "name_en": "Liscas Major",
+   "name_ru": "Лискас Мажор",
+   "map_pos": [
+    85.1,
+    23.74
+   ],
+   "star": "white",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 2,
+   "security_id": "wild",
+   "planets": 3,
+   "stations": 4,
+   "belt": true,
+   "file": "system_12.json"
+  },
+  {
+   "id": 13,
+   "name_en": "Opha Major",
+   "name_ru": "Офа Мажор",
+   "map_pos": [
+    78.7,
+    19.51
+   ],
+   "star": "blue",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "wild",
+   "planets": 4,
+   "stations": 5,
+   "belt": false,
+   "file": "system_13.json"
+  },
+  {
+   "id": 14,
+   "name_en": "Nisdor Prime",
+   "name_ru": "Нисдор Прайм",
+   "map_pos": [
+    45.53,
+    24.98
+   ],
+   "star": "yellow",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 0,
+   "security_id": "core",
+   "planets": 2,
+   "stations": 3,
+   "belt": true,
+   "file": "system_14.json"
+  },
+  {
+   "id": 15,
+   "name_en": "Theata",
+   "name_ru": "Теята",
+   "map_pos": [
+    43.26,
+    18.2
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 0,
+   "security_id": "core",
+   "planets": 1,
+   "stations": 1,
+   "belt": true,
+   "file": "system_15.json"
+  },
+  {
+   "id": 16,
+   "name_en": "Branis",
+   "name_ru": "Бранис",
+   "map_pos": [
+    90.02,
+    30.01
+   ],
+   "star": "yellow",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "wild",
+   "planets": 1,
+   "stations": 1,
+   "belt": true,
+   "file": "system_16.json"
+  },
+  {
+   "id": 17,
+   "name_en": "Ranis Minor",
+   "name_ru": "Ранис Минор",
+   "map_pos": [
+    69.95,
+    54.47
+   ],
+   "star": "yellow",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "wild",
+   "planets": 4,
+   "stations": 4,
+   "belt": false,
+   "file": "system_17.json"
+  },
+  {
+   "id": 18,
+   "name_en": "Rizel Prime",
+   "name_ru": "Ризел Прайм",
+   "map_pos": [
+    35.25,
+    22.62
+   ],
+   "star": "yellow",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 1,
+   "security_id": "frontier",
+   "planets": 4,
+   "stations": 4,
+   "belt": true,
+   "file": "system_18.json"
+  },
+  {
+   "id": 19,
+   "name_en": "Delna Minor",
+   "name_ru": "Делна Минор",
+   "map_pos": [
+    71.14,
+    21.52
+   ],
+   "star": "yellow",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 1,
+   "security_id": "frontier",
+   "planets": 1,
+   "stations": 1,
+   "belt": false,
+   "file": "system_19.json"
+  }
+ ],
+ "lanes": [
+  [
+   0,
+   1,
+   9.72
+  ],
+  [
+   0,
+   2,
+   8.59
+  ],
+  [
+   0,
+   9,
+   8.5
+  ],
+  [
+   0,
+   14,
+   7.5
+  ],
+  [
+   1,
+   2,
+   7.15
+  ],
+  [
+   1,
+   3,
+   7.08
+  ],
+  [
+   1,
+   4,
+   8.34
+  ],
+  [
+   1,
+   9,
+   8.39
+  ],
+  [
+   2,
+   3,
+   7.29
+  ],
+  [
+   3,
+   4,
+   9.48
+  ],
+  [
+   3,
+   5,
+   7.33
+  ],
+  [
+   3,
+   10,
+   10.73
+  ],
+  [
+   4,
+   5,
+   11.69
+  ],
+  [
+   4,
+   6,
+   7.94
+  ],
+  [
+   4,
+   7,
+   9.57
+  ],
+  [
+   4,
+   8,
+   9.26
+  ],
+  [
+   5,
+   6,
+   9.18
+  ],
+  [
+   5,
+   10,
+   7.42
+  ],
+  [
+   5,
+   17,
+   9.16
+  ],
+  [
+   6,
+   7,
+   9.39
+  ],
+  [
+   6,
+   17,
+   9.8
+  ],
+  [
+   7,
+   8,
+   9.03
+  ],
+  [
+   7,
+   11,
+   10.19
+  ],
+  [
+   8,
+   11,
+   7.22
+  ],
+  [
+   8,
+   19,
+   8.19
+  ],
+  [
+   11,
+   12,
+   8.45
+  ],
+  [
+   11,
+   13,
+   7.46
+  ],
+  [
+   11,
+   19,
+   8.09
+  ],
+  [
+   12,
+   13,
+   7.67
+  ],
+  [
+   12,
+   16,
+   7.97
+  ],
+  [
+   13,
+   19,
+   7.82
+  ],
+  [
+   14,
+   15,
+   7.15
+  ],
+  [
+   14,
+   18,
+   10.55
+  ],
+  [
+   15,
+   18,
+   9.15
+  ]
+ ]
+}
