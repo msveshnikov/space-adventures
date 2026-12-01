@@ -48,3 +48,18 @@ APK пока подписан отладочным ключом Godot (игры 
 populate → make_fx → make_audio. После новых файлов — `godot --headless --path . --import`.
 Текстуры планет и неба импортируются как Basis Universal (RDO 2.0) с мипмапами — при пересоздании .import это
 надо сохранить (иначе веб-сборка распухнет, а планеты будут мерцать).
+
+## Google Play
+«Space Adventures», пакет `com.maxsoft.spaceadventures`, Play Console app id 4973647970164912800 (dev 5957945224586801272).
+Первый выпуск 6 (0.2.4) на 178 стран + страницы en-US/ru-RU отправлены на проверку 2026-12-02. Категория «Симуляторы»,
+аудитория 13+, IARC: PEGI 7, ESRB «Для всех»; рекламы нет; в безопасности данных — ID пользователя, примерное
+местоположение (страна), действия в приложении, ID устройства (хеш адреса), всё необязательно (есть офлайн).
+Промо-видео: https://youtu.be/IsX9w2upAhU (канал Manga TV). Политика: https://maxims.top/space/privacy.html (#delete).
+- AAB: пресет «Android Play» (Gradle, target SDK 36, arm64) → `build/play/SpaceAdventures.aab`; шаблон в `android/`
+  (в .gitignore, распакован из export_templates/4.7.2.stable/android_source.zip). Поднимать `version/code` в ОБОИХ Android-пресетах.
+- Ключ загрузки: `~/.android/spaceadventures-upload.jks` (alias `spaceadventures`, пароль в `spaceadventures-upload.txt`),
+  Godot читает его из `.godot/export_credentials.cfg` (preset.3). Никогда не коммитить.
+- Графика: `python tools/play_store.py` → `store/play/` (кадры трейлера + автотест в 1080p на en/ru). Тексты: `store/listing.md`.
+- Загрузка из встроенного браузера: CORS-сервер на 127.0.0.1:8765; Play Console читает localhost (AAB — подмена
+  `HTMLInputElement.prototype.click`), YouTube Studio — нет (куски по 1.4 МБ через hash → IndexedDB). Панель браузера
+  должна быть видна: скрытая панель не рисует формы Play и стопорит публикацию на YouTube.
