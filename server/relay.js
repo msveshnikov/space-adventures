@@ -10,6 +10,8 @@
 //   clients connect to wss://severance.lol/space-ws
 //
 // Logs: readable lines to stdout (journalctl -u space-relay). Data: data/space.sqlite, data/prices.json.
+// Usage log: every finished pilot session is appended as one JSON line to data/sessions.jsonl (see stats.js).
+// Countries come from nginx GeoIP2 headers; IPs are never stored, only a salted hash to count unique visitors.
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -46,8 +48,47 @@ const q = {
   topKills: db.prepare('SELECT name, kills AS v FROM accounts WHERE kills > 0 ORDER BY kills DESC, id LIMIT 10'),
   topProfit: db.prepare('SELECT name, profit AS v FROM accounts WHERE profit > 0 ORDER BY profit DESC, id LIMIT 10'),
   count: db.prepare('SELECT COUNT(*) AS n FROM accounts'),
-  count: db.prepare('SELECT COUNT(*) AS n FROM accounts'),
 };
+
+const SESSIONS_FILE = path.join(DATA, 'sessions.jsonl');
+const SALT_FILE = path.join(DATA, '.salt');
+if (!fs.existsSync(SALT_FILE)) fs.writeFileSync(SALT_FILE, crypto.randomBytes(16).toString('hex'));
+const SALT = fs.readFileSync(SALT_FILE, 'utf8').trim();
+
+function header(req, name) {
+  const v = req.headers[name];
+  return String(Array.isArray(v) ? v[0] : v || '').trim();
+}
+
+// Short stable id for an address, so unique visitors can be counted without keeping IPs.
+function visitorHash(ip) {
+  return crypto.createHash('sha256').update(SALT + ip).digest('hex').slice(0, 10);
+}
+
+// Device: the client's OS from hello, refined by the browser user agent for the web build.
+function platform(os, ua) {
+  os = String(os || '').slice(0, 16);
+  if (os && os.toLowerCase() !== 'web') return os;
+  if (/Android/i.test(ua)) return 'Web/Android';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'Web/iOS';
+  if (/Macintosh/i.test(ua)) return 'Web/Mac';
+  if (/Windows/i.test(ua)) return 'Web/Windows';
+  if (/Linux|CrOS/i.test(ua)) return 'Web/Linux';
+  return os ? 'Web' : '?';
+}
+
+function duration(ms) {
+  const s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? `${h}h${String(m).padStart(2, '0')}m` : m ? `${m}m${String(s % 60).padStart(2, '0')}s` : `${s}s`;
+}
+
+function logSession(entry) {
+  fs.appendFile(SESSIONS_FILE, JSON.stringify(entry) + '\n', (err) => {
+    if (err) console.error(`sessions log: ${err.message}`);
+  });
+}
 
 const PRICES_FILE = path.join(DATA, 'prices.json');
 let prices = {}; // "sys:good" -> { off, t }
@@ -129,7 +170,10 @@ const wss = new WebSocketServer({ port: PORT, host: HOST, maxPayload: 128 * 1024
 
 wss.on('connection', (ws, req) => {
   const c = { id: nextId++, ws, name: '', account: null, sys: null, ship: 'sparrow', wanted: false, docked: true,
-    rate: {}, since: Date.now(), country: String(req.headers['x-country-code'] || '') };
+    rate: {}, since: Date.now(), country: header(req, 'x-country-code'), countryName: header(req, 'x-country-name'),
+    visitor: visitorHash(header(req, 'x-real-ip') || req.socket.remoteAddress || ''), ua: header(req, 'user-agent'),
+    os: '?', version: '', fresh: false, systems: [], ships: [], maxOnline: 1, hits: 0, kills: 0, deaths: 0,
+    crimes: 0, trades: 0 };
   clients.set(c.id, c);
 
   ws.on('message', (raw) => {
@@ -150,6 +194,7 @@ wss.on('connection', (ws, req) => {
           send(c, { t: 'roster', sys, players: [...room].map(pub), prices: systemPrices(sys) });
           room.add(c);
           c.docked = !!m.docked;
+          if (!c.systems.includes(sys)) c.systems.push(sys);
           toRoom(sys, { t: 'joined', ...pub(c) }, c);
         }
         return;
@@ -158,6 +203,7 @@ wss.on('connection', (ws, req) => {
         if (c.sys == null || limited(c, 's', 12)) return;
         c.docked = !!m.dk;
         c.ship = String(m.ship || 'sparrow').slice(0, 24);
+        if (!c.ships.includes(c.ship) && c.ships.length < 8) c.ships.push(c.ship);
         toRoom(c.sys, { t: 's', id: c.id, p: m.p, q: m.q, v: m.v, sh: m.sh, hu: m.hu, dk: c.docked, th: m.th, ship: c.ship }, c);
         return;
       }
@@ -171,9 +217,11 @@ wss.on('connection', (ws, req) => {
         const target = clients.get(Number(m.to));
         if (!target || target.sys !== c.sys || target.docked) return;
         const dmg = Math.max(0, Math.min(Number(m.dmg) || 0, 70));
+        c.hits++;
         // the law: attacking a lawful pilot outside wild space makes you wanted
         if (SECURITY[c.sys] < 2 && !target.wanted && !c.wanted) {
           c.wanted = true;
+          c.crimes++;
           toAll({ t: 'wanted', id: c.id, name: c.name, bounty: WANTED_BOUNTY, sys: c.sys });
           console.log(`wanted ${JSON.stringify(c.name)} for attacking ${JSON.stringify(target.name)} in system ${c.sys}`);
         }
@@ -183,7 +231,9 @@ wss.on('connection', (ws, req) => {
       case 'died': {
         if (c.sys == null) return;
         const killer = clients.get(Number(m.by));
+        c.deaths++;
         if (killer && killer.account) {
+          killer.kills++;
           q.pvp.run(killer.account.id);
           if (c.wanted) send(killer, { t: 'reward', cr: WANTED_BOUNTY, reason: 'wanted', victim: c.name });
           toAll({ t: 'killfeed', killer: killer.name, victim: c.name, sys: c.sys });
@@ -201,6 +251,7 @@ wss.on('connection', (ws, req) => {
         const n = Math.max(0, Math.min(Number(m.q) || 0, 1000));
         const stock = Math.max(1, Number(m.stock) || 50);
         if (!(sys in SECURITY) || !good || !n) return;
+        c.trades++;
         const key = `${sys}:${good}`;
         let off = offNow(key);
         off += m.sell ? -RULES.k * n / (stock + n) : RULES.k * n / Math.max(stock - n, 1);
@@ -231,10 +282,19 @@ wss.on('connection', (ws, req) => {
     }
   });
 
-  ws.on('close', () => {
+  ws.on('close', (code) => {
     leave(c);
     clients.delete(c.id);
-    if (c.account) console.log(`bye ${JSON.stringify(c.name)} after ${Math.round((Date.now() - c.since) / 1000)}s`);
+    if (!c.account) return;
+    const ms = Date.now() - c.since;
+    console.log(`bye ${JSON.stringify(c.name)} after ${Math.round(ms / 1000)}s (${duration(ms)}) ${c.country || '?'} ${c.os}` +
+      ` systems ${c.systems.join(',') || '-'}${c.hits ? ` pvp hits ${c.hits}` : ''}`);
+    logSession({
+      start: new Date(c.since).toISOString(), end: new Date().toISOString(), seconds: Math.round(ms / 1000),
+      name: c.name, fresh: c.fresh, country: c.country || '??', countryName: c.countryName, visitor: c.visitor,
+      os: c.os, version: c.version, systems: c.systems, ships: c.ships, maxOnline: c.maxOnline, hits: c.hits,
+      kills: c.kills, deaths: c.deaths, crimes: c.crimes, trades: c.trades, code,
+    });
   });
 });
 
@@ -250,6 +310,7 @@ function hello(c, m) {
     q.create.run(name, name.toLowerCase(), newKey, now, now);
     acc = q.byKey.get(newKey);
     console.log(`new pilot ${JSON.stringify(name)} (${c.country || '?'})`);
+    c.fresh = true;
   }
   // one connection per account: an older one is dropped
   for (const other of clients.values()) {
@@ -257,10 +318,14 @@ function hello(c, m) {
   }
   c.account = acc;
   c.name = acc.name;
+  c.os = platform(m.os, c.ua);
+  c.version = String(m.v || '').slice(0, 16);
+  const online = [...clients.values()].filter((x) => x.account).length;
+  for (const x of clients.values()) if (x.account) x.maxOnline = Math.max(x.maxOnline, online);
   let profile = null;
   try { profile = acc.profile ? JSON.parse(acc.profile) : null; } catch { profile = null; }
   send(c, { t: 'welcome', id: c.id, name: acc.name, key: acc.key, profile, updated: acc.updated, ...top() });
-  console.log(`hello ${JSON.stringify(acc.name)} v=${String(m.v || '').slice(0, 16)} os=${String(m.os || '').slice(0, 16)}`);
+  console.log(`hello ${JSON.stringify(acc.name)} v=${c.version} os=${c.os} ${c.country || '?'} (${online} online)`);
 }
 
 console.log(`space relay on ws://${HOST}:${PORT}`);

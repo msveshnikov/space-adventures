@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Deploy the Space Adventures multiplayer server to severance.lol:
-#   - copies relay.js + galaxy.json + ws to ~/space-relay
+#   - copies relay.js + stats.js + galaxy.json + ws to ~/space-relay
 #   - runs it as the systemd service "space-relay" on 127.0.0.1:8092
 #   - proxies wss://severance.lol/space-ws to it through nginx (backs up the config, reloads only if `nginx -t` passes)
-# Re-running updates the code and restarts the service; ~/space-relay/data (accounts, prices) is kept.
+# Re-running updates the code and restarts the service; ~/space-relay/data (accounts, prices, sessions.jsonl) is kept.
+# Usage summary: ssh ubuntu@severance.lol 'node ~/space-relay/stats.js 7'
 set -euo pipefail
 cd "$(dirname "$0")"
 SERVER=ubuntu@severance.lol
@@ -11,7 +12,7 @@ cp ../assets/levels/galaxy.json galaxy.json
 
 ssh "$SERVER" 'mkdir -p ~/space-relay'
 [ -d node_modules/ws ] || npm install --omit=dev --no-audit --no-fund
-scp -q -r relay.js galaxy.json package.json package-lock.json node_modules "$SERVER":~/space-relay/
+scp -q -r relay.js stats.js galaxy.json package.json package-lock.json node_modules "$SERVER":~/space-relay/
 
 ssh "$SERVER" 'bash -s' <<'REMOTE'
 set -euo pipefail
@@ -55,6 +56,7 @@ block = """    location /space-ws {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Country-Code $geoip2_data_country_iso_code;
+        proxy_set_header X-Country-Name $geoip2_data_country_name;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
     }
@@ -67,6 +69,28 @@ PY
     sudo systemctl reload nginx
   else
     sudo cp "$CONF.bak-space-ws" "$CONF"
+    echo "nginx config test failed, restored backup" >&2
+    exit 1
+  fi
+fi
+# older deploys: pass the country name too (for the usage log)
+if ! awk '/location \/space-ws/,/}/' "$CONF" | grep -q 'X-Country-Name'; then
+  sudo cp "$CONF" "$CONF.bak-space-ws-name"
+  sudo python3 - "$CONF" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+start = s.index("location /space-ws {")
+code = "        proxy_set_header X-Country-Code $geoip2_data_country_iso_code;\n"
+at = s.index(code, start) + len(code)
+assert at < s.index("}", start), "unexpected /space-ws block"
+s = s[:at] + "        proxy_set_header X-Country-Name $geoip2_data_country_name;\n" + s[at:]
+open(p, "w").write(s)
+PY
+  if sudo nginx -t; then
+    sudo systemctl reload nginx
+  else
+    sudo cp "$CONF.bak-space-ws-name" "$CONF"
     echo "nginx config test failed, restored backup" >&2
     exit 1
   fi

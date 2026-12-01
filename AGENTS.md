@@ -13,7 +13,7 @@
 | Windows exe | https://github.com/msveshnikov/space-adventures/releases/latest/download/SpaceAdventures.exe |
 | Портал | maxims.top (исходник `C:\My-progs\Godot\maxims\index.html`, карточка «Space Adventures») |
 | Концепт-арт | `concept/` (ChatGPT, чат «Generate Space Art») |
-| Мультиплеер | `server/relay.js` → `bash server/deploy.sh` (служба `space-relay`, `wss://severance.lol/space-ws`), клиент `scripts/net.gd` |
+| Мультиплеер | `server/relay.js` → `bash server/deploy.sh` (служба `space-relay`, `wss://severance.lol/space-ws`), клиент `scripts/net.gd`; статистика: `ssh ubuntu@severance.lol 'node ~/space-relay/stats.js 7'` |
 | Сохранения | `user://save.json`, `user://account.json`, `user://settings.json` (Windows: `%APPDATA%\Godot\app_userdata\Space Adventures\`) |
 
 ## Инструменты
