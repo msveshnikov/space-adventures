@@ -13,6 +13,17 @@ var pad_local := Vector3.ZERO
 var spin_rad_s := 0.1
 var _anim_mats: Array = []        # [material, kind]
 var _t := 0.0
+## Visual meshes live in `vis` (top level), apart from the collision bodies. Past PROXY_FROM the station is drawn
+## PROXY_FROM metres from the camera and scaled down by the same factor, like the far-layer planets: it looks the
+## same, but the depth buffer resolves it like a close object (on the GL Compatibility renderer of phones and the web
+## a 24-bit depth buffer made the hull, bands and greebles z-fight and flicker from a few km away).
+const PROXY_FROM := 1500.0
+const LOD_D := [7000.0, 30000.0]
+var vis: Node3D
+var _lods: Array = [[], [], []]
+var _lod := -1
+var _lights: Array = []
+var radius := 400.0               # bounding sphere of the visual model (spinner space), for autopilot detours
 
 
 func setup(d: Dictionary) -> void:
@@ -47,6 +58,49 @@ func setup(d: Dictionary) -> void:
 	dock_area.add_child(cs)
 	dock_area.position = Vector3(0, 0, slot_local.z + 25.0 + box.size.z * 0.5)
 	spinner.add_child(dock_area)
+	vis = Node3D.new()
+	vis.name = "Visual"
+	vis.top_level = true
+	spinner.add_child(vis)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if _in_body(mi):
+			continue
+		var rel := _rel(mi, model)
+		mi.get_parent().remove_child(mi)
+		vis.add_child(mi)
+		mi.transform = model.transform * rel
+		var nm := String(mi.name)
+		for k in 3:
+			if nm.ends_with("_LOD%d" % k):
+				_lods[k].append(mi)
+	for l in vis.find_children("*", "OmniLight3D", true, false):
+		_lights.append(l)
+	var r := 0.0
+	for mi in _lods[0]:
+		var bb: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
+		for i in 8:
+			r = maxf(r, bb.get_endpoint(i).length())
+	if r > 0.0:
+		radius = r
+
+
+func _in_body(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null and p != model:
+		if p is CollisionObject3D:
+			return true
+		p = p.get_parent()
+	return false
+
+
+func _rel(n: Node3D, root: Node3D) -> Transform3D:
+	var t := n.transform
+	var p := n.get_parent()
+	while p != null and p != root:
+		if p is Node3D:
+			t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t
 
 
 func _find(n: Node, nm: String) -> Node3D:
@@ -62,18 +116,7 @@ func _find(n: Node, nm: String) -> Node3D:
 func _prepare(n: Node, hull: Color, livery: Color) -> void:
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
-		var nm := String(mi.name)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if nm.ends_with("_LOD0"):
-			mi.visibility_range_end = 7000.0
-			mi.visibility_range_end_margin = 500.0
-		elif nm.ends_with("_LOD1"):
-			mi.visibility_range_begin = 7000.0
-			mi.visibility_range_end = 30000.0
-			mi.visibility_range_end_margin = 2000.0
-		elif nm.ends_with("_LOD2"):
-			mi.visibility_range_begin = 30000.0
-			mi.visibility_range_end = 400000.0
 		for s in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(s)
 			if m == null:
@@ -103,6 +146,7 @@ func _prepare(n: Node, hull: Color, livery: Color) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	spinner.rotate_object_local(Vector3.BACK, spin_rad_s * dt)
+	_place_visual()
 	for pair in _anim_mats:
 		var m: BaseMaterial3D = pair[0]
 		var k: String = pair[1]
@@ -112,6 +156,53 @@ func _process(dt: float) -> void:
 		elif k.contains("beacon"):
 			e = 6.0 if fmod(_t, 1.0) < 0.15 else 0.1
 		m.emission_energy_multiplier = e
+
+
+func _place_visual() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or vis == null:
+		return
+	var cp := cam.global_position
+	var o := spinner.global_position
+	var d := cp.distance_to(o)
+	# LOD by the true distance, with a 300 m hysteresis so it never flickers on the boundary
+	var lod := _lod
+	if lod < 0:
+		lod = 0 if d < LOD_D[0] else (1 if d < LOD_D[1] else 2)
+	elif lod < 2 and d > LOD_D[lod] + 300.0:
+		lod += 1
+	elif lod > 0 and d < LOD_D[lod - 1] - 300.0:
+		lod -= 1
+	if lod != _lod:
+		_lod = lod
+		for k in 3:
+			for mi in _lods[k]:
+				(mi as Node3D).visible = k == lod
+	if d <= PROXY_FROM:
+		vis.global_transform = spinner.global_transform
+		vis.visible = true
+		for l in _lights:
+			(l as Node3D).visible = true
+		return
+	var k := PROXY_FROM / d
+	vis.global_transform = Transform3D(spinner.global_basis.orthonormalized() * Basis.from_scale(Vector3.ONE * k), cp + (o - cp) * k)
+	for l in _lights:
+		(l as Node3D).visible = false
+	vis.visible = not _behind_planet(cp, o, d)
+
+
+## The proxy is drawn in front of everything farther than PROXY_FROM, so a planet between us and the station would
+## not hide it: test the line of sight against the planets' true spheres.
+func _behind_planet(cp: Vector3, o: Vector3, d: float) -> bool:
+	if World.inst == null:
+		return false
+	var dir := (o - cp) / d
+	for p in World.inst.planets:
+		var c: Vector3 = World.inst.to_global_from_true(p.true_pos)
+		var t := clampf((c - cp).dot(dir), 0.0, d)
+		if (cp + dir * t).distance_to(c) < float(p.radius):
+			return true
+	return false
 
 
 ## World transform of the docking pad (moves with the spin).

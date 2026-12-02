@@ -27,6 +27,7 @@ func _ready() -> void:
 	ui.layer = 10
 	add_child(ui)
 	Game.cargo_changed.connect(_check_tutorial_sell)
+	Game.money_changed.connect(_check_tutorial_sell)
 	if Game.has_arg("--shots"):
 		_start_world()
 		_shots()
@@ -223,8 +224,7 @@ func launch() -> void:
 	mouse_flight = not Game.use_touch()
 	world.undock()
 	Game.save_game()
-	if not bool(Game.state.get("tutorial_done", false)):
-		hud.show_tutorial_step()
+	hud.show_tutorial_step()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -314,20 +314,50 @@ func _clear_overlay() -> void:
 	overlay = null
 
 
-# ------------------------------------------------------------------ tutorial end
+# ------------------------------------------------------------------ tutorial: the docked steps
+## Trade steps of the tutorial (sell the machinery in Kordit, buy ore, refuel, sell it at home) advance on market and
+## service actions; the flight steps live in World._tick_tutorial / jump arrival.
 func _check_tutorial_sell() -> void:
-	if bool(Game.state.get("tutorial_done", false)) or world == null:
+	if bool(Game.state.get("tutorial_done", false)) or world == null or world.docked_at == null:
 		return
-	if str(Game.state.get("tutorial", "")) == "sell" and world.sys_id == 1 and world.docked_at != null and not Game.state["cargo"].has("machinery"):
-		Game.state["tutorial_done"] = true
-		Game.state["tutorial"] = "done"
-		var rw := int(Game.tutorial_data.get("reward", {}).get("cash", 1000))
-		Game.add_cash(rw)
-		var note := str(Game.tutorial_data.get("reward", {}).get("note_ru", ""))
-		Game.notify(note if Game.lang() == "ru" else "Training complete: +%d cr. From here on you are on your own." % rw, "good")
-		if hud:
-			hud.tut_panel.visible = false
-		Game.save_game()
+	var step := str(Game.state.get("tutorial", ""))
+	var cargo: Dictionary = Game.state["cargo"]
+	match step:
+		"sell":
+			if world.sys_id == 1 and not cargo.has("machinery"):
+				Game.state["tut_buys"] = int(Game.state.get("buys", 0))
+				_tut_next("buy")
+		"buy":
+			# a purchase made during this step (the hold may already carry loot or earlier goods)
+			if world.sys_id == 1 and int(Game.state.get("buys", 0)) > int(Game.state.get("tut_buys", 0)):
+				Game.state["tut_good"] = str(Game.state.get("last_bought", ""))
+				_tut_next("fuel")
+				_check_tutorial_sell()
+		"fuel":
+			if float(Game.state["fuel_ly"]) >= Game.stat("jump") - 0.05:
+				_tut_next("return")
+		"sell_home":
+			if world.sys_id == 0 and int(cargo.get(str(Game.state.get("tut_good", "")), 0)) == 0:
+				finish_tutorial()
+
+
+func _tut_next(step: String) -> void:
+	Game.state["tutorial"] = step
+	Game.notify(Game.tutorial_line(step), "tutorial")
+	Sfx.play("lock_on", -8.0)
+
+
+## The instructor's goodbye: training bonus and what to do next.
+func finish_tutorial() -> void:
+	if bool(Game.state.get("tutorial_done", false)):
+		return
+	Game.state["tutorial_done"] = true
+	Game.state["tutorial"] = "done"
+	var rw: Dictionary = Game.tutorial_data.get("reward", {})
+	Game.add_cash(int(rw.get("cash", 1000)))
+	Game.notify(str(rw.get("note_ru" if Game.lang() == "ru" else "note_en", "")), "tutorial_bye")
+	Sfx.play("ui_buy")
+	Game.save_game()
 
 
 # ------------------------------------------------------------------ defeat = captured

@@ -3,23 +3,41 @@ extends Node3D
 ## Laser bolts (pooled, segment raycasts) and homing missiles.
 
 const BOLT_LIFE := 1.6
-var _bolts: Array = []      # {node, vel, owner, dmg, life}
+const BOLT_LEN := 30.0
+var _bolts: Array = []      # {node, vel, owner, dmg, life, age}
 var _pool: Array[MeshInstance3D] = []
 var _missiles: Array = []   # {node, vel, owner, target, life, spd}
-var _bolt_mesh: CylinderMesh
+var _bolt_mesh: QuadMesh
+var _dot_mesh: QuadMesh
+var _mats: Dictionary = {}  # colour -> [ribbon material, head material]
 var player_hits := 0
 var player_shots := 0
 var _plume_tex: Texture2D
 
 
 func _ready() -> void:
-	_bolt_mesh = CylinderMesh.new()
-	_bolt_mesh.top_radius = 0.35
-	_bolt_mesh.bottom_radius = 0.35
-	_bolt_mesh.height = 22.0
-	_bolt_mesh.radial_segments = 6
-	_bolt_mesh.rings = 1
+	# camera-facing ribbon (shaders/laser.gdshader): local +Y is the flight direction, the head sits at the origin
+	_bolt_mesh = QuadMesh.new()
+	_bolt_mesh.size = Vector2(1.0, BOLT_LEN)
+	_bolt_mesh.center_offset = Vector3(0, -BOLT_LEN * 0.5, 0)
+	_bolt_mesh.custom_aabb = AABB(Vector3(-4, -BOLT_LEN - 2, -4), Vector3(8, BOLT_LEN + 4, 8))
+	_dot_mesh = QuadMesh.new()
+	_dot_mesh.size = Vector2.ONE
+	_dot_mesh.custom_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
 	_plume_tex = load("res://assets/textures/fx/laser_beam.png")
+
+
+func _materials(color: Color) -> Array:
+	var key := color.to_html()
+	if not _mats.has(key):
+		var rm := ShaderMaterial.new()
+		rm.shader = preload("res://shaders/laser.gdshader")
+		rm.set_shader_parameter("color", color)
+		var dm := ShaderMaterial.new()
+		dm.shader = preload("res://shaders/glow_dot.gdshader")
+		dm.set_shader_parameter("color", color)
+		_mats[key] = [rm, dm]
+	return _mats[key]
 
 
 func _get_bolt(color: Color) -> MeshInstance3D:
@@ -28,17 +46,30 @@ func _get_bolt(color: Color) -> MeshInstance3D:
 		mi = MeshInstance3D.new()
 		mi.mesh = _bolt_mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mi.material_override = m
+		var head := MeshInstance3D.new()
+		head.mesh = _dot_mesh
+		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(head)
 		add_child(mi)
 	else:
 		mi = _pool.pop_back()
 		mi.visible = true
-	(mi.material_override as StandardMaterial3D).albedo_color = Color(color.r * 2.0, color.g * 2.0, color.b * 2.0, 1.0)
+	var mats := _materials(color)
+	mi.material_override = mats[0]
+	(mi.get_child(0) as MeshInstance3D).material_override = mats[1]
 	return mi
+
+
+## Orient a bolt along its velocity; the ribbon grows out of the gun over the first metres (no smear behind it),
+## the head flares for a moment at the muzzle.
+func _orient(mi: MeshInstance3D, vel: Vector3, age: float, rel_speed: float) -> void:
+	var d := vel.normalized()
+	var b := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT) * Basis(Vector3.RIGHT, -PI / 2.0)
+	var grow := clampf((age * rel_speed + 2.0) / BOLT_LEN, 0.06, 1.0)
+	mi.global_basis = b * Basis.from_scale(Vector3(1.0, grow, 1.0))
+	var head := mi.get_child(0) as MeshInstance3D
+	var flare := 1.0 + 2.2 * clampf(1.0 - age / 0.06, 0.0, 1.0)
+	head.scale = Vector3(1.0, 1.0 / grow, 1.0) * 3.2 * flare
 
 
 func bolt(from: Vector3, vel: Vector3, owner_: Node3D, dmg: float, color: Color) -> void:
@@ -46,8 +77,10 @@ func bolt(from: Vector3, vel: Vector3, owner_: Node3D, dmg: float, color: Color)
 		player_shots += 1
 	var mi := _get_bolt(color)
 	mi.global_position = from
-	mi.global_basis = Basis.looking_at(vel.normalized(), Vector3.UP if absf(vel.normalized().y) < 0.99 else Vector3.RIGHT) * Basis(Vector3.RIGHT, PI / 2.0)
-	_bolts.append({"node": mi, "vel": vel, "owner": owner_, "dmg": dmg, "life": BOLT_LIFE})
+	var ov: Vector3 = (owner_ as Ship).velocity if owner_ is Ship else Vector3.ZERO
+	var rs := (vel - ov).length()
+	_orient(mi, vel, 0.0, rs)
+	_bolts.append({"node": mi, "vel": vel, "owner": owner_, "dmg": dmg, "life": BOLT_LIFE, "age": 0.0, "rs": rs})
 
 
 func missile(from: Vector3, vel: Vector3, dir: Vector3, owner_: Node3D, target: Node3D) -> void:
@@ -90,16 +123,20 @@ func _physics_process(dt: float) -> void:
 			var col: Object = res["collider"]
 			var pos: Vector3 = res["position"]
 			if col is Ship:
-				if b["owner"] is PlayerShip:
+				var own: Object = b["owner"] if is_instance_valid(b["owner"]) else null   # the shooter may be dead by now
+				if own is PlayerShip:
 					player_hits += 1
-				(col as Ship).take_damage(float(b["dmg"]), b["owner"] if is_instance_valid(b["owner"]) else null, pos)
-				if b["owner"] is PlayerShip:
+				(col as Ship).take_damage(float(b["dmg"]), own, pos)
+				if own is PlayerShip:
 					Sfx.play("lock_beep", -14.0, 0.7)
 			else:
 				World.inst.fx.sparks(pos, res["normal"], 8, 40.0)
 			_release(i)
 			continue
 		mi.global_position = to
+		b["age"] = float(b["age"]) + dt
+		if float(b["age"]) < 0.1:
+			_orient(mi, b["vel"], float(b["age"]), float(b["rs"]))
 		if float(b["life"]) <= 0.0:
 			_release(i)
 	for i in range(_missiles.size() - 1, -1, -1):

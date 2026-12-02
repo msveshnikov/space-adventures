@@ -20,19 +20,21 @@
  "steps": [
   {
    "id": "undock",
-   "ru": "Взлёт. Плавно добавь газ и выведи корабль из шлюза — вращение станции поможет.",
-   "en": "Launch. Ease the throttle up and fly out of the slot.",
+   "ru": "Привет, пилот! Я Марта Келл, твой инструктор. В трюме 5 т машин — их ждут в Кордите. Нажми «ВЗЛЁТ», плавно добавь газ и выведи корабль из шлюза.",
+   "en": "Hi, pilot! I'm Marta Kell, your instructor. You carry 5 t of machinery for Kordit. Press LAUNCH, ease the throttle up and fly out of the slot.",
    "done": "ship_outside_station",
    "marker": "tutorial_undock",
-   "hint_ru": "Газ: W / ползунок справа на телефоне / правый триггер"
+   "hint_ru": "Газ: W / ползунок справа на телефоне / правый триггер",
+   "hint_en": "Throttle: W / the slider on the right on a phone / right trigger"
   },
   {
    "id": "beacon",
-   "ru": "Видишь маяк на радаре? Развернись к нему и долети. Маршевый ускоритель — J.",
-   "en": "Fly to the beacon. Cruise boost: J.",
+   "ru": "Отлично, ты снаружи! Видишь маяк на радаре? Развернись к нему и долети. Маршевый ускоритель — J.",
+   "en": "You're out! See the beacon on the radar? Turn to it and fly there. Cruise boost: J.",
    "done": "within_m:1500",
    "marker": "tutorial_beacon",
-   "hint_ru": "Маркер цели на стекле показывает, куда повернуть"
+   "hint_ru": "Маркер цели на стекле показывает, куда повернуть",
+   "hint_en": "The marker on the glass shows where to turn"
   },
   {
    "id": "target",
@@ -46,28 +48,68 @@
     "hull": 40,
     "moves": true
    },
-   "hint_ru": "Захват: удерживай цель в центре; огонь: ЛКМ / кнопка справа / правый триггер"
+   "hint_ru": "Захват: удерживай цель в центре; огонь: ЛКМ / кнопка справа / правый триггер",
+   "hint_en": "Lock: keep the target in the middle; fire: left mouse / the button on the right / right trigger"
   },
   {
    "id": "jump",
-   "ru": "Открой карту галактики, выбери Кордит и прыгай. Отойди от станции — у масс прыжок не заряжается.",
-   "en": "Open the galaxy map, select Kordit and jump.",
+   "ru": "Попадание! Теперь прыжок: открой карту галактики, выбери Кордит и прыгай. Отойди от станции — рядом с массами прыжок не заряжается.",
+   "en": "Good shooting! Now the jump: open the galaxy map, select Kordit and jump. Move away from the station first - the drive won't charge near masses.",
    "done": "arrived:1",
    "marker": "tutorial_jump",
-   "hint_ru": "Карта: M / кнопка карты; прыжок: H"
+   "hint_ru": "Карта: M / кнопка карты; прыжок: H",
+   "hint_en": "Map: M / the map button; jump: H"
   },
   {
    "id": "sell",
-   "ru": "Ты в Кордите. Долети до Глубинного завода, пристыкуйся и продай машины — здесь они в цене.",
-   "en": "Dock at Kordit Deep Works and sell the machinery.",
+   "ru": "Ты в Кордите. Долети до Глубинного завода, пристыкуйся и продай машины: «Рынок» → «Всё» в строке «Машины» — здесь они в цене.",
+   "en": "Welcome to Kordit. Dock at Kordit Deep Works and sell the machinery: Market, then «All» in the Machinery row - they pay well here.",
    "done": "sold:machinery",
    "system": 1,
    "marker": "station_approach_0",
-   "hint_ru": "Стыковка: войди в щель вдоль оси, совпади с вращением"
+   "hint_ru": "Стыковка: войди в щель вдоль оси и совпади с вращением; ближе 3 км перед щелью — кнопка стыковки, диспетчер заведёт",
+   "hint_en": "Docking: enter the slot along its axis matching the spin; within 3 km in front of it press dock and traffic control takes you in"
+  },
+  {
+   "id": "buy",
+   "system": 1,
+   "ru": "Есть первая прибыль! Пустым не летают: шахты продают руду дёшево — зелёная цена. Купи титана («+10»), в Гелиосе за него дают почти вдвое больше.",
+   "en": "First profit! Never fly empty: mines sell ore cheap - the green price. Buy titanium («+10»); Helios pays almost twice as much for it.",
+   "done": "cargo_bought",
+   "hint_ru": "Зелёная цена — ниже обычной (выгодно купить), красная — выше (выгодно продать)",
+   "hint_en": "Green price - below normal (good to buy), red - above (good to sell)"
+  },
+  {
+   "id": "fuel",
+   "system": 1,
+   "ru": "Перед вылетом загляни в «Ремонт и топливо» и заправь бак. Каждый прыжок жжёт топливо, а с пустым баком застрянешь.",
+   "en": "Before you go, open «Repair & fuel» and fill the tank. Every jump burns fuel, and with an empty tank you're stuck.",
+   "done": "fuel_full",
+   "hint_ru": "Там же — ремонт корпуса после боя",
+   "hint_en": "Hull repairs are there too"
+  },
+  {
+   "id": "return",
+   "system": 1,
+   "ru": "Теперь домой: взлетай, отойди от станции, открой карту, выбери Гелиос и прыгай.",
+   "en": "Now home: launch, clear the station, open the map, select Helios and jump.",
+   "done": "arrived:0",
+   "hint_ru": "Карта: M / кнопка карты; прыжок: H",
+   "hint_en": "Map: M / the map button; jump: H"
+  },
+  {
+   "id": "sell_home",
+   "system": 0,
+   "ru": "Ты дома, в Гелиосе. Пристыкуйся к Вратам Гелиоса и продай руду — здесь у неё красная цена, а значит, продавать выгодно.",
+   "en": "You're home in Helios. Dock at Helios Gate and sell the ore - the price is red here, so selling pays.",
+   "done": "sold_bought",
+   "hint_ru": "Стыковочный компьютер на верфи заводит в шлюз сам — копи на него",
+   "hint_en": "A docking computer from the shipyard flies you in by itself - save up for one"
   }
  ],
  "reward": {
   "cash": 1000,
-  "note_ru": "Премия за обучение — 1000 cr. Дальше — сам: торгуй, улучшай корабль, охоться на пиратов."
+  "note_ru": "Вот и вся наука: купил там, где дёшево, продал там, где дорого. Премия за обучение — 1000 кр. Дальше сам: копи на верфи на стыковочный компьютер и ракеты, охоться на пиратов в поясах астероидов — за них платят награды. Только мирных не трогай: прилетит полиция. Удачи, пилот! Марта Келл, конец связи.",
+  "note_en": "That's the whole trick: buy where it's cheap, sell where it's dear. Training bonus: 1000 cr. From here you're on your own: save up at the shipyard for a docking computer and missiles, hunt pirates in the asteroid belts for bounties. Just leave peaceful pilots alone - the police will come. Good luck, pilot! Marta Kell, signing off."
  }
 }

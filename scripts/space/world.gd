@@ -674,9 +674,17 @@ func _hyperspace() -> void:
 	load_system(target, "jump")
 	jump_state.emit("arrived", 1.0)
 	Game.notify(_t("arrived") % Game.sys_name(target), "info")
-	if Game.state.get("tutorial") == "jump" and target == 1:
+	if not _tutorial_active():
+		pass
+	elif Game.state.get("tutorial") == "jump" and target == 1:
 		Game.state["tutorial"] = "sell"
 		Game.notify(_tut_line("sell"), "tutorial")
+	elif str(Game.state.get("tutorial")) in ["buy", "fuel", "return"] and target == 0:
+		if Game.cargo_used() > 0:
+			Game.state["tutorial"] = "sell_home"
+			Game.notify(_tut_line("sell_home"), "tutorial")
+		else:
+			Main.inst.finish_tutorial()
 
 
 func _tunnel_fx(on: bool) -> void:

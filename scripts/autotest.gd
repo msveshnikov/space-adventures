@@ -101,25 +101,52 @@ func fight(t: Node3D, timeout: float) -> bool:
 	return false
 
 
+## --docktest: the docking computer from 5 start positions at stations of several systems (ring and mining kinds);
+## every wall hit is counted. Runs 8x faster than real time (physics substeps scaled to match).
 func _docktest() -> void:
 	await wait(1.0)
-	main.launch()
-	await wait(4.0)
-	var st := w().stations[0]
-	teleport_true(w().true_pos(st) + st.axis_out() * 6000.0 + Vector3(800, 300, 0), w().true_pos(st))
+	Engine.physics_ticks_per_second = 480
+	Engine.max_physics_steps_per_frame = 40
+	Engine.time_scale = 8.0
 	Game.state["upgrades"]["docking_computer"] = 1
-	p().request_dock()
-	for i in 90:
-		await wait(1.0)
-		var pl := p()
-		var mouth := st.slot_transform().origin
-		var rel := pl.global_position - mouth
-		var along := rel.dot(st.axis_out())
-		var off := (rel - st.axis_out() * along).length()
-		say("t=%d ap=%s along=%.0f off=%.0f d_app=%.0f spd=%.0f thr=%.2f docked=%s zone=%s" % [i, pl.autopilot, along, off,
-			pl.global_position.distance_to(st.approach_point(1800.0)), pl.speed(), pl.throttle_target, w().docked_at != null, st.in_dock_zone(pl.global_position)])
-		if w().docked_at != null:
-			break
+	var total := 0
+	var bad := 0
+	for sid in [0, 1, 3]:
+		if w().sys_id != sid:
+			w().load_system(sid, "docked")
+			await wait(1.0)
+		for si in w().stations.size():
+			for start in ["front_off", "side", "behind", "close_off", "front_far"]:
+				if w().docked_at == null:
+					w().dock(w().stations[si])
+				main.launch()
+				await wait(1.0)
+				var st: Station = w().stations[si]
+				var ax := st.axis_out()
+				var sd := ax.cross(Vector3.UP).normalized()
+				var c := w().true_pos(st)
+				var pos: Vector3
+				match start:
+					"front_off": pos = c + ax * 6000.0 + sd * 800.0 + Vector3(0, 300, 0)
+					"side": pos = c + sd * 2500.0 + ax * 200.0
+					"behind": pos = c - ax * 3000.0 + Vector3(0, 200, 0)
+					"close_off": pos = c + ax * (absf(st.slot_local.z) + 700.0) + sd * 220.0
+					"front_far": pos = c + ax * 14000.0
+				teleport_true(pos, c)
+				await wait(0.2)
+				var pl := p()
+				pl.impacts = 0
+				pl.shield = pl.max_shield
+				pl.request_dock()
+				var ok := await until(func(): return w().docked_at != null, 90.0, 0.25)
+				total += 1
+				var hits := pl.impacts
+				if not ok or hits > 0:
+					bad += 1
+				say("DOCK sys=%d st=%d (%s) start=%s docked=%s wall_hits=%d" % [sid, si, st.data.get("kind", ""), start, ok, hits])
+				check(ok and hits == 0, "docked cleanly: sys %d station %d from %s" % [sid, si, start])
+	say("DOCKTEST %d runs, %d bad" % [total, bad])
+	Engine.time_scale = 1.0
 	get_tree().quit()
 
 
@@ -260,12 +287,38 @@ func _run() -> void:
 		w().dock(st)
 	await wait(1.0)
 	check(int(Game.state["pending_bounty"]) == 0, "bounty paid on docking")
-	# ---- 8. sell machinery -> tutorial done
+	# ---- 8. tutorial trade steps: sell machinery -> buy ore -> refuel -> (jump home) -> sell -> goodbye
 	Game.sell("machinery", 99)
 	await wait(0.3)
-	check(bool(Game.state.get("tutorial_done", false)), "tutorial complete after selling machinery")
-	main.station_ui.show_tab("market")
+	check(str(Game.state.get("tutorial")) == "buy", "tutorial: machinery sold, now buy ore")
+	check(main.station_ui.tut_box.visible, "instructor shown in the station")
 	await shot("13_kordit_market")
+	Game.state["fuel_ly"] = 1.0
+	Game.buy("titanium", 10)
+	await wait(0.3)
+	check(str(Game.state.get("tutorial")) == "fuel", "tutorial: ore bought, now refuel")
+	check(main.station_ui.tab == "services", "station screen opens the fuel tab for the tutorial")
+	await shot("13b_tutorial_fuel")
+	Game.state["fuel_ly"] = Game.stat("jump")
+	Game.money_changed.emit()
+	await wait(0.2)
+	check(str(Game.state.get("tutorial")) == "return", "tutorial: refuelled, now fly home")
+	Game.state["tutorial"] = "sell_home"
+	w().load_system(0, "docked")
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	var cash_t := int(Game.state["cash"])
+	say("tut=%s docked=%s sys=%d good=%s cargo=%s" % [Game.state.get("tutorial"), w().docked_at != null, w().sys_id, Game.state.get("tut_good"), Game.state["cargo"]])
+	Game.sell("titanium", 99)
+	await wait(0.3)
+	say("after tut=%s cargo=%s" % [Game.state.get("tutorial"), Game.state["cargo"]])
+	check(bool(Game.state.get("tutorial_done", false)), "tutorial complete after selling the ore at home")
+	check(int(Game.state["cash"]) - cash_t >= 1000, "training bonus paid")
+	check(main.station_ui.tut_bye.visible, "instructor says goodbye")
+	await shot("13c_tutorial_bye")
+	w().load_system(1, "docked")
+	main._on_docked(w().docked_at)
+	await wait(1.0)
 	main.station_ui.show_tab("bounties")
 	await shot("14_ranks")
 	# ---- 9. save / load

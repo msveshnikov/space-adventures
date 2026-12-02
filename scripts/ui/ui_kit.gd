@@ -136,6 +136,18 @@ static func panel() -> PanelContainer:
 	return PanelContainer.new()
 
 
+## Insets (left, top, right, bottom) in canvas units that the OS marks unsafe: notch / camera hole, rounded corners.
+static func safe_insets(n: Node) -> Vector4:
+	if not (OS.has_feature("android") or OS.has_feature("ios")):
+		return Vector4.ZERO
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if win.x <= 0.0 or safe.size.x <= 0.0:
+		return Vector4.ZERO
+	var k := n.get_viewport().get_visible_rect().size.x / win.x
+	return Vector4(safe.position.x, safe.position.y, win.x - safe.end.x, win.y - safe.end.y) * k
+
+
 static func full(c: Control) -> Control:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return c

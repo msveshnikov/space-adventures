@@ -83,11 +83,53 @@ def loop_fade(x, fade=0.05):
     return x
 
 
+def lasers():
+    """Layered laser shots instead of a bare saw sweep: a click transient, a detuned FM "zap" falling in pitch through
+    a closing filter, a sub thump for weight, light saturation and a short metallic room tail."""
+    r = np.random.default_rng(11)
+
+    def shot(f0, f1, sec, bright, sub_f, fm_ratio, fm_index, tail):
+        n = int(SR * sec)
+        t = np.arange(n) / SR
+        k = t / sec
+        f = f0 * (f1 / f0) ** (k ** 0.6)                       # fast drop first, then glide
+        body = np.zeros(n)
+        for det, amp in ((1.0, 1.0), (1.007, 0.7), (0.993, 0.7), (2.003, 0.25)):
+            ph = 2 * np.pi * np.cumsum(f * det) / SR
+            mod = fm_index * np.exp(-t * 18) * np.sin(ph * fm_ratio)
+            body += amp * np.sin(ph + mod)
+        # time-varying one-pole low-pass: bright attack, darker tail
+        cut = bright * np.exp(-t * 14) + 900
+        a = np.exp(-2 * np.pi * cut / SR)
+        y = np.zeros(n)
+        acc = 0.0
+        for i in range(n):
+            acc = (1 - a[i]) * body[i] + a[i] * acc
+            y[i] = acc
+        body = y * env(n, 0.002, sec * 0.9, 0.0, 0.05)
+        click = r.uniform(-1, 1, n) * np.exp(-t * 600)
+        click = click - lowpass(click, 2500)                    # high-passed snap
+        sub = np.sin(2 * np.pi * np.cumsum(sub_f * (0.45 ** k)) / SR) * np.exp(-t * 28)
+        x = body * 1.0 + click * 0.5 + sub * 0.8
+        x = np.tanh(x * 1.25) / np.tanh(1.25)
+        # short room: a decaying noise impulse response, convolved
+        ir_n = int(SR * tail)
+        ir = r.uniform(-1, 1, ir_n) * np.exp(-np.arange(ir_n) / SR * 22)
+        ir = lowpass(ir, 5000)
+        wet = np.convolve(x, ir)[:n + ir_n]
+        wet = np.pad(wet, (0, n + ir_n - len(wet)))
+        wet = wet / (np.max(np.abs(wet)) + 1e-9)
+        out = np.concatenate([x, np.zeros(ir_n)]) + 0.22 * wet
+        fade = np.ones_like(out)
+        fade[-2000:] = np.linspace(1, 0, 2000)
+        return out * fade
+
+    save("laser", lowpass(shot(2600, 260, 0.26, 9000, 150, 1.5, 2.2, 0.25), 7500), 0.9)
+    save("laser_enemy", lowpass(shot(1500, 170, 0.3, 5000, 110, 0.5, 3.0, 0.3), 5000), 0.75)
+
+
 def sfx():
-    s = sweep(1800, 300, 0.18, "saw") * env(len(t_(0.18)), 0.002, 0.16)
-    save("laser", s + 0.3 * sweep(3600, 600, 0.18) * env(len(t_(0.18)), 0.001, 0.08))
-    s = sweep(1100, 180, 0.22, "sq") * env(len(t_(0.22)), 0.002, 0.2)
-    save("laser_enemy", lowpass(s, 4000), 0.7)
+    lasers()
     n = len(t_(0.9))
     save("missile", lowpass(noise(n), 2500) * env(n, 0.02, 0.3, 0.5, 0.4, 0.2) + 0.4 * sweep(300, 900, 0.9) * env(n, 0.01, 0.8))
     n = len(t_(2.2))
@@ -187,6 +229,10 @@ def music():
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["lasers"]:
+        lasers()
+        raise SystemExit
     sfx()
     music()
     print("DONE")

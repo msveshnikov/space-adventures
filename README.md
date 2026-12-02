@@ -123,7 +123,7 @@ godot --path .                                   # the game
 godot --path . -- --autotest --fresh             # autotest of the whole loop -> renders/game/at_*.png, autotest.log
 godot --path . --resolution 1600x720 --rendering-method gl_compatibility --rendering-driver opengl3 -- --autotest --fresh --touch --lang=en
 godot --path . -- --shots --system=1             # shots of a system (station, planet, jump point, belt)
-godot --path . -- --autotest --docktest          # docking autopilot trace
+godot --path . -- --autotest --fresh --docktest  # docking computer from 5 start points at 9 stations, counts wall hits
 ```
 
 Flags: `--fresh` (ignore the save), `--system=N`, `--touch`, `--lang=en|ru`. Builds and deployment are described in

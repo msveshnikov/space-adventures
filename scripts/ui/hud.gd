@@ -57,6 +57,8 @@ func _build_tutorial_panel() -> void:
 	tut_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	tut_panel.offset_left = 16
 	tut_panel.offset_top = 16
+	_fit_tut_panel()
+	get_viewport().size_changed.connect(_fit_tut_panel)
 	tut_panel.custom_minimum_size = Vector2(UiKit.px(460), 0)
 	var h := UiKit.hbox(12)
 	var tr := TextureRect.new()
@@ -77,12 +79,27 @@ func _build_tutorial_panel() -> void:
 	add_child(tut_panel)
 
 
+## Off the rounded corners / camera hole of phones (same idea as the station screen margins).
+func _fit_tut_panel() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var ins := UiKit.safe_insets(self)
+	var edge := 16.0 if not Game.use_touch() else 0.035 * vp.x
+	tut_panel.offset_left = maxf(edge, ins.x)
+	tut_panel.offset_top = maxf(16.0, ins.y)
+
+
 func _on_message(text: String, kind: String) -> void:
 	if text == "":
 		return
 	if kind == "tutorial":
+		show_tutorial_step()
+		return
+	if kind == "tutorial_bye":
 		tut_text.text = text
 		tut_panel.visible = true
+		get_tree().create_timer(40.0).timeout.connect(func():
+			if bool(Game.state.get("tutorial_done", false)):
+				tut_panel.visible = false)
 		return
 	var col := UiKit.TEXT
 	match kind:
@@ -101,17 +118,10 @@ func _on_message(text: String, kind: String) -> void:
 
 
 func show_tutorial_step() -> void:
-	if bool(Game.state.get("tutorial_done", false)):
-		tut_panel.visible = false
-		return
-	var step := str(Game.state.get("tutorial", ""))
-	for s in Game.tutorial_data.get("steps", []):
-		if str(s["id"]) == step:
-			var t := str(s["ru" if Game.lang() == "ru" else "en"])
-			if Game.lang() == "ru" and s.has("hint_ru"):
-				t += "\n" + str(s["hint_ru"])
-			tut_text.text = t
-			tut_panel.visible = true
+	var t := Game.tutorial_text()
+	tut_panel.visible = t != ""
+	if t != "":
+		tut_text.text = t
 
 
 func _process(dt: float) -> void:

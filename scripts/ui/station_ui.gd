@@ -12,6 +12,10 @@ var content: VBoxContainer
 var header: Label
 var money_label: Label
 var _tabs: Dictionary = {}
+var _margin: MarginContainer
+var tut_box: PanelContainer
+var tut_text: Label
+var tut_bye: Button
 
 
 func _ready() -> void:
@@ -19,7 +23,7 @@ func _ready() -> void:
 	Net.top_changed.connect(func():
 		if visible and tab == "bounties":
 			show_tab(tab))
-	UiKit.full(self)
+	pass   # size and scale: _fit_margins()
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0.02, 0.04, 0.35)
 	UiKit.full(shade)
@@ -27,14 +31,15 @@ func _ready() -> void:
 	add_child(shade)
 	var margin := MarginContainer.new()
 	UiKit.full(margin)
-	for s in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + s, 28 if s in ["left", "right"] else 20)
+	_margin = margin
+	_fit_margins()
+	get_viewport().size_changed.connect(_fit_margins)
 	add_child(margin)
 	var root := UiKit.hbox(16)
 	margin.add_child(root)
 	# left column: station header + tab buttons + launch
 	var left := UiKit.vbox(8)
-	left.custom_minimum_size = Vector2(UiKit.px(280), 0)
+	left.custom_minimum_size = Vector2(UiKit.px(250), 0)
 	root.add_child(left)
 	var hp := UiKit.panel()
 	var hv := UiKit.vbox(2)
@@ -61,21 +66,103 @@ func _ready() -> void:
 	var cp := UiKit.panel()
 	cp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(cp)
+	var cv := UiKit.vbox(8)
+	cp.add_child(cv)
+	cv.add_child(_build_tutor())
 	var sc := ScrollContainer.new()
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	cp.add_child(sc)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cv.add_child(sc)
 	content = UiKit.vbox(6)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(content)
 	Game.money_changed.connect(_refresh_header)
 	Game.cargo_changed.connect(_refresh_header)
+	Game.message.connect(func(text: String, kind: String):
+		if kind == "tutorial":
+			_refresh_tutor()
+		elif kind == "tutorial_bye":
+			tut_text.text = text
+			tut_bye.visible = true
+			tut_box.visible = true)
+
+
+## The instructor while docked: the current step (or her goodbye) above the tab content.
+func _build_tutor() -> Control:
+	tut_box = PanelContainer.new()
+	var sb := UiKit.panel_style(Color(0.12, 0.07, 0.02, 0.85), UiKit.ORANGE, 2)
+	tut_box.add_theme_stylebox_override("panel", sb)
+	var h := UiKit.hbox(12)
+	var tr := TextureRect.new()
+	tr.texture = load("res://assets/ui/portraits/instructor.jpg")
+	tr.custom_minimum_size = Vector2(UiKit.px(64), UiKit.px(64))
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	h.add_child(tr)
+	var v := UiKit.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(UiKit.label(Game.name_of(Game.tutorial_data.get("instructor", {})), 17, UiKit.ORANGE))
+	tut_text = UiKit.label("", 18)
+	tut_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(tut_text)
+	h.add_child(v)
+	tut_bye = UiKit.button("Спасибо, Марта!" if Game.lang() == "ru" else "Thanks, Marta!", func():
+		tut_box.visible = false, 18)
+	tut_bye.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tut_bye.visible = false
+	h.add_child(tut_bye)
+	tut_box.add_child(h)
+	tut_box.visible = false
+	return tut_box
+
+
+func _refresh_tutor() -> void:
+	if tut_box == null or tut_bye.visible:
+		return
+	var t := Game.tutorial_text()
+	tut_box.visible = t != ""
+	tut_text.text = t
+	if visible and tab != _tutor_tab() and _tutor_tab() != "":
+		show_tab(_tutor_tab())
+
+
+## The tab the current tutorial step is about.
+func _tutor_tab() -> String:
+	match str(Game.state.get("tutorial", "")):
+		"sell", "buy", "sell_home": return "market"
+		"fuel": return "services"
+	return ""
+
+
+## Keep the panels off the rounded screen corners and the camera cut-out: 5 % of the width at the sides, 4 % of the
+## height at the top and bottom, or the OS safe area if it is larger.
+func _fit_margins() -> void:
+	if _margin == null:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	# narrower than the layout needs (16:9 / 4:3 screens with the big touch UI): scale the whole screen down evenly
+	# instead of pushing the market buttons off the right edge; wide phones (20:9) stay at 1
+	var k := minf(1.0, vp.x / float(UiKit.px(1220)))
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	position = Vector2.ZERO
+	size = vp / k
+	scale = Vector2(k, k)
+	var sz := vp / k
+	var ins := UiKit.safe_insets(self) / k
+	_margin.add_theme_constant_override("margin_left", int(maxf(sz.x * 0.05, ins.x)))
+	_margin.add_theme_constant_override("margin_right", int(maxf(sz.x * 0.05, ins.z)))
+	_margin.add_theme_constant_override("margin_top", int(maxf(sz.y * 0.04, ins.y)))
+	_margin.add_theme_constant_override("margin_bottom", int(maxf(sz.y * 0.04, ins.w)))
 
 
 func open(st: Station) -> void:
 	station = st
 	visible = true
+	tut_bye.visible = false
 	_refresh_header()
-	show_tab(tab)
+	var tt := _tutor_tab() if not bool(Game.state.get("tutorial_done", false)) else ""
+	show_tab(tt if tt != "" else tab)
+	_refresh_tutor()
 
 
 func _refresh_header() -> void:
@@ -88,8 +175,9 @@ func _refresh_header() -> void:
 
 func show_tab(t: String) -> void:
 	tab = t
+	var tt := _tutor_tab() if not bool(Game.state.get("tutorial_done", false)) else ""
 	for k in _tabs:
-		(_tabs[k] as Button).add_theme_color_override("font_color", UiKit.ORANGE if k == t else UiKit.TEXT)
+		(_tabs[k] as Button).add_theme_color_override("font_color", UiKit.ORANGE if k == t else (UiKit.GREEN if k == tt else UiKit.TEXT))
 	for c in content.get_children():
 		c.queue_free()
 	match t:
@@ -130,7 +218,7 @@ func _small(text: String, cb: Callable, enabled := true) -> Button:
 func _market() -> void:
 	var ru := Game.lang() == "ru"
 	content.add_child(UiKit.label(Game.t("market") + " — " + str(Game.system_brief(int(Game.state["system"])).get("economy_ru" if ru else "economy", "")), 26, UiKit.ORANGE))
-	var w := [190, 96, 96, 74, 66, 290]
+	var w := [180, 92, 96, 70, 62, 270]
 	content.add_child(_row(["Товар" if ru else "Good", "Купить" if ru else "Buy", "Продать" if ru else "Sell", "Склад" if ru else "Stock",
 		"Трюм" if ru else "Hold", ""], w, [UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM]))
 	var sid := int(Game.state["system"])
@@ -160,7 +248,7 @@ func _market() -> void:
 func _shipyard() -> void:
 	var ru := Game.lang() == "ru"
 	content.add_child(UiKit.label(Game.t("shipyard") + " — " + Game.name_of(Game.SHIPS[Game.state["ship"]]), 26, UiKit.ORANGE))
-	var w := [330, 220, 130, 120]
+	var w := [290, 200, 120, 120]
 	for u in Game.economy.get("upgrades", []):
 		var id := str(u["id"])
 		var lv := Game.upgrade_level(id)
@@ -214,7 +302,7 @@ func _services() -> void:
 	var p := World.inst.player
 	var missing := maxf(0.0, Game.stat("hull") - float(Game.state["hull"]))
 	var rc := int(ceil(missing * float(sv["repair_cr_per_hull_point"])))
-	var w := [330, 220, 130, 140]
+	var w := [290, 190, 110, 140]
 	content.add_child(_row([Game.t("repair"), "%d / %d" % [int(Game.state["hull"]), int(Game.stat("hull"))], UiKit.money(rc),
 		_small(Game.t("repair"), func(): _repair(rc), missing > 0.5 and int(Game.state["cash"]) >= rc)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
 	var need := maxf(0.0, Game.stat("jump") - float(Game.state["fuel_ly"]))
@@ -257,7 +345,7 @@ func _bank() -> void:
 	content.add_child(UiKit.label(Game.t("bank"), 26, UiKit.ORANGE))
 	content.add_child(UiKit.label(("Галактический банк: деньги на счёте не теряются в плену (выкуп — 30% всех денег, минимум 500 кр).") if ru else
 		"Galactic bank: money in the bank is safe if you are captured (ransom is 30% of all money, at least 500 cr).", 17, UiKit.DIM))
-	var w := [330, 300]
+	var w := [300, 280]
 	content.add_child(_row([Game.t("cash"), UiKit.money(int(Game.state["cash"]))], w, [UiKit.TEXT, UiKit.TEAL]))
 	content.add_child(_row([Game.t("bank"), UiKit.money(int(Game.state["bank"]))], w, [UiKit.TEXT, UiKit.TEAL]))
 	var h := UiKit.hbox(8)
@@ -282,7 +370,7 @@ func _move(v: int) -> void:
 func _bounties() -> void:
 	var ru := Game.lang() == "ru"
 	content.add_child(UiKit.label(Game.t("bounties"), 26, UiKit.ORANGE))
-	var w := [330, 300]
+	var w := [300, 280]
 	content.add_child(_row([Game.t("rank_combat"), Game.combat_rank()], w, [UiKit.TEXT, UiKit.TEAL]))
 	content.add_child(_row([Game.t("rank_trade"), Game.trade_rank()], w, [UiKit.TEXT, UiKit.TEAL]))
 	content.add_child(_row(["Сбито пиратов" if ru else "Pirates destroyed", str(Game.state.get("kills", 0))], w, [UiKit.TEXT, UiKit.TEAL]))

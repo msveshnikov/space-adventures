@@ -24,6 +24,9 @@ var lead_pos := Vector3.ZERO
 var has_lead := false
 var _was_overheated := false
 var auto_input := false                  # autotest drives input directly
+## The cockpit (and the camera with it) is pitched down a little, so the ship's nose - the reticle, where the lasers
+## go and where the ship flies - sits higher on the canopy glass instead of on the dashboard edge.
+const AIM_PITCH_DEG := 10.0
 
 
 func setup_player() -> void:
@@ -44,10 +47,10 @@ func setup_player() -> void:
 	if eye:
 		eye_t = Transform3D(Basis(), to_local(eye.global_position))
 	cam = Camera3D.new()
-	cam.near = 0.2
+	cam.near = 0.35   # nothing of the cockpit in view is closer than 0.4 m; a larger near = finer depth
 	cam.far = 120000.0
 	cam.fov = 75.0
-	cam.transform = eye_t
+	cam.transform = eye_t * Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(AIM_PITCH_DEG)), Vector3.ZERO)
 	add_child(cam)
 	cam.current = true
 	cockpit = (load("res://assets/ships/cockpit_sparrow.gltf") as PackedScene).instantiate()
@@ -129,6 +132,8 @@ func _physics_process(dt: float) -> void:
 		Sfx.set_engine(0.0, false, false)
 		return
 	_read_input(dt)
+	if autopilot != "dock":
+		drift = 0.9
 	if autopilot == "launch":
 		_launch(dt)
 	elif autopilot == "dock":
@@ -165,7 +170,7 @@ func _read_input(dt: float) -> void:
 	var mp := get_viewport().get_mouse_position()
 	var mouse_in := mp.x >= 0.0 and mp.y >= 0.0 and mp.x <= vp.x and mp.y <= vp.y
 	if not Game.use_touch() and Main.mouse_flight and mouse_in and DisplayServer.window_is_focused():
-		var m := mp - vp * 0.5
+		var m := mp - reticle_screen()
 		var full := vp.y * 0.32
 		var dz := vp.y * 0.03
 		var mv := Vector2(m.x, m.y)
@@ -208,6 +213,13 @@ func _read_input(dt: float) -> void:
 		add_pip(2)
 	if Input.is_action_just_pressed("pip_reset"):
 		pips = Vector3(2, 2, 2)
+
+
+## Where the ship's nose is on the screen (the reticle).
+func reticle_screen() -> Vector2:
+	if cam == null or not cam.is_inside_tree():
+		return get_viewport().get_visible_rect().size * 0.5
+	return cam.unproject_position(cam.global_position + forward() * 1000.0)
 
 
 func add_pip(i: int) -> void:
@@ -467,30 +479,74 @@ func _dock_autopilot(dt: float) -> void:
 	var st := _ap_station
 	if st == null or not is_instance_valid(st):
 		autopilot = ""
+		drift = 0.9
 		return
 	var app := st.approach_point(1800.0)
 	var mouth := st.slot_transform().origin
+	var ax := st.axis_out()
 	var d_app := global_position.distance_to(app)
-	var along := (global_position - mouth).dot(st.axis_out())
-	var axis_off := ((global_position - mouth) - st.axis_out() * along).length()
+	var along := (global_position - mouth).dot(ax)
+	var off_v := (global_position - mouth) - ax * along
+	var axis_off := off_v.length()
 	# final approach is sticky: once lined up we stay on it unless we drift far off the axis
-	if _ap_final and (axis_off > 400.0 or along > 4000.0):
+	if _ap_final and (axis_off > 400.0 + maxf(along, 0.0) * 0.1 or along > 4000.0 or along < -20.0 and axis_off > 30.0):
 		_ap_final = false
-	if not _ap_final and (d_app < 400.0 or (along > 300.0 and axis_off < 120.0)):
+	if not _ap_final and (d_app < 300.0 or (along > 300.0 and axis_off < 80.0 + along * 0.05)):
 		_ap_final = true
 	if not _ap_final:
-		var a := _steer_to(app, Vector3.UP, dt)
+		drift = 0.9
+		var goal := _detour(st, app)
+		var a := _steer_to(goal, Vector3.UP, dt)
 		throttle_target = 1.0 if a < 0.5 else 0.3
-		if d_app > 12000.0 and a < 0.2 and World.inst.mass_lock() == "":
+		if d_app > 12000.0 and a < 0.2 and World.inst.mass_lock() == "" and goal == app:
 			_cruise_want = true
 		elif d_app < 12000.0:
 			_cruise_want = false
+		return
+	_cruise_want = false
+	# The docking computer fires the manoeuvring thrusters: sideways drift dies in ~0.3 s instead of ~1 s, so turning
+	# onto the axis does not carry the ship into the slot walls.
+	drift = 3.5
+	var target_pt: Vector3
+	var aligned := true
+	if along > 30.0:
+		# chase a point on the slot axis ahead of us: converges onto the axis before the mouth instead of cutting in
+		# at an angle (the old version steered straight at the pad from wherever the final approach began)
+		var lead := clampf(along * 0.45, 90.0, 700.0)
+		target_pt = mouth + ax * maxf(along - lead, -40.0)
+		var lat_v := (velocity - ax * velocity.dot(ax)).length()
+		var cone := 6.0 + along * 0.05
+		aligned = axis_off < cone and lat_v < 6.0 + along * 0.02 and forward().dot(-ax) > 0.985
 	else:
-		_cruise_want = false
-		var target_pt := st.pad_transform().origin
-		_steer_to(target_pt, st.spinner.global_basis.y, dt, 0.6)
-		_spin_assist(dt, true)
-		throttle_target = clampf(global_position.distance_to(mouth) / 1400.0, 0.32, 0.7)
+		target_pt = st.pad_transform().origin
+	_steer_to(target_pt, st.spinner.global_basis.y, dt, 0.6)
+	_spin_assist(dt, true)
+	var thr := clampf(global_position.distance_to(mouth) / 1400.0, 0.25, 0.7)
+	if not aligned and along < 700.0:
+		# not lined up close to the mouth: crawl (or stop) and fix it first
+		thr = 0.05 if along < 250.0 else 0.15
+	throttle_target = thr
+
+
+## Route to `goal` around the station: if the straight line passes through it, aim at a point beside it first.
+func _detour(st: Station, goal: Vector3) -> Vector3:
+	var c := st.global_position
+	var r := st.radius + 250.0
+	var p := global_position
+	var seg := goal - p
+	var l := seg.length()
+	if l < 1.0:
+		return goal
+	var dir := seg / l
+	var t := clampf((c - p).dot(dir), 0.0, l)
+	var closest := p + dir * t
+	var miss := closest.distance_to(c)
+	if miss >= r or (c - p).length() < r * 0.9:
+		return goal
+	var side := closest - c
+	if side.length() < 1.0:
+		side = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT)
+	return c + side.normalized() * r * 1.4
 
 
 func _spin_assist(dt: float, force := false) -> void:

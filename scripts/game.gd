@@ -259,6 +259,8 @@ func buy(good: String, q: int) -> int:
 		return 0
 	add_cash(-unit * q)
 	state["cargo"][good] = int(state["cargo"].get(good, 0)) + q
+	state["last_bought"] = good
+	state["buys"] = int(state.get("buys", 0)) + 1
 	var paid: Dictionary = state.get("paid", {})
 	paid[good] = float(paid.get(good, 0.0)) + unit * q
 	state["paid"] = paid
@@ -536,6 +538,30 @@ const STR := {
 func t(key: String) -> String:
 	var v: Array = STR.get(key, [key, key])
 	return v[0] if lang() == "ru" else v[1]
+
+
+## Text (+ hint) of the current tutorial step, "" when there is none.
+func tutorial_text() -> String:
+	if bool(state.get("tutorial_done", false)):
+		return ""
+	var step := str(state.get("tutorial", ""))
+	var ru := lang() == "ru"
+	for s in tutorial_data.get("steps", []):
+		if str(s["id"]) == step:
+			var t := str(s["ru" if ru else "en"])
+			var hk := "hint_ru" if ru else "hint_en"
+			if s.has(hk):
+				t += "
+" + str(s[hk])
+			return t
+	return ""
+
+
+func tutorial_line(step: String) -> String:
+	for s in tutorial_data.get("steps", []):
+		if str(s["id"]) == step:
+			return str(s["ru" if lang() == "ru" else "en"])
+	return ""
 
 
 func notify(text: String, kind: String = "info") -> void:

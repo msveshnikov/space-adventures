@@ -15,6 +15,7 @@ var ship_id := "sparrow"
 var faction := "trader"
 var stats: Dictionary = {}
 var max_speed := 200.0
+var impacts := 0                 # collisions so far (the docking test counts them)
 var turn := Vector3(60, 40, 90)     # deg/s pitch, yaw, roll
 var shield := 100.0
 var max_shield := 100.0
@@ -187,6 +188,7 @@ func _on_impact(col: KinematicCollision3D) -> void:
 	var vn := velocity.dot(n)
 	if vn < 0.0:
 		var impact := -vn
+		impacts += 1
 		velocity -= n * vn * 1.6
 		velocity *= 0.5
 		if impact > 25.0:
@@ -245,7 +247,7 @@ func fire_lasers(dir: Vector3) -> bool:
 	for hp in lasers:
 		World.inst.proj.bolt(hp.global_position, dir * spd + velocity, self, dmg, BOLT_COLORS.get(faction, Color.WHITE))
 	if faction == "player":
-		Sfx.play("laser", -4.0, randf_range(0.95, 1.05))
+		Sfx.play("laser", -8.0, randf_range(0.94, 1.06))
 		if Net.online:
 			Net.send_fire(World.inst.true_pos(lasers[0]), dir)
 	else:
