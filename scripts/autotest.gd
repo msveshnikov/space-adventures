@@ -185,6 +185,77 @@ func _flickertest() -> void:
 	get_tree().quit()
 
 
+## Mining in the Kordit belt: the reticle names the ore, lasers shatter a small ore rock into 2 t chunks,
+## the scoop pulls them in, a big rock sheds chunks while its vein lasts.
+func _mining() -> void:
+	check(not w().fields.is_empty(), "Kordit has an asteroid belt")
+	if w().fields.is_empty():
+		return
+	var af: AsteroidField = w().fields[0]
+	var counts := {}
+	for rk in af.rocks:
+		counts[rk["ore"]] = int(counts.get(rk["ore"], 0)) + 1
+	say("ore rocks: %s" % str(counts))
+	check(counts.has("copper") and counts.has("titanium") and counts.has("uranium") and counts.has("iron"), "belt holds copper, titanium, uranium and iron")
+	# a small copper (or any ore) rock near the belt edge
+	var pick := -1
+	for want in ["copper", "uranium", "titanium", "iron"]:
+		for i in af.rocks.size():
+			var rk: Dictionary = af.rocks[i]
+			if rk["ore"] == want and float(rk["size"]) > 50.0 and float(rk["size"]) < 100.0:
+				pick = i
+				break
+		if pick >= 0:
+			break
+	check(pick >= 0, "found a small ore rock")
+	if pick < 0:
+		return
+	for k in Game.state["cargo"].keys():
+		Game.state["cargo"][k] = mini(int(Game.state["cargo"][k]), 4)   # room in the hold
+	var rk: Dictionary = af.rocks[pick]
+	var ore: String = rk["ore"]
+	var centre := af.to_global(rk["pos"])
+	var away := (centre - af.global_position).normalized()
+	teleport_true(w().true_pos(af) + af.basis * (rk["pos"] as Vector3) + away * 1500.0 + Vector3(0, 300, 0), w().true_pos(af) + af.basis * (rk["pos"] as Vector3))
+	await wait(0.8)
+	await shot("11b_ore_belt")
+	teleport_true(w().true_pos(af) + af.basis * (rk["pos"] as Vector3) + away * (float(rk["radius"]) + 260.0), w().true_pos(af) + af.basis * (rk["pos"] as Vector3))
+	face(af.to_global(rk["pos"]))
+	await wait(0.8)
+	face(af.to_global(rk["pos"]))
+	await wait(0.3)
+	check(not w().aim_rock.is_empty() and int(w().aim_rock["i"]) == pick, "reticle reads the rock's ore (%s)" % ore)
+	await shot("11c_ore_rock")
+	var loot0 := w().loot.size()
+	var c0 := int(Game.state["cargo"].get(ore, 0))
+	for n in 300:
+		if rk["dead"]:
+			break
+		p().heat = 0.0
+		p()._fire_cd = 0.0
+		face(af.to_global(rk["pos"]))
+		p().fire_lasers(p().forward())
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+	await wait(0.4)
+	check(rk["dead"], "lasers shatter the ore rock")
+	check(w().loot.size() > loot0, "ore chunks drop (%d)" % (w().loot.size() - loot0))
+	await shot("11d_ore_chunks")
+	var ok := await until(func(): return int(Game.state["cargo"].get(ore, 0)) > c0, 8.0)
+	check(ok, "ore chunks scooped into the hold (%d t %s)" % [int(Game.state["cargo"].get(ore, 0)) - c0, ore])
+	check((int(Game.state["cargo"].get(ore, 0)) - c0) % AsteroidField.CHUNK_T == 0, "chunks are %d t each" % AsteroidField.CHUNK_T)
+	# a big ore rock sheds a chunk per CHUNK_DMG of laser damage
+	for i in af.rocks.size():
+		var big: Dictionary = af.rocks[i]
+		if big["ore"] != "" and float(big["size"]) > AsteroidField.BREAK_SIZE and not big["dead"]:
+			var l1 := w().loot.size()
+			af.hit_rock(i, AsteroidField.CHUNK_DMG + 1.0, af.to_global(big["pos"]) + Vector3.UP * float(big["radius"]), Vector3.UP, true)
+			check(w().loot.size() == l1 + 1 and not big["dead"], "big rock sheds a chunk and stays")
+			af.hit_rock(i, 5.0, af.to_global(big["pos"]), Vector3.UP, false)
+			check(w().loot.size() == l1 + 1, "other ships' shots don't mine")
+			break
+
+
 func _run() -> void:
 	if Game.has_arg("--docktest"):
 		await _docktest()
@@ -323,6 +394,7 @@ func _run() -> void:
 		check(Game.cargo_used() > c0, "loot scooped")
 	else:
 		say("no loot dropped (random)")
+	await _mining()
 	# ---- 7. docking computer to Kordit Deep Works
 	Game.state["tutorial_done"] = false
 	var st := w().stations[0]

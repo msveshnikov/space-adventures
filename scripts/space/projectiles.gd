@@ -131,6 +131,10 @@ func _physics_process(dt: float) -> void:
 					Sfx.play("lock_beep", -14.0, 0.7)
 			else:
 				World.inst.fx.sparks(pos, res["normal"], 8, 40.0)
+				if col is Node and (col as Node).has_meta("rock"):
+					var af := (col as Node).get_parent() as AsteroidField
+					af.hit_rock(int((col as Node).get_meta("rock")), float(b["dmg"]), pos, res["normal"],
+						is_instance_valid(b["owner"]) and b["owner"] is PlayerShip)
 			_release(i)
 			continue
 		mi.global_position = to
@@ -177,6 +181,9 @@ func _explode_missile(i: int, hit_obj) -> void:
 	World.inst.fx.explosion(n.global_position, 18.0)
 	if hit_obj is Ship:
 		(hit_obj as Ship).take_damage(60.0, m["owner"] if is_instance_valid(m["owner"]) else null, n.global_position)
+	elif hit_obj is Node and (hit_obj as Node).has_meta("rock"):
+		((hit_obj as Node).get_parent() as AsteroidField).hit_rock(int((hit_obj as Node).get_meta("rock")), 60.0,
+			n.global_position, Vector3.ZERO, is_instance_valid(m["owner"]) and m["owner"] is PlayerShip)
 	n.queue_free()
 	_missiles.remove_at(i)
 

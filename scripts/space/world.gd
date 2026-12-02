@@ -29,6 +29,7 @@ var stations: Array[Station] = []
 var planets: Array[Planet] = []
 var fields: Array[AsteroidField] = []
 var ships: Array = []           # AiShip
+var aim_rock: Dictionary = {}   # asteroid under the reticle (HUD ore readout)
 var loot: Array = []            # Loot
 var markers: Dictionary = {}    # id -> true Vector3
 var env: Environment
@@ -290,6 +291,7 @@ func _physics_process(dt: float) -> void:
 		_tick_pirates(dt)
 		_tick_traders(dt)
 		_tick_loot()
+		_aim_rock()
 		_tick_dock()
 		_tick_jump(dt)
 		_tick_tutorial()
@@ -557,13 +559,42 @@ func _drop_loot(ai: AiShip) -> void:
 		loot.append(lt)
 
 
+## An ore chunk from a mined asteroid (2 t), drifting at `vel`; scooped like cargo containers.
+func spawn_ore(good: String, tonnes: int, at: Vector3, vel: Vector3) -> void:
+	var lt := Loot.new()
+	universe.add_child(lt)
+	lt.setup_ore(good, tonnes)
+	lt.global_position = at
+	lt.vel = vel
+	loot.append(lt)
+
+
+## The asteroid under the reticle within 3 km: {field, i, dist} or {} (refreshed by _physics_process).
+func _aim_rock() -> void:
+	aim_rock = {}
+	if fields.is_empty():
+		return
+	var q := PhysicsRayQueryParameters3D.create(player.global_position, player.global_position + player.forward() * 3000.0, 1)
+	q.exclude = [player.get_rid()]
+	var res := get_world_3d().direct_space_state.intersect_ray(q)
+	if res.is_empty() or not (res["collider"] as Node).has_meta("rock"):
+		return
+	var col := res["collider"] as Node
+	aim_rock = {"field": col.get_parent(), "i": int(col.get_meta("rock")),
+		"dist": player.global_position.distance_to(res["position"])}
+
+
 func _tick_loot() -> void:
 	for i in range(loot.size() - 1, -1, -1):
 		var lt: Loot = loot[i]
 		if not is_instance_valid(lt):
 			loot.remove_at(i)
 			continue
-		if lt.global_position.distance_to(player.global_position) < 45.0:
+		var ld := lt.global_position.distance_to(player.global_position)
+		if lt.ore and ld < 250.0 and ld > 1.0 and not lt.warned:
+			# cargo scoop pulls ore chunks in from close by
+			lt.vel = lt.vel.lerp(player.velocity + (player.global_position - lt.global_position) / ld * 60.0, 0.05)
+		if ld < 45.0:
 			var got := Game.add_cargo(lt.good, lt.tonnes)
 			if got > 0:
 				Game.notify(_t("picked") % [got, Game.name_of(Game.goods_by_id[lt.good])], "good")

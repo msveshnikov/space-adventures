@@ -217,6 +217,44 @@ func _arrow_or_marker(cam: Camera3D, pos: Vector3, col: Color, label: String, sh
 		_text(edge + Vector2(-60, 28), label, 15, col, HORIZONTAL_ALIGNMENT_CENTER, 120)
 
 
+## Mining: what the asteroid under the reticle holds (and how close it is to cracking), and the floating ore chunks.
+func _draw_ore(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
+	var ru := Game.lang() == "ru"
+	var ar: Dictionary = world.aim_rock
+	if not ar.is_empty() and is_instance_valid(ar["field"]):
+		var rk: Dictionary = (ar["field"] as AsteroidField).rock_at(int(ar["i"]))
+		if not rk.is_empty() and not rk["dead"]:
+			var ore: String = rk["ore"]
+			var col: Color = AsteroidField.ORE_TINT.get(ore, UiKit.DIM)
+			var txt := (("Руда: " if ru else "Ore: ") + Game.name_of(Game.goods_by_id[ore])) if ore != "" \
+				else ("Пустая порода" if ru else "Barren rock")
+			_text(c + Vector2(58, -6), txt, 16, col)
+			_text(c + Vector2(58, 12), _fmt_dist(float(ar["dist"])), 14, col)
+			var frac := -1.0
+			if float(rk["size"]) <= AsteroidField.BREAK_SIZE:
+				frac = 1.0 - float(rk["dmg"]) / float(rk["hp"])
+			elif ore != "":
+				frac = float(int(rk["veins"])) / float(clampi(int(float(rk["size"]) / 40.0), 3, 9))
+				if int(rk["veins"]) <= 0:
+					_text(c + Vector2(58, 38), "жила выработана" if ru else "vein exhausted", 14, UiKit.DIM)
+					frac = -1.0
+			if frac >= 0.0 and (frac < 0.999 or ore != ""):
+				var br := Rect2(c + Vector2(58, 20), Vector2(90, 5))
+				draw.draw_rect(br, Color(0, 0, 0, 0.45))
+				draw.draw_rect(Rect2(br.position, Vector2(br.size.x * clampf(frac, 0, 1), br.size.y)), col)
+	for lt in world.loot:
+		if not is_instance_valid(lt) or not (lt as Loot).ore:
+			continue
+		var lp: Vector3 = (lt as Node3D).global_position
+		var d := lp.distance_to(p.global_position)
+		if d > 2500.0 or cam.is_position_behind(lp):
+			continue
+		var sp := cam.unproject_position(lp)
+		var oc: Color = AsteroidField.ORE_TINT.get((lt as Loot).good, Color.WHITE)
+		draw.draw_arc(sp, 9, 0, TAU, 16, oc, 2.0)
+		_text(sp + Vector2(12, -6), "%d %s" % [(lt as Loot).tonnes, "т" if ru else "t"], 13, oc)
+
+
 func _fmt_dist(m: float) -> String:
 	if m < 1000.0:
 		return "%d м" % int(m) if Game.lang() == "ru" else "%d m" % int(m)
@@ -268,6 +306,7 @@ func _draw_hud() -> void:
 		var d := Vector2.from_angle(k * PI / 2.0)
 		draw.draw_line(c + d * 28, c + d * 40, rc, 2.0)
 	draw.draw_circle(c, 2.0, rc)
+	_draw_ore(cam, c, p)
 	_draw_glass(c, vp, p)
 	# --- target
 	if p.target and is_instance_valid(p.target) and not cam.is_position_behind(p.target.global_position):
