@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Space Adventures"
 config/description="Cockpit space sim: trading, hyperjumps, pirates. Run 1 vertical slice (Helios + Kordit, 20 systems)."
-config/version="0.2.5"
+config/version="0.2.6"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"
@@ -43,8 +43,8 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 textures/default_filters/anisotropic_filtering_level=3
 anti_aliasing/quality/msaa_3d=1
-anti_aliasing/quality/msaa_3d.mobile=0
-anti_aliasing/quality/msaa_3d.web=0
+anti_aliasing/quality/msaa_3d.mobile=1
+anti_aliasing/quality/msaa_3d.web=1
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 lights_and_shadows/directional_shadow/size=2048
 

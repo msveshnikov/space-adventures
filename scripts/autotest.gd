@@ -51,6 +51,13 @@ func until(cond: Callable, timeout: float, step := 0.2) -> bool:
 	return false
 
 
+## The whole control (scaled parents included) lies inside the window.
+func _on_screen(c: Control) -> bool:
+	var vp := get_viewport().get_visible_rect().size
+	var end := c.get_global_transform() * c.size
+	return c.is_visible_in_tree() and end.x <= vp.x + 1.0 and end.y <= vp.y + 1.0
+
+
 func w() -> World:
 	return main.world
 
@@ -150,9 +157,40 @@ func _docktest() -> void:
 	get_tree().quit()
 
 
+## --flickertest: flies at the Helios station from 4 km to 300 m and saves runs of consecutive frames to
+## renders/flicker/ (texture shimmer and z-fighting show up as frame-to-frame noise; tools/flicker.py measures it).
+func _flickertest() -> void:
+	await wait(1.0)
+	var dir := ProjectSettings.globalize_path("res://renders/flicker/")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var tag := str(RenderingServer.get_current_rendering_method())
+	main.launch()
+	await wait(1.0)
+	var st: Station = w().stations[0]
+	var ax := st.axis_out()
+	var sd := ax.cross(Vector3.UP).normalized()
+	for dist: float in [4000.0, 2500.0, 1600.0, 1400.0, 900.0, 500.0, 300.0]:
+		var c := w().true_pos(st)
+		var off := sd * dist * 0.25 + Vector3(0, dist * 0.12, 0)
+		teleport_true(c + ax * dist + off, c)
+		var pl := p()
+		pl.velocity = (w().to_global_from_true(c) - pl.global_position).normalized() * 120.0
+		await wait(0.4)
+		pl.velocity = -pl.global_basis.z * 120.0   # straight along the view: the sky stays put, only the station grows
+		for i in 5:
+			await get_tree().process_frame
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(dir + "%s_%04d_%d.png" % [tag, int(dist), i])
+		say("flicker frames at %d m" % int(dist))
+	get_tree().quit()
+
+
 func _run() -> void:
 	if Game.has_arg("--docktest"):
 		await _docktest()
+		return
+	if Game.has_arg("--flickertest"):
+		await _flickertest()
 		return
 	var t0 := Time.get_ticks_msec()
 	say("start lang=%s touch=%s quality_low=%s" % [Game.lang(), Game.use_touch(), Game.low_quality()])
@@ -161,6 +199,7 @@ func _run() -> void:
 	check(w().docked_at != null and w().sys_id == 0, "start docked at Helios")
 	check(main.station_ui.visible, "station UI visible")
 	await shot("01_market")
+	check(_on_screen(main.station_ui.launch_btn), "launch button inside the screen")
 	var cash0 := int(Game.state["cash"])
 	var bought := Game.buy("iron", 2)
 	check(bought == 2 and int(Game.state["cash"]) < cash0, "buy 2 t iron")
@@ -239,6 +278,18 @@ func _run() -> void:
 		p().target = pr
 		await wait(1.2)
 		await shot("10_combat")
+		# guns run hot: the laser charge (dashboard + reticle arc) must read empty the moment they cut out
+		p().heat = 0.5
+		var fired := 0
+		for i in 60:
+			if p().fire_lasers(p().forward()):
+				fired += 1
+			p()._fire_cd = 0.0
+			if p().overheated:
+				break
+		check(p().overheated and p().heat >= 1.0, "lasers overheat at zero charge (%d shots)" % fired)
+		check(not p().fire_lasers(p().forward()), "no shots while overheated")
+		await shot("10b_overheat")
 		var kills0 := int(Game.state["kills"])
 		for prt in pirates:
 			await fight(prt, 45.0)
@@ -293,6 +344,7 @@ func _run() -> void:
 	check(str(Game.state.get("tutorial")) == "buy", "tutorial: machinery sold, now buy ore")
 	check(main.station_ui.tut_box.visible, "instructor shown in the station")
 	await shot("13_kordit_market")
+	check(_on_screen(main.station_ui.launch_btn), "launch button inside the screen at Kordit Deep Works")
 	Game.state["fuel_ly"] = 1.0
 	Game.buy("titanium", 10)
 	await wait(0.3)

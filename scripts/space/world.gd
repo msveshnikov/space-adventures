@@ -126,6 +126,9 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 		Game.state["visited"].append(id)
 	Game.remember_prices(id)
 	var low := Game.low_quality()
+	# 2x MSAA everywhere (thin station trusses shimmer without it on phones and the web) unless Graphics = Low
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if str(Game.settings.get("quality", "auto")) == "low" else \
+		int(ProjectSettings.get_setting_with_override("rendering/anti_aliasing/quality/msaa_3d")) as Viewport.MSAA
 	var L: Dictionary = sys["lighting"]
 	var pm := PanoramaSkyMaterial.new()
 	pm.panorama = load("res://assets/textures/" + str(L["sky"]))

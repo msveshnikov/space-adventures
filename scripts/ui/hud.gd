@@ -254,6 +254,16 @@ func _draw_hud() -> void:
 	var c := cam.unproject_position(cam.global_position + p.forward() * 1000.0)
 	var rc := UiKit.TEAL
 	draw.draw_arc(c, 22, 0, TAU, 32, Color(rc, 0.7), 1.5)
+	# laser charge around the reticle: drains as the guns heat up, empty (and red) the moment they cut out
+	var charge := clampf(1.0 - p.heat, 0.0, 1.0)
+	if p.overheated or charge < 0.999:
+		var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.012)
+		var ccol := Color(UiKit.RED, blink) if p.overheated else Color(1.0, 0.85, 0.2).lerp(UiKit.RED, clampf(1.0 - charge * 1.6, 0, 1))
+		draw.draw_arc(c, 50, PI * 0.75, PI * 0.25, 24, Color(0, 0, 0, 0.35), 5.0)
+		if charge > 0.01:
+			draw.draw_arc(c, 50, PI * 0.75, PI * 0.75 - PI * 0.5 * charge, 24, ccol, 5.0)
+		if p.overheated:
+			_text(c + Vector2(-80, 78), "ПЕРЕГРЕВ" if Game.lang() == "ru" else "OVERHEAT", 16, ccol, HORIZONTAL_ALIGNMENT_CENTER, 160)
 	for k in 4:
 		var d := Vector2.from_angle(k * PI / 2.0)
 		draw.draw_line(c + d * 28, c + d * 40, rc, 2.0)
@@ -397,24 +407,36 @@ func _icon(kind: String, c: Vector2, s: float, col: Color) -> void:
 		"heat":
 			draw.draw_line(c + Vector2(0, -s), c + Vector2(0, s * 0.4), col, 3.0)
 			draw.draw_circle(c + Vector2(0, s * 0.6), s * 0.38, col)
+		"laser":   # gun barrel firing a bolt to the upper right
+			draw.draw_line(c + Vector2(-s, s * 0.7), c + Vector2(-s * 0.2, -s * 0.1), col, 3.5)
+			draw.draw_line(c + Vector2(s * 0.1, -s * 0.4), c + Vector2(s, -s * 1.1), col, 2.0)
+			draw.draw_circle(c + Vector2(-s * 0.05, -s * 0.25), s * 0.22, col)
+		"engine":   # exhaust flame pointing down
+			draw.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.6, -s * 0.6), c + Vector2(s * 0.6, -s * 0.6),
+				c + Vector2(s * 0.3, s * 0.1), c + Vector2(0, s), c + Vector2(-s * 0.3, s * 0.1)]), col)
 		"missile":
 			draw.draw_line(c + Vector2(-s, s * 0.6), c + Vector2(s, -s * 0.6), col, 3.0)
 			draw.draw_colored_polygon(PackedVector2Array([c + Vector2(s, -s * 0.6), c + Vector2(s * 0.45, -s * 0.55), c + Vector2(s * 0.75, -s * 0.15)]), col)
 
 
-func _grad_bar(r: Rect2, frac: float, segments: int) -> void:
+## Segmented bar; green → yellow → red along it (reversed: red at the empty end), all red while `alarm`.
+func _grad_bar(r: Rect2, frac: float, segments: int, reverse := false, alarm := false) -> void:
 	draw.draw_rect(r, Color(0, 0, 0, 0.45))
 	var gap := 2.0
 	var w := (r.size.x - gap * (segments - 1)) / segments
-	var n := int(ceil(clampf(frac, 0, 1) * segments))
+	var f := clampf(frac, 0, 1)
+	var n := int(floor(f * segments + 0.001)) if reverse else int(ceil(f * segments))
 	for i in segments:
 		var t := float(i) / maxf(segments - 1, 1)
+		if reverse:
+			t = 1.0 - t
 		var c := Color(0.3, 1.0, 0.4).lerp(Color(1.0, 0.85, 0.2), clampf(t * 2.0, 0, 1)).lerp(Color(1.0, 0.25, 0.15), clampf(t * 2.0 - 1.0, 0, 1))
+		if alarm:
+			c = Color(1.0, 0.25, 0.15)
 		draw.draw_rect(Rect2(r.position.x + i * (w + gap), r.position.y, w, r.size.y), c if i < n else Color(c, 0.12))
 
 
 func _draw_left(r: Rect2, p: PlayerShip) -> void:
-	var fs := int(clampf(r.size.y * 0.13, 11, 22))
 	# ship hologram (hull state tints it)
 	var ic := Vector2(r.position.x + r.size.x * 0.17, r.get_center().y)
 	var isz := r.size.y * 0.3
@@ -438,14 +460,15 @@ func _draw_left(r: Rect2, p: PlayerShip) -> void:
 		var yy := r.position.y + r.size.y * (0.2 + i * 0.27)
 		_icon(rows[i][0], Vector2(x0 - r.size.x * 0.05, yy + bh * 0.5), bh * 0.55, rows[i][2])
 		UiKit.bar(draw, Rect2(x0 + r.size.x * 0.02, yy, bw, bh), rows[i][1], rows[i][2], 14)
-	# energy pips S / E / W at the right edge
-	var labels := ["Щ", "Д", "О"] if Game.lang() == "ru" else ["S", "E", "W"]
+	# power distribution at the right edge: shields / engines / lasers, one column of pips each, an icon under it
+	var icons := ["shield", "engine", "laser"]
 	for k in 3:
-		var cx := r.position.x + r.size.x * (0.86 + k * 0.04)
+		var cx := r.position.x + r.size.x * (0.86 + k * 0.045)
+		var cw := r.size.x * 0.028
+		_icon(icons[k], Vector2(cx + cw * 0.5, r.position.y + r.size.y * 0.2), minf(r.size.y * 0.07, r.size.x * 0.018), UiKit.ORANGE)
 		for j in 4:
 			var on := j < int(p.pips[k])
-			draw.draw_rect(Rect2(cx, r.position.y + r.size.y * (0.66 - j * 0.15), r.size.x * 0.025, r.size.y * 0.11), UiKit.ORANGE if on else Color(UiKit.ORANGE, 0.15))
-		_text(Vector2(cx - 1, r.position.y + r.size.y * 0.93), labels[k], fs - 4, UiKit.DIM)
+			draw.draw_rect(Rect2(cx, r.position.y + r.size.y * (0.71 - j * 0.12), cw, r.size.y * 0.09), UiKit.ORANGE if on else Color(UiKit.ORANGE, 0.15))
 
 
 func _draw_right(r: Rect2, p: PlayerShip) -> void:
@@ -467,13 +490,20 @@ func _draw_right(r: Rect2, p: PlayerShip) -> void:
 	_icon("missile", Vector2(r.position.x + r.size.x * 0.08, my - fs * 0.4), fs * 0.55, UiKit.TEAL)
 	_text(Vector2(r.position.x + r.size.x * 0.13, my), "%02d" % p.missiles, int(fs * 1.25), Color.WHITE)
 	_text(Vector2(r.position.x + r.size.x * 0.27, my), "%d/%d %s" % [Game.cargo_used(), int(Game.stat("cargo")), "т" if Game.lang() == "ru" else "t"], fs - 3, UiKit.DIM)
-	# heat thermometer + gradient bar
+	# laser charge: full = cold guns, empty = overheated (they cut out exactly at zero and come back at the tick mark)
 	var hx := r.position.x + r.size.x * 0.5
 	var hy := r.position.y + r.size.y * 0.66
-	_icon("heat", Vector2(hx, hy + r.size.y * 0.05), r.size.y * 0.09, UiKit.RED if p.overheated else UiKit.ORANGE)
-	_grad_bar(Rect2(hx + r.size.x * 0.04, hy, r.size.x * 0.36, maxf(9.0, r.size.y * 0.13)), p.heat, 12)
+	var lcol := UiKit.RED if p.overheated else UiKit.ORANGE
+	_icon("laser", Vector2(hx, hy + r.size.y * 0.06), r.size.y * 0.09, lcol)
+	var lr := Rect2(hx + r.size.x * 0.04, hy, r.size.x * 0.36, maxf(9.0, r.size.y * 0.13))
+	_grad_bar(lr, 1.0 - p.heat, 12, true, p.overheated)
+	var ready_x := lr.position.x + lr.size.x * 0.55
+	draw.draw_line(Vector2(ready_x, lr.position.y - 3), Vector2(ready_x, lr.end.y + 3), Color(1, 1, 1, 0.6), 1.5)
 	if p.overheated:
-		_text(Vector2(hx + r.size.x * 0.04, hy - 4), "ПЕРЕГРЕВ" if Game.lang() == "ru" else "OVERHEAT", fs - 3, UiKit.RED)
+		var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.012)
+		_text(Vector2(lr.position.x, hy - 4), "ПЕРЕГРЕВ" if Game.lang() == "ru" else "OVERHEAT", fs - 3, Color(UiKit.RED, blink))
+	else:
+		_text(Vector2(lr.position.x, hy - 4), "ЛАЗЕР" if Game.lang() == "ru" else "LASER", fs - 4, UiKit.DIM)
 	# throttle
 	var tr := Rect2(r.position.x + r.size.x * 0.93, r.position.y + r.size.y * 0.12, r.size.x * 0.035, r.size.y * 0.76)
 	draw.draw_rect(tr, Color(0, 0, 0, 0.5))

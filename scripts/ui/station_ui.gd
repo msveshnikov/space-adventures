@@ -10,6 +10,8 @@ var tab := "market"
 var _top_asked := -100.0
 var content: VBoxContainer
 var header: Label
+var header_sys: Label
+var launch_btn: Button
 var money_label: Label
 var _tabs: Dictionary = {}
 var _margin: MarginContainer
@@ -43,23 +45,37 @@ func _ready() -> void:
 	root.add_child(left)
 	var hp := UiKit.panel()
 	var hv := UiKit.vbox(2)
-	header = UiKit.label("", 24, UiKit.ORANGE)
+	# at most two lines for the station, one for the rest; longer names end in "…" (full text in the tooltip) - a wrapped name used to push LAUNCH off the screen
+	header = UiKit.label("", 22, UiKit.ORANGE)
 	header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	header.max_lines_visible = 2
+	header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hv.add_child(header)
-	money_label = UiKit.label("", 20, UiKit.TEAL)
-	money_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	header_sys = UiKit.label("", 18, UiKit.ORANGE)
+	header_sys.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	header_sys.clip_text = true
+	hv.add_child(header_sys)
+	money_label = UiKit.label("", 18, UiKit.TEAL)
+	money_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	money_label.clip_text = true
 	hv.add_child(money_label)
 	hp.add_child(hv)
 	left.add_child(hp)
+	# tab buttons scroll if the screen is too short for all of them; LAUNCH stays pinned at the bottom
+	var tsc := ScrollContainer.new()
+	tsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(tsc)
+	var tv := UiKit.vbox(8)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tsc.add_child(tv)
 	for t in [["market", "market"], ["shipyard", "shipyard"], ["services", "services"], ["bank", "bank"], ["bounties", "bounties"]]:
 		var b := UiKit.button(Game.t(t[1]), func(): show_tab(t[0]), 22)
 		_tabs[t[0]] = b
-		left.add_child(b)
-	left.add_child(UiKit.button(Game.t("galaxy"), func(): open_map.emit(), 22))
-	var sp := Control.new()
-	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(sp)
+		tv.add_child(b)
+	tv.add_child(UiKit.button(Game.t("galaxy"), func(): open_map.emit(), 22))
 	var lb := UiKit.accent_button(Game.t("launch"), func(): launch.emit(), 28)
+	launch_btn = lb
 	lb.custom_minimum_size = Vector2(0, UiKit.px(60))
 	left.add_child(lb)
 	# right: content
@@ -168,7 +184,10 @@ func open(st: Station) -> void:
 func _refresh_header() -> void:
 	if station == null:
 		return
-	header.text = "%s\n%s" % [Game.name_of(station.data), Game.sys_name(int(Game.state["system"]))]
+	header.text = Game.name_of(station.data)
+	header.tooltip_text = header.text
+	header_sys.text = Game.sys_name(int(Game.state["system"]))
+	header_sys.tooltip_text = header_sys.text
 	money_label.text = "%s: %s\n%s: %s\n%s: %d/%d %s" % [Game.t("cash"), UiKit.money(int(Game.state["cash"])),
 		Game.t("bank"), UiKit.money(int(Game.state["bank"])), Game.t("cargo"), Game.cargo_used(), int(Game.stat("cargo")), "т" if Game.lang() == "ru" else "t"]
 
@@ -256,9 +275,11 @@ func _shipyard() -> void:
 		var maxed := lv >= levels.size() - 1
 		var nxt: Dictionary = levels[mini(lv + 1, levels.size() - 1)]
 		var cur_v = levels[lv]["value"]
-		var desc := "%s %d/%d: %s" % [Game.t("level"), lv, levels.size() - 1, str(cur_v)]
+		var desc := "%s %d/%d: %s" % [Game.t("level"), lv, levels.size() - 1, _num(cur_v)]
 		if not maxed:
-			desc += " → " + str(nxt["value"])
+			desc += " → " + _num(nxt["value"])
+		if id == "docking_computer":   # a 0/1 level says nothing; say what it adds to the free traffic control
+			desc = ("Есть: автостыковка" if maxed else "Автостыковка с 20 км") if ru else ("Installed" if maxed else "Auto-dock from 20 km")
 		var price := int(nxt["price"])
 		var can := not maxed and int(Game.state["cash"]) >= price
 		var b := _small(Game.t("max") if maxed else Game.t("buy"), func(): _buy_upgrade(id, price), can)
@@ -271,6 +292,12 @@ func _shipyard() -> void:
 		_small("+1", func(): _buy_missile(mp), have < slots and int(Game.state["cash"]) >= mp)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
 	if slots == 0:
 		content.add_child(UiKit.label("Сначала купите ракетную подвеску." if ru else "Buy a missile rack first.", 16, UiKit.DIM))
+
+
+## 220.0 -> "220", 1.35 -> "1.35"
+func _num(v) -> String:
+	var f := float(v)
+	return str(int(f)) if is_equal_approx(f, roundf(f)) else str(snappedf(f, 0.01))
 
 
 func _buy_upgrade(id: String, price: int) -> void:
