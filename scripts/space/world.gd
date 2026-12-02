@@ -127,8 +127,10 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 		Game.state["visited"].append(id)
 	Game.remember_prices(id)
 	var low := Game.low_quality()
-	# no MSAA anywhere: its buffers leak memory and crash Vulkan drivers (mipmaps fixed the station shimmer anyway)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	# 2x MSAA except on Android and Graphics = Low: on Mali (GLES3) Godot 4.7 leaks driver memory with MSAA
+	# (godotengine/godot#124258, fixed in 4.8). Desktop and web are fine.
+	var no_msaa := OS.get_name() == "Android" or str(Game.settings.get("quality", "auto")) == "low"
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if no_msaa else Viewport.MSAA_2X
 	var L: Dictionary = sys["lighting"]
 	var pm := PanoramaSkyMaterial.new()
 	pm.panorama = load("res://assets/textures/" + str(L["sky"]))
