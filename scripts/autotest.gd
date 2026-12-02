@@ -450,12 +450,32 @@ func _run() -> void:
 	Game.save_game()
 	Game.state["cash"] = 1
 	check(Game.load_game() and int(Game.state["cash"]) == cash_s, "save/load keeps cash")
-	# ---- 10. defeat -> captured
+	# ---- 10. crash into a rock -> rescued: ship, upgrades and money kept, only the cargo is gone
+	main.launch()
+	await wait(4.0)
+	Game.add_cargo("iron", 3)
+	var money_c := int(Game.state["cash"]) + int(Game.state["bank"])
+	var lv_c := Game.upgrade_level("laser")
+	p().shield = 0
+	p().take_damage(99999, null, p().global_position, true)
+	await wait(3.0)
+	await shot("15a_crashed")
+	check(main.overlay != null and bool(main.overlay.get_meta("crashed", false)), "crash shows the rescue screen, not pirates")
+	check(int(Game.state["cash"]) + int(Game.state["bank"]) == money_c, "no fine for a crash")
+	check(Game.upgrade_level("laser") == lv_c and lv_c > 0, "upgrades kept after a crash")
+	check(Game.cargo_used() == 0, "cargo lost in the crash")
+	if main.overlay:
+		var btc := main.overlay.find_children("*", "Button", true, false)
+		(btc[-1] as Button).pressed.emit()
+	await wait(1.5)
+	check(w().docked_at != null, "towed to the station after the crash")
+	# ---- 10a. shot down by pirates -> captured
 	main.launch()
 	await wait(4.0)
 	var money0 := int(Game.state["cash"]) + int(Game.state["bank"])
+	var prt := w().spawn_ai_near("pirate_raider", "pirate", w().true_pos(p()) + p().forward() * 500.0)
 	p().shield = 0
-	p().take_damage(99999, null, p().global_position)
+	p().take_damage(99999, prt, p().global_position)
 	await wait(3.0)
 	await shot("15_captured")
 	check(main.state == "captured", "captured screen")

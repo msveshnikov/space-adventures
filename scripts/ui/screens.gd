@@ -213,6 +213,38 @@ static func captured(ransom: int, cargo_lost: int, arrested: bool, on_continue: 
 	return root
 
 
+## Crashed into an asteroid, a station or a planet: Marta's rescue crew tows you home, nothing but the cargo is lost.
+static func crashed(cargo_lost: int, on_continue: Callable) -> Control:
+	var root := _modal(Color(0.01, 0.07, 0.09, 0.88))
+	root.set_meta("crashed", true)
+	var v := root.get_meta("box") as VBoxContainer
+	var ru := Game.lang() == "ru"
+	var h := UiKit.hbox(18)
+	var tr := TextureRect.new()
+	tr.texture = load("res://assets/ui/portraits/instructor.jpg")
+	tr.custom_minimum_size = Vector2(UiKit.px(200), UiKit.px(200))
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	h.add_child(tr)
+	var col := UiKit.vbox(8)
+	col.add_child(UiKit.label("КОРАБЛЬ РАЗБИТ" if ru else "SHIP WRECKED", 32, UiKit.ORANGE))
+	var say := UiKit.label(("«Живой? Вот и славно. Спасатели вытащили тебя из обломков и дотащили до станции, "
+		+ "страховка восстановила корабль. А груз разлетелся по космосу — его уже не собрать. "
+		+ "И сбавляй ход возле камней, пилот».") if ru else
+		("\"Still breathing? Good. The rescue crew pulled you out of the wreck and towed you to the station, "
+		+ "the insurance rebuilt your ship. Your cargo is scattered across space though - that's gone. "
+		+ "And ease off the throttle near rocks, pilot.\""), 19, UiKit.TEXT)
+	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	say.custom_minimum_size.x = UiKit.px(380)
+	col.add_child(say)
+	col.add_child(UiKit.label(("Корабль и улучшения сохранены, штрафа нет" if ru else "Ship and upgrades kept, no fine"), 20, UiKit.GREEN))
+	col.add_child(UiKit.label("%s: %d %s" % [Game.t("lost_cargo"), cargo_lost, "т" if ru else "t"], 20, UiKit.TEXT))
+	h.add_child(col)
+	v.add_child(h)
+	v.add_child(UiKit.accent_button(Game.t("continue"), on_continue, 24))
+	return root
+
+
 ## First start: the pilot's name in the shared galaxy (or play offline).
 static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable, error: String = "") -> Control:
 	var root := _modal()

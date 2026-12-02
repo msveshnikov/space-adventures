@@ -366,6 +366,9 @@ func _on_player_died() -> void:
 	mouse_flight = false
 	Sfx.play("alarm")
 	await get_tree().create_timer(2.5).timeout
+	if world.death_cause == "crash":
+		_crashed()
+		return
 	var d: Dictionary = Game.economy.get("defeat", {})
 	var total := int(Game.state["cash"]) + int(Game.state["bank"])
 	var ransom := 0
@@ -387,6 +390,23 @@ func _on_player_died() -> void:
 	hud.visible = false
 	touch.visible = false
 	_set_overlay(Screens.captured(ransom, lost, world.death_cause == "police", func():
+		_clear_overlay()
+		world.load_system(world.sys_id, "docked", 0)
+		_on_docked(world.docked_at)))
+
+
+## An accident (asteroid, station, planet): rescuers tow the wreck home, the ship is rebuilt with its upgrades,
+## no money is taken - only the cargo in the hold is gone.
+func _crashed() -> void:
+	var lost := Game.cargo_used()
+	Game.state["cargo"] = {}
+	Game.state["paid"] = {}
+	Game.state["hull"] = Game.stat("hull")
+	Game.state["deaths"] = int(Game.state.get("deaths", 0)) + 1
+	Game.save_game()
+	hud.visible = false
+	touch.visible = false
+	_set_overlay(Screens.crashed(lost, func():
 		_clear_overlay()
 		world.load_system(world.sys_id, "docked", 0)
 		_on_docked(world.docked_at)))
