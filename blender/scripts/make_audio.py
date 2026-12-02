@@ -149,8 +149,7 @@ def sfx():
     save("ui_click", np.sin(2 * np.pi * 900 * t_(0.04)) * env(len(t_(0.04)), 0.001, 0.035), 0.5)
     save("ui_buy", np.concatenate([np.sin(2 * np.pi * 880 * t_(0.06)), np.sin(2 * np.pi * 1320 * t_(0.09))]) * env(len(t_(0.15)), 0.002, 0.14), 0.5)
     save("ui_sell", np.concatenate([np.sin(2 * np.pi * 1320 * t_(0.06)), np.sin(2 * np.pi * 1760 * t_(0.12))]) * env(len(t_(0.18)), 0.002, 0.17), 0.5)
-    n = len(t_(1.2))
-    save("dock", (lowpass(noise(n), 400) * 0.8 + 0.6 * sweep(120, 60, 1.2, "sq")) * env(n, 0.01, 0.3, 0.3, 0.5, 0.3) + 0.5 * np.sin(2 * np.pi * 440 * t_(1.2)) * env(n, 0.6, 0.3), 0.8)
+    dock()
     n = len(t_(1.5))
     save("undock", lowpass(noise(n), 600) * env(n, 0.3, 0.6, 0.3, 0.4) + 0.4 * sweep(80, 200, 1.5) * env(n, 0.2, 1.2), 0.8)
     n = len(t_(4.0))
@@ -169,6 +168,39 @@ def sfx():
     save("engine_loop", loop_fade(hum), 0.6)
     whoosh = lp_fast(noise(len(tl)), 6) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.5 * tl)) + 0.2 * np.sin(2 * np.pi * 180 * tl)
     save("cruise_loop", loop_fade(whoosh), 0.6)
+
+
+def dock():
+    """Welcome home: a soft clamp thud, air hissing into the lock, then a warm rising C-major chime over a pad."""
+    sec = 3.2
+    t = t_(sec)
+    n = len(t)
+    x = np.zeros(n)
+    # clamps: a gentle low thump, no grit
+    m = len(t_(0.35))
+    x[:m] += 0.55 * np.sin(2 * np.pi * 75 * t[:m]) * np.exp(-t[:m] / 0.08)
+    x[:m] += 0.12 * lowpass(noise(m), 900) * np.exp(-t[:m] / 0.04)
+    # pressurising hiss, quiet and soft-edged
+    hs = int(SR * 0.15)
+    hn = len(t_(1.1))
+    x[hs:hs + hn] += 0.06 * lowpass(noise(hn), 2500) * np.sin(np.linspace(0, np.pi, hn)) ** 2
+
+    def bell(f, length):
+        tb = t_(length)
+        partials = np.sin(2 * np.pi * f * tb) + 0.25 * np.sin(2 * np.pi * 2 * f * tb) + 0.08 * np.sin(2 * np.pi * 3.01 * f * tb)
+        return partials * np.minimum(tb / 0.006, 1) * np.exp(-tb / 0.9)
+
+    for k, f in enumerate((523.25, 659.25, 783.99, 1046.5)):
+        st = int(SR * (0.4 + 0.17 * k))
+        b = bell(f, sec - 0.4 - 0.17 * k) * (0.32 if k < 3 else 0.26)
+        x[st:st + len(b)] += b[:n - st]
+    # soft pad under the chime
+    ps = int(SR * 0.45)
+    pt = t[:n - ps]
+    padx = sum(np.sin(2 * np.pi * f * pt) + 0.3 * np.sin(2 * np.pi * f * 1.003 * pt) for f in (261.63, 329.63, 392.0))
+    x[ps:] += 0.05 * padx * np.sin(np.linspace(0, np.pi, len(pt))) ** 1.5
+    x *= np.minimum(1, (sec - t) / 0.3)   # fade the tail out
+    save("dock", x, 0.7)
 
 
 def pad(freqs, sec, detune=0.3, bright=0.3):
@@ -232,6 +264,9 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["lasers"]:
         lasers()
+        raise SystemExit
+    if sys.argv[1:] == ["dock"]:
+        dock()
         raise SystemExit
     sfx()
     music()
