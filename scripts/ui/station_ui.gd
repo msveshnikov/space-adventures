@@ -19,6 +19,9 @@ var tut_box: PanelContainer
 var tut_text: Label
 var tut_bye: Button
 var _toast: Label
+var marta_yes: Button
+var marta_no: Button
+var _offer: Dictionary = {}
 var _toast_id := 0
 
 
@@ -155,6 +158,18 @@ func _build_tutor() -> Control:
 	tut_bye.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tut_bye.visible = false
 	h.add_child(tut_bye)
+	# Marta's errand offer (far systems): take it / not now
+	var mb := UiKit.vbox(6)
+	mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	marta_yes = UiKit.accent_button("Берусь!" if Game.lang() == "ru" else "On my way!", _marta_take, 20)
+	marta_no = UiKit.button("Не сейчас" if Game.lang() == "ru" else "Not now", func():
+		Contracts.errand_decline(_offer)
+		tut_box.visible = false, 18)
+	mb.add_child(marta_yes)
+	mb.add_child(marta_no)
+	marta_yes.visible = false
+	marta_no.visible = false
+	h.add_child(mb)
 	tut_box.add_child(h)
 	tut_box.visible = false
 	return tut_box
@@ -207,6 +222,48 @@ func open(st: Station) -> void:
 	var tt := _tutor_tab() if not bool(Game.state.get("tutorial_done", false)) else ""
 	show_tab(tt if tt != "" else tab)
 	_refresh_tutor()
+	_marta()
+
+
+## Marta calls in far systems: her thanks for a finished errand, or a new urgent one.
+func _marta() -> void:
+	marta_yes.visible = false
+	marta_no.visible = false
+	var says := str(Game.state.get("marta_says", ""))
+	if says != "":
+		Game.state["marta_says"] = ""
+		tut_text.text = says
+		tut_bye.visible = true
+		tut_box.visible = true
+		return
+	if station == null:
+		return
+	_offer = Contracts.errand_offer(int(Game.state["system"]), station.id)
+	if _offer.is_empty():
+		return
+	var ru := Game.lang() == "ru"
+	var txt := Contracts.errand_text(_offer)
+	var need := int(_offer["qty"]) - Game.cargo_free()
+	if need > 0:
+		txt += ("\nОсвободи в трюме ещё %d т — и груз твой." if ru else "\nFree %d more t in your hold and the load is yours.") % need
+	tut_text.text = txt
+	marta_yes.visible = true
+	marta_yes.disabled = need > 0
+	marta_no.visible = true
+	tut_box.visible = true
+	Sfx.play("ui_click")
+
+
+func _marta_take() -> void:
+	if not Contracts.errand_take(_offer):
+		return
+	marta_yes.visible = false
+	marta_no.visible = false
+	tut_text.text = ("Груз в трюме. Лети на «%s» — у тебя %s. Метка на стекле покажет путь. Удачи!" if Game.lang() == "ru" else
+		"The load is aboard. Fly to %s - you have %s. The marker on the glass shows the way. Good luck!") % [
+		Contracts.station_name(int(_offer["sys"]), int(_offer["to_st"])), Contracts._clock(float(_offer["time"]))]
+	tut_bye.visible = true
+	show_tab(tab)
 
 
 func _refresh_header() -> void:
@@ -427,6 +484,11 @@ func _jobs() -> void:
 	var ru := Game.lang() == "ru"
 	var act := Contracts.active()
 	content.add_child(UiKit.label(Game.t("jobs"), 26, UiKit.ORANGE))
+	var er := Contracts.errand()
+	if not er.is_empty():
+		content.add_child(UiKit.label("Поручение Марты" if ru else "Marta's errand", 20, UiKit.ORANGE))
+		content.add_child(_note(Contracts.errand_text(er).split("\n")[0], 18, UiKit.TEXT))
+		content.add_child(UiKit.label(("Осталось %s · награда %s" if ru else "%s left · reward %s") % [Contracts._clock(Contracts.errand_left()), UiKit.money(int(er["reward"]))], 18, UiKit.GREEN))
 	content.add_child(UiKit.label(("Взятые задания: %d из %d" if ru else "Your jobs: %d of %d") % [act.size(), Contracts.MAX_ACTIVE], 20, UiKit.TEAL))
 	if act.is_empty():
 		content.add_child(_note("Пока нет. Возьмите задание ниже." if ru else "None yet. Take one below."))

@@ -207,6 +207,9 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 	update_far(0.0)
 	_hunt_t = 0.0
 	_hunt_spawned = false
+	var er := Contracts.errand()
+	if not er.is_empty() and int(er["sys"]) != id:
+		Contracts.errand_fail("ты улетел из системы, поручение отдали другому пилоту" if Game.lang() == "ru" else "you left the system, someone else took the job")
 	if arrive == "jump":
 		_arrival_pirates()
 		for d in derelicts:
@@ -316,6 +319,7 @@ func _physics_process(dt: float) -> void:
 		_tick_loot()
 		_tick_derelicts()
 		_tick_hunt(dt)
+		_tick_errand()
 		_aim_rock()
 		_tick_dock()
 		_tick_jump(dt)
@@ -683,6 +687,9 @@ func dock(st: Station) -> void:
 		Game.state["bounty_total"] = int(Game.state.get("bounty_total", 0)) + b
 		Game.notify(_t("bounty_paid") % b, "reward")
 	Contracts.on_dock(sys_id, st.id)
+	var thanks := Contracts.errand_dock(sys_id, st.id)
+	if thanks != "":
+		Game.state["marta_says"] = thanks
 	Game.state["hull"] = player.hull
 	Game.remember_prices(sys_id)
 	Sfx.music("music_menu")
@@ -702,6 +709,10 @@ func undock() -> void:
 	Sfx.play("undock")
 	Sfx.music("music_flight")
 	nav_target = st if Game.state.get("tutorial") != "beacon" else null
+	var er := Contracts.errand()
+	if not er.is_empty() and int(er["sys"]) == sys_id:
+		nav_target = stations[clampi(int(er["to_st"]), 0, stations.size() - 1)]
+		er["undock_t"] = Game.play_time
 	undocked.emit()
 
 
@@ -824,6 +835,21 @@ func _tick_derelicts() -> void:
 		Game.notify(_t("salvage") % [int(d["n"]), Game.name_of(Game.goods_by_id.get(str(d["cargo"]), {}))], "info")
 		if randf() < float(d["guarded"]) and not _tutorial_active():
 			spawn_pirates(false, d["pos"])
+
+
+## Marta's errand: the clock, and the ambush on the way (25 s after undocking).
+func _tick_errand() -> void:
+	var e := Contracts.errand()
+	if e.is_empty():
+		return
+	if Contracts.errand_left() <= 0.0:
+		Contracts.errand_fail("время вышло, станция справилась своими силами" if Game.lang() == "ru" else "time is up, the station managed on its own")
+		return
+	if bool(e.get("ambush", false)) and not bool(e.get("ambushed", false)) and float(e.get("undock_t", -1.0)) >= 0.0 \
+			and Game.play_time - float(e["undock_t"]) > 25.0 and int(e["sys"]) == sys_id:
+		e["ambushed"] = true
+		Game.notify("Марта: осторожно, пираты пронюхали про груз!" if Game.lang() == "ru" else "Marta: careful, pirates got wind of the load!", "danger")
+		spawn_pirates(false)
 
 
 ## A hunt job in this system: the ace turns up after half a minute of flight.

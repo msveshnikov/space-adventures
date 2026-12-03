@@ -352,9 +352,87 @@ func _jobs_and_deep() -> void:
 	main.station_ui.show_tab("bounties")
 	await wait(0.3)
 	await shot("16d_far_station")
+	await _marta_errand()
 	w().load_system(1, "docked")
 	main._on_docked(w().docked_at)
 	await wait(1.0)
+
+
+## Marta's urgent errand in a system 3+ jumps out: offer, take, fly, hand over; then ambush, deadline and leaving.
+func _marta_errand() -> void:
+	var sid := -1
+	for s in Game.galaxy["systems"]:
+		var i := int(s["id"])
+		if Contracts.hops_from_home(i) >= Contracts.ERRAND_HOPS and Game.system_data(i).get("stations", []).size() >= 2:
+			sid = i
+			break
+	check(sid >= 0, "a far system with two stations for Marta")
+	if sid < 0:
+		return
+	check(Contracts.hops_from_home(1) < Contracts.ERRAND_HOPS, "no errands near home")
+	Game.state["errand"] = {}
+	Game.state["errand_cool"] = {}
+	Game.state["cargo"] = {}
+	Game.cargo_changed.emit()
+	w().load_system(sid, "docked", 0)
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	var ui: StationUi = main.station_ui
+	check(ui.tut_box.visible and ui.marta_yes.visible and not ui.marta_yes.disabled, "Marta calls with an errand")
+	await shot("16e_marta_offer")
+	var o: Dictionary = ui._offer.duplicate()
+	check(int(o.get("reward", 0)) >= 10000, "errand pays well (%d)" % int(o.get("reward", 0)))
+	ui._marta_take()
+	await wait(0.3)
+	var e := Contracts.errand()
+	check(not e.is_empty() and int(Game.state["cargo"].get(str(o["good"]), 0)) == int(o["qty"]), "errand load in the hold")
+	check(Contracts.errand_offer(sid, 0).is_empty(), "one errand at a time")
+	main.launch()
+	await wait(2.5)
+	var dest: Station = w().stations[int(o["to_st"])]
+	check(w().nav_target == dest, "nav marker on the errand station")
+	check(main.hud.top_label.text.contains("Марта" if Game.lang() == "ru" else "Marta"), "errand timer on the HUD")
+	e["ambush"] = false
+	Game.state["pending_bounty"] = 0
+	var cash0 := int(Game.state["cash"])
+	teleport_true(w().true_pos(dest) + dest.axis_out() * 900.0, w().true_pos(dest))
+	await wait(0.5)
+	w().dock(dest)
+	await wait(1.0)
+	check(int(Game.state["cash"]) == cash0 + int(o["reward"]) and Contracts.errand().is_empty(), "errand paid on arrival")
+	check(ui.tut_box.visible and ui.tut_bye.visible, "Marta says thanks")
+	await shot("16f_marta_thanks")
+	# a second one: the ambush, then the clock runs out
+	Contracts.errand_take(o)
+	main.launch()
+	await wait(2.0)
+	var e2 := Contracts.errand()
+	e2["ambush"] = true
+	e2["undock_t"] = Game.play_time - 30.0
+	var n0 := 0
+	for s in w().ships:
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			n0 += 1
+	await wait(0.5)
+	var n1 := 0
+	for s in w().ships:
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			n1 += 1
+	check(bool(e2.get("ambushed", false)) and n1 > n0, "pirates ambush the errand (%d -> %d)" % [n0, n1])
+	e2["deadline"] = Game.play_time - 1.0
+	await wait(0.3)
+	check(Contracts.errand().is_empty(), "errand fails when time is up")
+	for s in w().ships.duplicate():
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			w().ships.erase(s)
+			(s as Node).queue_free()
+	# a third one is lost by leaving the system
+	Contracts.errand_take(o)
+	w().load_system(1, "jump")
+	await wait(0.5)
+	check(Contracts.errand().is_empty(), "errand fails when you leave the system")
+	Game.state["cargo"] = {}
+	Game.cargo_changed.emit()
 
 
 func _run() -> void:

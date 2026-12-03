@@ -155,6 +155,10 @@ func _process(dt: float) -> void:
 			status = "  ·  " + ("АВТОСТЫКОВКА" if Game.lang() == "ru" else "AUTO-DOCK")
 		if bool(Game.state.get("wanted", false)):
 			status += "  ·  " + ("РАЗЫСКИВАЕТСЯ" if Game.lang() == "ru" else "WANTED")
+		var er := Contracts.errand()
+		if not er.is_empty():
+			status += "  ·  " + ("Марта: %s %s" if Game.lang() == "ru" else "Marta: %s %s") % [
+				Contracts.station_name(int(er["sys"]), int(er["to_st"])), Contracts._clock(Contracts.errand_left())]
 		var pb := int(Game.state.get("pending_bounty", 0))
 		if pb > 0:
 			status += "  ·  " + (("награды к получению: %s" if Game.lang() == "ru" else "bounties to collect: %s") % UiKit.money(pb))

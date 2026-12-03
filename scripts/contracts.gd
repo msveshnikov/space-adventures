@@ -244,3 +244,162 @@ static func targets() -> Dictionary:
 	for c in active():
 		t[int(c["sys"])] = true
 	return t
+
+
+# ------------------------------------------------------------------ Marta's errands
+## Three or more jumps from Helios, in a system with two or more stations, instructor Marta calls in on docking:
+## something went wrong at another station of the same system - rush a load over there before the timer runs out.
+## The cargo is hers (given for free); the fee is big and grows with the distance from home. Some runs are ambushed.
+## One errand at a time; a system offers again 30 minutes (of play) after the last one, 10 after a "not now".
+
+const ERRAND_HOPS := 3
+const ERRANDS := [
+	{"good": "medicine", "qty": 4, "ambush": 0.3,
+		"ru": "Пилот, это Марта! Беда: на станции «%s» вспышка лихорадки, а лекарства застряли здесь. Отвези 4 т медикаментов — люди ждут!",
+		"en": "Pilot, it's Marta! Trouble: a fever outbreak on %s, and the medicine is stuck here. Take 4 t of it over - people are waiting!"},
+	{"good": "machinery", "qty": 5, "ambush": 0.3,
+		"ru": "Марта на связи. На станции «%s» отказало жизнеобеспечение. Запчасти — 5 т машин — уже грузят тебе в трюм. Лети быстрее!",
+		"en": "Marta here. Life support failed on %s. The spare parts - 5 t of machinery - are going into your hold. Hurry!"},
+	{"good": "electronics", "qty": 3, "ambush": 0.35,
+		"ru": "Это Марта. У станции «%s» сгорел навигационный компьютер — корабли не могут сесть. Нужны 3 т электроники, срочно!",
+		"en": "Marta here. The navigation computer of %s burnt out - ships can't dock. They need 3 t of electronics, fast!"},
+	{"good": "uranium", "qty": 2, "ambush": 0.4,
+		"ru": "Пилот, выручай! Реактор станции «%s» глохнет. Довези 2 т урана, пока они не остались без света и тепла.",
+		"en": "Pilot, help! The reactor of %s is dying. Bring them 2 t of uranium before the lights and heat go out."},
+	{"good": "weapons", "qty": 3, "ambush": 1.0,
+		"ru": "Марта на связи. Пираты осадили станцию «%s». Отвези им 3 т оружия для обороны. Будь готов — по дороге тебя попытаются перехватить.",
+		"en": "Marta here. Pirates are besieging %s. Take them 3 t of weapons. Be ready - they will try to intercept you on the way."},
+]
+
+static var _hops: Dictionary = {}
+
+
+## Jumps from Helios along lanes a starter ship can fly (<= 10 ly).
+static func hops_from_home(sid: int) -> int:
+	if _hops.is_empty():
+		var adj := {}
+		for s in Game.galaxy["systems"]:
+			adj[int(s["id"])] = []
+		for l in Game.galaxy["lanes"]:
+			if float(l[2]) <= 10.0:
+				adj[int(l[0])].append(int(l[1]))
+				adj[int(l[1])].append(int(l[0]))
+		_hops[0] = 0
+		var q := [0]
+		while not q.is_empty():
+			var u: int = q.pop_front()
+			for v in adj[u]:
+				if not _hops.has(v):
+					_hops[v] = int(_hops[u]) + 1
+					q.append(v)
+	return int(_hops.get(sid, 99))
+
+
+static func errand() -> Dictionary:
+	return Game.state.get("errand", {})
+
+
+## Marta's call for this station, or {} (tutorial first, one errand at a time, cooldowns per system).
+static func errand_offer(sid: int, st: int) -> Dictionary:
+	if not bool(Game.state.get("tutorial_done", false)) or not errand().is_empty():
+		return {}
+	if hops_from_home(sid) < ERRAND_HOPS:
+		return {}
+	var sts: Array = Game.system_data(sid).get("stations", [])
+	if sts.size() < 2:
+		return {}
+	var cool: Dictionary = Game.state.get("errand_cool", {})
+	if Game.play_time < float(cool.get(str(sid), -1.0)):
+		return {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([sid, st, int(Game.play_time / 1800.0), 4242])
+	var here: Array = sts[clampi(st, 0, sts.size() - 1)]["position"]
+	var far: Array = []
+	for o in sts:
+		if int(o["id"]) != st:
+			var op: Array = o["position"]
+			far.append([int(o["id"]), Vector3(here[0], here[1], here[2]).distance_to(Vector3(op[0], op[1], op[2])) / 1000.0])
+	far.sort_custom(func(a, b): return a[1] > b[1])
+	var dest: Array = far[rng.randi() % mini(2, far.size())]   # one of the two farthest stations
+	var si := rng.randi() % ERRANDS.size()
+	var e: Dictionary = ERRANDS[si]
+	var km := float(dest[1])
+	var reward := int((6000.0 + 1500.0 * hops_from_home(sid) + 4.0 * km) * (1.5 if _is_deep(sid) else 1.0) / 100.0) * 100
+	return {"sys": sid, "from_st": st, "to_st": int(dest[0]), "km": km, "scen": si, "good": str(e["good"]), "qty": int(e["qty"]),
+		"reward": reward, "time": maxf(240.0, 150.0 + km * 0.5), "ambush": rng.randf() < float(e["ambush"])}
+
+
+static func errand_text(o: Dictionary) -> String:
+	var e: Dictionary = ERRANDS[int(o["scen"]) % ERRANDS.size()]
+	var s := str(e["ru" if _ru() else "en"]) % station_name(int(o["sys"]), int(o["to_st"]))
+	return s + ("\n%s · %.0f км · награда %s" if _ru() else "\n%s · %.0f km · reward %s") % [
+		_clock(float(o["time"])), float(o["km"]), UiKit.money(int(o["reward"]))]
+
+
+static func _clock(s: float) -> String:
+	s = maxf(s, 0.0)
+	return "%d:%02d" % [int(s) / 60, int(s) % 60]
+
+
+static func errand_take(o: Dictionary) -> bool:
+	if Game.cargo_free() < int(o["qty"]):
+		return false
+	Game.add_cargo(str(o["good"]), int(o["qty"]))
+	var e := o.duplicate()
+	e["deadline"] = Game.play_time + float(o["time"])
+	e["undock_t"] = -1.0
+	Game.state["errand"] = e
+	Game.save_game()
+	return true
+
+
+static func errand_decline(o: Dictionary) -> void:
+	var cool: Dictionary = Game.state.get("errand_cool", {})
+	cool[str(int(o["sys"]))] = Game.play_time + 600.0
+	Game.state["errand_cool"] = cool
+
+
+static func _errand_end(cool_s: float) -> void:
+	var e := errand()
+	var cool: Dictionary = Game.state.get("errand_cool", {})
+	cool[str(int(e.get("sys", -1)))] = Game.play_time + cool_s
+	Game.state["errand_cool"] = cool
+	Game.state["errand"] = {}
+
+
+## Time left on the errand clock (seconds), or -1 without an errand.
+static func errand_left() -> float:
+	var e := errand()
+	return float(e["deadline"]) - Game.play_time if not e.is_empty() else -1.0
+
+
+## Called on docking: hands the load over at the right station. Returns Marta's thank-you line (or "").
+static func errand_dock(sid: int, st: int) -> String:
+	var e := errand()
+	if e.is_empty() or int(e["sys"]) != sid or int(e["to_st"]) != st:
+		return ""
+	var g := str(e["good"])
+	var have := int(Game.state["cargo"].get(g, 0))
+	if have < int(e["qty"]):
+		Game.notify(("Марта: груза не хватает — нужно %d т, в трюме %d т" if _ru() else "Marta: the load is short - %d t needed, %d t aboard") % [int(e["qty"]), have], "warn")
+		return ""
+	Game.state["cargo"][g] = have - int(e["qty"])
+	if int(Game.state["cargo"][g]) <= 0:
+		Game.state["cargo"].erase(g)
+	Game.cargo_changed.emit()
+	var r := int(e["reward"])
+	Game.add_cash(r)
+	Game.state["errands_done"] = int(Game.state.get("errands_done", 0)) + 1
+	Game.state["jobs_done"] = int(Game.state.get("jobs_done", 0)) + 1
+	_errand_end(1800.0)
+	Game.notify(("Поручение Марты выполнено! +%s" if _ru() else "Marta's errand done! +%s") % UiKit.money(r), "reward")
+	return ("Успел! Станция «%s» спасена — спасибо, пилот. Перевела тебе %s. Я ещё позвоню, когда будет горячо." if _ru() else
+		"You made it! %s is saved - thank you, pilot. I've sent you %s. I'll call again when things get hot.") % [station_name(sid, st), UiKit.money(r)]
+
+
+## Runs out of time, or the pilot left the system: the errand is off (the load stays in the hold).
+static func errand_fail(why: String) -> void:
+	if errand().is_empty():
+		return
+	_errand_end(900.0)
+	Game.notify(("Марта: %s. Груз оставь себе." if _ru() else "Marta: %s. Keep the load.") % why, "warn")
