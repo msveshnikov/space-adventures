@@ -10,6 +10,7 @@
 | Репозиторий | https://github.com/msveshnikov/space-adventures (публичный) |
 | Веб-версия | https://maxims.top/space/ (сервер `ubuntu@severance.lol:/var/www/maxims/space/`) |
 | APK | https://maxims.top/space/SpaceAdventures.apk |
+| itch.io | https://extender777.itch.io/space-adventures (game id 5506892, правка: https://itch.io/game/edit/5506892); обложка `store/itch/cover_630x500.png` |
 | Windows exe | https://github.com/msveshnikov/space-adventures/releases/latest/download/SpaceAdventures.exe |
 | Портал | maxims.top (исходник `C:\My-progs\Godot\maxims\index.html`, карточка «Space Adventures») |
 | Концепт-арт | `concept/` (ChatGPT, чат «Generate Space Art») |
@@ -63,3 +64,12 @@ populate → make_fx → make_audio. После новых файлов — `god
 - Загрузка из встроенного браузера: CORS-сервер на 127.0.0.1:8765; Play Console читает localhost (AAB — подмена
   `HTMLInputElement.prototype.click`), YouTube Studio — нет (куски по 1.4 МБ через hash → IndexedDB). Панель браузера
   должна быть видна: скрытая панель не рисует формы Play и стопорит публикацию на YouTube.
+
+## itch.io
+Страница https://extender777.itch.io/space-adventures: HTML (веб-сборка zip, встраивание 1280×720, мобильная, альбомная,
+кнопка полноэкрана) + exe (Windows) + apk (Android), бесплатно без платежей, «В разработке», жанр «Симуляторы»,
+10 тегов, ИИ-раскрытие (графика, звук, текст, код). Встроенный браузер не проходит Cloudflare на itch.io — работать
+через Claude in Chrome (там пользователь залогинен). Загрузка больших файлов: расширение отдаёт ≤ 10 МБ за вызов
+(сумма на весь batch), localhost и maxims.top из страницы itch не читаются (Local Network Access / нет CORS), поэтому
+файлы режутся `split -b 9000000` на куски, каждый кусок — отдельным file_upload в свой input, в странице
+собираются `new File([...parts])` и подсовываются в input itch через перехват `HTMLInputElement.prototype.click`.
