@@ -27,6 +27,13 @@ var _left_h := 0.0
 var marta_no: Button
 var _offer: Dictionary = {}
 var _toast_id := 0
+# finger scrolling of the tab content (see _input)
+var _sc: ScrollContainer
+var _fd := false          # a finger went down on the content
+var _fdrag := false       # ... and has moved far enough to be a scroll, not a tap
+var _facc := Vector2.ZERO
+var _fpos := Vector2.ZERO # scroll position as a float (whole pixels would drop slow drags)
+var _fling := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -109,6 +116,7 @@ func _ready() -> void:
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cv.add_child(sc)
+	_sc = sc
 	content = UiKit.vbox(6)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(content)
@@ -123,6 +131,71 @@ func _ready() -> void:
 			tut_text.text = text
 			tut_bye.visible = true
 			tut_box.visible = true)
+
+
+## Finger scrolling for the tab content (the long Jobs list above all). Godot's own drag-to-scroll in a ScrollContainer
+## works only where the engine sees a touchscreen and never when the finger lands on a button or a job card, so on the
+## phone the list did not move. A drag past a few pixels scrolls (with a fling on release); it also cancels the press
+## of the button under the finger, so scrolling over "Take" does not take the job.
+func _input(e: InputEvent) -> void:
+	if not visible or _sc == null:
+		return
+	if e is InputEventScreenTouch:
+		var t := e as InputEventScreenTouch
+		if t.index != 0:
+			return
+		if t.pressed:
+			_fd = _sc.get_global_rect().has_point(t.position)
+			_fdrag = false
+			_facc = Vector2.ZERO
+			_fling = Vector2.ZERO
+		else:
+			_fd = false
+			_fdrag = false
+	elif e is InputEventScreenDrag and _fd:
+		var d := e as InputEventScreenDrag
+		if d.index != 0:
+			return
+		var k := maxf(scale.x, 0.01)
+		_facc += d.relative
+		if not _fdrag:
+			if _facc.length() < UiKit.px(14):
+				return
+			_fdrag = true
+			_fpos = Vector2(_sc.scroll_horizontal, _sc.scroll_vertical)
+			_cancel_presses(content)
+			_fpos -= (_facc - d.relative) / k
+		_fpos -= d.relative / k
+		_fpos = _fpos.clamp(Vector2.ZERO, _scroll_max())
+		_sc.scroll_horizontal = int(roundf(_fpos.x))
+		_sc.scroll_vertical = int(roundf(_fpos.y))
+		_fling = -d.velocity / k
+	elif e is InputEventMouseMotion and _fdrag:
+		# the mouse emulated from the finger: keep it from re-arming the button under it or scrolling a second time
+		get_viewport().set_input_as_handled()
+
+
+func _process(dt: float) -> void:
+	if _fd or _fling.length() < 30.0 or not visible or _sc == null:
+		_fling = Vector2.ZERO if not _fd else _fling
+		return
+	_fpos = (_fpos + _fling * dt).clamp(Vector2.ZERO, _scroll_max())
+	_sc.scroll_horizontal = int(roundf(_fpos.x))
+	_sc.scroll_vertical = int(roundf(_fpos.y))
+	_fling *= exp(-4.0 * dt)
+
+
+func _scroll_max() -> Vector2:
+	return Vector2(maxf(0.0, _sc.get_h_scroll_bar().max_value - _sc.size.x), maxf(0.0, _sc.get_v_scroll_bar().max_value - _sc.size.y))
+
+
+## Drop the half-made press of every button under `n` (disabling a button clears its press; it is enabled right back).
+func _cancel_presses(n: Node) -> void:
+	for c in n.get_children():
+		if c is BaseButton and not (c as BaseButton).disabled:
+			(c as BaseButton).disabled = true
+			(c as BaseButton).disabled = false
+		_cancel_presses(c)
 
 
 func _show_toast(text: String, kind: String) -> void:

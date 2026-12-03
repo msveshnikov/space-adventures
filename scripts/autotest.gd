@@ -367,6 +367,7 @@ func _jobs_and_deep() -> void:
 	Contracts.take({"id": "t_del", "type": "delivery", "sys": 1, "station": 0, "good": "medicine", "qty": 3, "reward": 2000, "from": 0})
 	check(Contracts.active().size() == 3, "three jobs taken")
 	check(not Contracts.take(offs[0]), "no fourth job")
+	await _jobs_scroll()
 	Game.state["cargo"] = {"medicine": 3}   # a hold full of random loot would take less than 3 t
 	var cash0 := int(Game.state["cash"])
 	Contracts.on_dock(1, 0)
@@ -440,6 +441,80 @@ func _jobs_and_deep() -> void:
 	w().load_system(1, "docked")
 	main._on_docked(w().docked_at)
 	await wait(1.0)
+
+
+## Finger scrolling of the Jobs tab: a drag that starts on a "Drop" button scrolls the list and drops nothing,
+## a tap on the same button still works.
+func _jobs_scroll() -> void:
+	var su: StationUi = main.station_ui
+	su.show_tab("jobs")
+	await wait(0.3)
+	var fill: Array = []
+	while su._scroll_max().y < 400.0 and fill.size() < 40:   # big screens: make the list longer than the box
+		var c := Control.new()
+		c.custom_minimum_size = Vector2(10, 80)
+		su.content.add_child(c)
+		fill.append(c)
+		await get_tree().process_frame
+	await get_tree().process_frame
+	var btn: Button = null
+	for n in su.content.find_children("*", "Button", true, false):
+		if (n as Button).text in ["Отказаться", "Drop"] and su._sc.get_global_rect().encloses((n as Button).get_global_rect()):
+			btn = n
+			break
+	check(btn != null, "jobs tab: a Drop button on screen")
+	if btn == null:
+		return
+	var xf := get_viewport().get_final_transform()
+	var at: Vector2 = btn.get_global_rect().get_center()
+	var n0 := Contracts.active().size()
+	su._sc.scroll_vertical = 0
+	_ftouch(xf * at, true)
+	await get_tree().process_frame
+	for k in 12:
+		_fdrag(xf * (at - Vector2(0, 25 * (k + 1))), xf.basis_xform(Vector2(0, -25)), xf.basis_xform(Vector2(0, -1500)))
+		await get_tree().process_frame
+	var dragged := su._sc.scroll_vertical
+	_ftouch(xf * (at - Vector2(0, 300)), false)
+	await wait(0.6)
+	check(dragged > 150, "jobs list scrolls under a finger (%d px)" % dragged)
+	check(su._sc.scroll_vertical > dragged, "and keeps gliding after the finger lets go (%d px)" % su._sc.scroll_vertical)
+	check(Contracts.active().size() == n0, "a drag that starts on Drop drops nothing")
+	# a plain tap on the button still presses it
+	su._fling = Vector2.ZERO
+	su._sc.scroll_vertical = 0
+	await get_tree().process_frame
+	var keep: Array = Contracts.active().duplicate(true)
+	at = btn.get_global_rect().get_center()
+	_ftouch(xf * at, true)
+	await get_tree().process_frame
+	_ftouch(xf * at, false)
+	await wait(0.3)
+	check(Contracts.active().size() == n0 - 1, "a tap on Drop still drops the job")
+	Contracts.active().clear()
+	Contracts.active().append_array(keep)
+	for c in fill:
+		if is_instance_valid(c):
+			c.queue_free()
+	su.show_tab("jobs")
+	await wait(0.2)
+
+
+func _ftouch(at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = at
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _fdrag(at: Vector2, rel: Vector2, vel: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = at
+	e.relative = rel
+	e.velocity = vel
+	Input.parse_input_event(e)
 
 
 ## Docking computer with the planet between the ship and the station (Cyncas B, where a pilot hit the planet):
