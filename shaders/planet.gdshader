@@ -49,7 +49,10 @@ void fragment() {
 	float hy = textureGrad(data_tex, uv + vec2(0.0, e), dx, dy).r - textureGrad(data_tex, uv - vec2(0.0, e), dx, dy).r;
 	vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), d) + vec3(1e-5, 0.0, 0.0));
 	vec3 north = cross(d, east);
-	vec3 n_obj = normalize(d - bump * (hx * east - hy * north));
+	// the east/north frame degenerates at the poles (cross(up, d) -> 0): fade the bump out there, or the normals
+	// there jump from pixel to pixel and the pole sparkles as the planet turns
+	float pole_fade = 1.0 - smoothstep(0.93, 0.995, abs(d.y));
+	vec3 n_obj = normalize(d - bump * pole_fade * (hx * east - hy * north));
 	vec3 n_world = normalize((MODEL_MATRIX * vec4(n_obj, 0.0)).xyz);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	ALBEDO = hue(alb, hue_shift);

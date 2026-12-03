@@ -11,6 +11,12 @@ varying vec3 odir;
 
 void vertex() {
 	odir = normalize(VERTEX);
+	// Pull the shell toward the camera in depth only (view-space scale keeps the screen position): it sits just
+	// above the surface, and a 24-bit depth buffer (GL Compatibility: phones, web) at tens of km can't tell them apart,
+	// so the layer flickered in and out of the surface frame to frame.
+	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vp.xyz *= 0.975;
+	POSITION = PROJECTION_MATRIX * vp;
 }
 
 void fragment() {

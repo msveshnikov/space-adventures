@@ -61,6 +61,7 @@ func setup(d: Dictionary, low: bool) -> void:
 		cm.set_shader_parameter("opacity", 0.55 if kind == "volcanic" else 0.72)
 		if kind == "volcanic":
 			cm.set_shader_parameter("tint", Color(0.35, 0.32, 0.3))
+		cm.render_priority = 0   # clouds, then the glow, then the rings: they share a centre, so depth sorting can flip
 		clouds.material_override = cm
 		clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(clouds)
@@ -77,6 +78,7 @@ func setup(d: Dictionary, low: bool) -> void:
 		amat.shader = load("res://shaders/atmosphere.gdshader")
 		amat.set_shader_parameter("color", ATMO.get(kind, Color(0.5, 0.7, 1.0)))
 		amat.set_shader_parameter("strength", 1.6 if kind.begins_with("gas") else 1.3)
+		amat.render_priority = 1
 		atmo.material_override = amat
 		atmo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(atmo)
@@ -91,6 +93,7 @@ func setup(d: Dictionary, low: bool) -> void:
 		rm.shader = load("res://shaders/ring.gdshader")
 		rm.set_shader_parameter("ring_tex", load("res://assets/textures/planets/ring_%d.png" % ri))
 		rm.set_shader_parameter("inner", 1.3 / 2.3)
+		rm.render_priority = 2
 		ring.material_override = rm
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.basis = _tilt * Basis(Vector3.RIGHT, deg_to_rad(12.0))

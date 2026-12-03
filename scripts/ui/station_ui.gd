@@ -20,6 +20,10 @@ var tut_text: Label
 var tut_bye: Button
 var _toast: Label
 var marta_yes: Button
+var _hp: Control
+var _tv: VBoxContainer
+var _tab_btns: Array[Button] = []
+var _left_h := 0.0
 var marta_no: Button
 var _offer: Dictionary = {}
 var _toast_id := 0
@@ -66,6 +70,7 @@ func _ready() -> void:
 	hv.add_child(money_label)
 	hp.add_child(hv)
 	left.add_child(hp)
+	_hp = hp
 	# tab buttons scroll if the screen is too short for all of them; LAUNCH stays pinned at the bottom
 	var tsc := ScrollContainer.new()
 	tsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -74,11 +79,15 @@ func _ready() -> void:
 	var tv := UiKit.vbox(8)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tsc.add_child(tv)
+	_tv = tv
 	for t in [["market", "market"], ["shipyard", "shipyard"], ["services", "services"], ["bank", "bank"], ["jobs", "jobs"], ["bounties", "bounties"]]:
 		var b := UiKit.button(Game.t(t[1]), func(): show_tab(t[0]), 22)
 		_tabs[t[0]] = b
 		tv.add_child(b)
-	tv.add_child(UiKit.button(Game.t("galaxy"), func(): open_map.emit(), 22))
+		_tab_btns.append(b)
+	var gb := UiKit.button(Game.t("galaxy"), func(): open_map.emit(), 22)
+	tv.add_child(gb)
+	_tab_btns.append(gb)
 	var lb := UiKit.accent_button(Game.t("launch"), func(): launch.emit(), 28)
 	launch_btn = lb
 	lb.custom_minimum_size = Vector2(0, UiKit.px(60))
@@ -212,6 +221,31 @@ func _fit_margins() -> void:
 	_margin.add_theme_constant_override("margin_right", int(maxf(sz.x * 0.05, ins.z)))
 	_margin.add_theme_constant_override("margin_top", int(maxf(sz.y * 0.04, ins.y)))
 	_margin.add_theme_constant_override("margin_bottom", int(maxf(sz.y * 0.04, ins.w)))
+	_left_h = sz.y - maxf(sz.y * 0.04, ins.y) - maxf(sz.y * 0.04, ins.w)
+	_fit_left.call_deferred()
+
+
+## Short screens (phones with the big touch UI): the seven tab buttons shrink so all of them fit between the station
+## header and LAUNCH, instead of the last one (Galaxy map) hiding below the fold of the scroll box.
+func _fit_left() -> void:
+	if _tab_btns.is_empty() or _hp == null or _left_h <= 0.0:
+		return
+	await get_tree().process_frame   # let the wrapped station name settle into its one or two lines
+	var avail := _left_h
+	var n := _tab_btns.size()
+	var room := avail - maxf(_hp.size.y, _hp.get_combined_minimum_size().y) - launch_btn.get_combined_minimum_size().y - 16.0
+	var full_h := float(UiKit.px(46))
+	var full := n * full_h + (n - 1) * 8.0
+	var sep := 8 if room >= full else 4
+	_tv.add_theme_constant_override("separation", sep)
+	var per := minf(full_h, floorf((room - (n - 1) * sep) / n))
+	for b in _tab_btns:
+		var fs := UiKit.px(22)
+		b.custom_minimum_size.y = per
+		b.add_theme_font_size_override("font_size", fs)
+		while fs > 12 and b.get_combined_minimum_size().y > per:
+			fs -= 1
+			b.add_theme_font_size_override("font_size", fs)
 
 
 func open(st: Station) -> void:
@@ -223,6 +257,7 @@ func open(st: Station) -> void:
 	show_tab(tt if tt != "" else tab)
 	_refresh_tutor()
 	_marta()
+	_fit_left.call_deferred()   # the header just got this station's name (one or two lines)
 
 
 ## Marta calls in far systems: her thanks for a finished errand, or a new urgent one.

@@ -159,6 +159,33 @@ func _docktest() -> void:
 
 ## --flickertest: flies at the Helios station from 4 km to 300 m and saves runs of consecutive frames to
 ## renders/flicker/ (texture shimmer and z-fighting show up as frame-to-frame noise; tools/flicker.py measures it).
+## --planetflicker: every planet of a few systems seen from ~6 radii (far layer), slow drift, 5 frames each.
+func _planetflicker() -> void:
+	await wait(1.0)
+	var dir := ProjectSettings.globalize_path("res://renders/flicker/")
+	DirAccess.make_dir_recursive_absolute(dir)
+	main.launch()
+	await wait(1.0)
+	for sid in ([1] if Game.has_arg("--pole") else [0, 1, 2, 5]):
+		w().load_system(sid, "jump")
+		await wait(1.0)
+		for i in w().planets.size():
+			var pl: Planet = w().planets[i]
+			var c := pl.true_pos
+			var pole := pl._tilt * Vector3.UP
+			var from := c + (Vector3(0.3, 0.25, 1.0).normalized() * pl.radius * 6.0)
+			if Game.has_arg("--pole"):
+				from = c + (pole + pole.cross(Vector3.RIGHT).normalized() * 0.35).normalized() * pl.radius * 3.0
+			teleport_true(from, c)
+			await wait(0.4)
+			p().velocity = p().global_basis.x * (0.0 if Game.has_arg("--pole") else 300.0)
+			for f in 5:
+				await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png(dir + "planet%d%d_%04d_%d.png" % [sid, i, int(pl.radius / 10.0), f])
+			say("planet frames sys %d #%d %s r=%d" % [sid, i, str(pl.data.get("type", "")), int(pl.radius)])
+	get_tree().quit()
+
+
 func _flickertest() -> void:
 	await wait(1.0)
 	var dir := ProjectSettings.globalize_path("res://renders/flicker/")
@@ -278,6 +305,8 @@ func _jobs_and_deep() -> void:
 	check(offs.size() >= 2, "job offers at the station (%d)" % offs.size())
 	await shot("14b_jobs")
 	check(_fits_width(main.station_ui.content), "jobs tab: no sideways scrolling")
+	var su: StationUi = main.station_ui
+	check(su._tab_btns[-1].get_global_rect().end.y <= su.launch_btn.get_global_rect().position.y + 1.0, "all tab buttons fit above LAUNCH")
 	var far: int = deep[0]
 	Contracts.active().clear()
 	Contracts.take({"id": "t_scout", "type": "scout", "sys": far, "reward": 3000, "from": 1})
@@ -285,7 +314,7 @@ func _jobs_and_deep() -> void:
 	Contracts.take({"id": "t_del", "type": "delivery", "sys": 1, "station": 0, "good": "medicine", "qty": 3, "reward": 2000, "from": 0})
 	check(Contracts.active().size() == 3, "three jobs taken")
 	check(not Contracts.take(offs[0]), "no fourth job")
-	Game.add_cargo("medicine", 3)
+	Game.state["cargo"] = {"medicine": 3}   # a hold full of random loot would take less than 3 t
 	var cash0 := int(Game.state["cash"])
 	Contracts.on_dock(1, 0)
 	check(int(Game.state["cash"]) == cash0 + 2000 and int(Game.state["cargo"].get("medicine", 0)) == 0, "delivery handed over and paid")
@@ -438,6 +467,9 @@ func _marta_errand() -> void:
 func _run() -> void:
 	if Game.has_arg("--docktest"):
 		await _docktest()
+		return
+	if Game.has_arg("--planetflicker"):
+		await _planetflicker()
 		return
 	if Game.has_arg("--flickertest"):
 		await _flickertest()

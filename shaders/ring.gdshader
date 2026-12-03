@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode cull_disabled, blend_mix, depth_draw_never, unshaded;
 
-uniform sampler2D ring_tex : source_color, filter_linear, repeat_disable;
+uniform sampler2D ring_tex : source_color, filter_linear_mipmap, repeat_disable;   // mipmaps: no shimmer far away
 uniform float inner = 0.56;          // inner radius / outer radius
 uniform vec3 sun_dir = vec3(1.0, 0.0, 0.0);
 uniform vec3 planet_center;          // world
