@@ -1,6 +1,7 @@
 class_name GalaxyMap
 extends Control
-## Galaxy map: 20 systems, jump lanes, jump-range circle, economy colours, security, visited marks.
+## Galaxy map: 50 systems, jump lanes, jump-range circle, economy colours, security, visited marks, job targets.
+## Opens zoomed on the current system; drag to pan, wheel / pinch / the +- buttons to zoom.
 ## Click a system: info panel with last known prices; "Set jump" stores the target, "JUMP" charges the drive in flight.
 
 signal closed
@@ -18,6 +19,11 @@ var _rect := Rect2()
 var _scale := 1.0
 var _min := Vector2.ZERO
 var _font: Font
+var _center := Vector2.ZERO   # map point (ly) in the middle of the canvas
+var _zoom := 1.0              # 1 = the whole galaxy fits
+var _press := Vector2.INF
+var _dragged := false
+var _touches: Dictionary = {}
 
 
 func _ready() -> void:
@@ -43,7 +49,18 @@ func _ready() -> void:
 	canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	canvas.draw.connect(_draw_map)
 	canvas.gui_input.connect(_on_input)
+	canvas.clip_contents = true
 	root.add_child(canvas)
+	var zb := UiKit.hbox(6)
+	zb.position = Vector2(8, 8)
+	for z in [["+", 1.4], ["−", 1.0 / 1.4]]:
+		var b := UiKit.button(z[0], func(): _zoom_by(z[1], canvas.size * 0.5), 24, 48)
+		zb.add_child(b)
+	zb.add_child(UiKit.button("Вся галактика" if Game.lang() == "ru" else "Whole galaxy", func():
+		_zoom = 1.0
+		_center = _mid()
+		canvas.queue_redraw(), 18))
+	canvas.add_child(zb)
 	var side := UiKit.panel()
 	side.custom_minimum_size = Vector2(UiKit.px(340), 0)
 	root.add_child(side)
@@ -60,33 +77,102 @@ func open(flight: bool) -> void:
 	visible = true
 	var jt := int(Game.state.get("jump_target", -1))
 	selected = jt if jt >= 0 else int(Game.state["system"])
+	# start around the current system, about 50 ly across
+	var b := _bounds()
+	_zoom = maxf(1.0, b.size.x / 50.0)
+	var cs := Game.system_brief(int(Game.state["system"]))
+	_center = Vector2(float(cs["map_pos"][0]), float(cs["map_pos"][1]))
 	_fill_info()
 	canvas.queue_redraw()
 
 
-func _layout() -> void:
-	var xs: Array = []
-	var ys: Array = []
+func _bounds() -> Rect2:
+	var r := Rect2()
+	var first := true
 	for s in Game.galaxy["systems"]:
-		xs.append(float(s["map_pos"][0]))
-		ys.append(float(s["map_pos"][1]))
-	_min = Vector2(xs.min(), ys.min())
-	var span := Vector2(xs.max() - xs.min(), ys.max() - ys.min())
+		var p := Vector2(float(s["map_pos"][0]), float(s["map_pos"][1]))
+		if first:
+			r = Rect2(p, Vector2.ZERO)
+			first = false
+		else:
+			r = r.expand(p)
+	return r
+
+
+func _mid() -> Vector2:
+	return _bounds().get_center()
+
+
+func _layout() -> void:
+	var b := _bounds()
 	var avail := canvas.size - Vector2(160, 90)
-	_scale = minf(avail.x / maxf(span.x, 1), avail.y / maxf(span.y, 1))
-	_rect = Rect2(Vector2(50, 40), span * _scale)
+	_scale = minf(avail.x / maxf(b.size.x, 1), avail.y / maxf(b.size.y, 1)) * _zoom
+	if _center == Vector2.ZERO:
+		_center = b.get_center()
 
 
 func _p(s: Dictionary) -> Vector2:
-	return _rect.position + (Vector2(float(s["map_pos"][0]), float(s["map_pos"][1])) - _min) * _scale
+	return canvas.size * 0.5 + (Vector2(float(s["map_pos"][0]), float(s["map_pos"][1])) - _center) * _scale
+
+
+func _zoom_by(f: float, at: Vector2) -> void:
+	_layout()
+	var before := _center + (at - canvas.size * 0.5) / _scale
+	_zoom = clampf(_zoom * f, 1.0, 8.0)
+	_layout()
+	_center = before - (at - canvas.size * 0.5) / _scale
+	canvas.queue_redraw()
+
+
+func _pan(rel: Vector2) -> void:
+	_center -= rel / maxf(_scale, 0.001)
+	canvas.queue_redraw()
 
 
 func _on_input(e: InputEvent) -> void:
 	var pos := Vector2.INF
-	if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		pos = (e as InputEventMouseButton).position
-	elif e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed:
-		pos = (e as InputEventScreenTouch).position
+	if e is InputEventMouseButton:
+		var mb := e as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_by(1.15, mb.position)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_by(1.0 / 1.15, mb.position)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_press = mb.position
+				_dragged = false
+			else:
+				if not _dragged and _press != Vector2.INF:
+					pos = mb.position
+				_press = Vector2.INF
+	elif e is InputEventMouseMotion and _press != Vector2.INF and _touches.is_empty():
+		var mm := e as InputEventMouseMotion
+		if _dragged or mm.position.distance_to(_press) > 10.0:
+			_dragged = true
+			_pan(mm.relative)
+	elif e is InputEventScreenTouch:
+		var st := e as InputEventScreenTouch
+		if st.pressed:
+			_touches[st.index] = st.position
+		else:
+			_touches.erase(st.index)
+	elif e is InputEventScreenDrag:
+		var sd := e as InputEventScreenDrag
+		if _touches.size() >= 2 and _touches.has(sd.index):
+			# pinch: zoom by the change of the distance between two fingers
+			var other := Vector2.ZERO
+			for k in _touches:
+				if k != sd.index:
+					other = _touches[k]
+					break
+			var d0 := (_touches[sd.index] as Vector2).distance_to(other)
+			var d1 := sd.position.distance_to(other)
+			if d0 > 10.0:
+				_zoom_by(d1 / d0, (sd.position + other) * 0.5)
+			_dragged = true
+		_touches[sd.index] = sd.position
+	elif e is InputEventMagnifyGesture:
+		_zoom_by((e as InputEventMagnifyGesture).factor, (e as InputEventMagnifyGesture).position)
 	if pos == Vector2.INF:
 		return
 	var best := -1
@@ -110,6 +196,7 @@ func _draw_map() -> void:
 	var by := {}
 	for s in Game.galaxy["systems"]:
 		by[int(s["id"])] = s
+	var jobs := Contracts.targets()
 	# jump range
 	var cp := _p(by[cur])
 	canvas.draw_arc(cp, rng * _scale, 0, TAU, 64, Color(UiKit.ORANGE, 0.8), 2.0)
@@ -133,6 +220,11 @@ func _draw_map() -> void:
 			canvas.draw_arc(p, 14, 0, TAU, 24, UiKit.GREEN, 2.5)
 		if id == selected:
 			canvas.draw_arc(p, 20, 0, TAU, 24, UiKit.ORANGE, 3.0)
+		if jobs.has(id):
+			var jc := p + Vector2(-20, -20)
+			canvas.draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -8), jc + Vector2(8, 0), jc + Vector2(0, 8), jc + Vector2(-8, 0)]), Color(1.0, 0.86, 0.3))
+		if bool(s.get("deep", false)):
+			canvas.draw_arc(p, 11, 0, TAU, 20, Color(1.0, 0.3, 0.25, 0.5), 1.0)
 		if id == int(Game.state.get("jump_target", -1)) and id != cur:
 			canvas.draw_line(cp, p, UiKit.ORANGE, 3.0)
 	# legend
@@ -164,6 +256,15 @@ func _fill_info() -> void:
 		h.add_child(a)
 		h.add_child(UiKit.label(line[1], 18, SEC_COL[int(s["security"])] if line[0] == Game.t("security") else UiKit.TEXT))
 		info.add_child(h)
+	if bool(s.get("deep", false)):
+		var dl := UiKit.label("Дальняя система: богатые астероиды, обломки, пиратские асы." if ru else "Far system: rich asteroids, derelicts, pirate aces.", 15, UiKit.ORANGE)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(dl)
+	for c in Contracts.active():
+		if int(c["sys"]) == selected:
+			var jl := UiKit.label("◆ " + Contracts.describe(c), 15, Color(1.0, 0.86, 0.3))
+			jl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			info.add_child(jl)
 	info.add_child(UiKit.label(Game.t("last_prices") + ":", 18, UiKit.TEAL))
 	var kp: Dictionary = Game.state.get("known_prices", {}).get(str(selected), {})
 	if kp.is_empty():

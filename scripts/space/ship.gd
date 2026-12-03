@@ -45,6 +45,7 @@ var radius := 8.0
 var last_attacker: Node = null
 var last_attacked_ms := 0       # when last_attacker last hit us (a crash long after a fight is not their kill)
 var bounty := 0
+var player_dmg := 0.0   # damage the player dealt: a pirate the police finish off still pays the bounty if the player did most of it
 var _fire_cd := 0.0
 var _missile_cd := 0.0
 var _shield_regen_delay := 0.0
@@ -273,6 +274,8 @@ func take_damage(amount: float, by: Node, at: Vector3, collision := false) -> vo
 	if by:
 		last_attacker = by
 		last_attacked_ms = Time.get_ticks_msec()
+		if by is PlayerShip:
+			player_dmg += amount
 	_shield_regen_delay = 2.5
 	_hit_flash = 0.2
 	if shield > 0.0:

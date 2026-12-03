@@ -9,6 +9,7 @@ Rebuild order: galaxy_gen.py -> economy_gen.py -> populate.py (each later step e
 import json
 import math
 import os
+import sys
 from galaxy_gen import Rng, hash32, OUT, add, mul, sub, norm, lerp3, rnd_dir, r1, r3, length
 
 # pirate groups: (ship, group size range, weight per security level 0/1/2)
@@ -69,7 +70,9 @@ def population(sysd):
         in_belt_bonus=0.15 if sysd["asteroid_fields"] else 0.0,
         max_groups=[1, 2, 3][sec], cooldown_s=[300, 150, 90][sec],
         spawn_markers=ambush, spawn_distance_km=[6, 12],
-        groups=groups, bounty_mult=[1.0, 1.2, 1.5][sec],
+        groups=groups, bounty_mult=[1.0, 1.2, 1.5][sec] * (1.6 if sysd.get("deep") else 1.0),
+        # an ace leads the group now and then: a named pilot, tougher, three times the bounty
+        ace_chance=round([0.0, 0.08, 0.15][sec] + (0.2 if sysd.get("deep") else 0.0), 2),
         police_response_s=[25, 70, None][sec])
     # set dressing: wrecks near the ambush points, beacons, a pirate beacon in wild systems
     dressing = []
@@ -83,6 +86,13 @@ def population(sysd):
     jump = next(m for m in sysd["markers"] if m["id"] == "jump_in")
     dressing.append(dict(model="props/jump_buoy.gltf", position=r1(add(jump["position"], [600, 150, 0])), rotation_deg=[0, 0, 0], spin_deg_s=10))
     dressing.append(dict(model="props/jump_buoy.gltf", position=r1(add(jump["position"], [-600, -150, 0])), rotation_deg=[0, 0, 0], spin_deg_s=-10))
+    for m in [m for m in sysd["markers"] if m["kind"] == "derelict"]:
+        # the wrecked freighter: big broken pieces drifting together (its cargo containers are spawned by Godot)
+        for k in range(r.int(5, 8)):
+            dressing.append(dict(model=f"props/wreck_{r.pick(['panel', 'engine', 'truss', 'wing'])}.gltf",
+                                 position=r1(add(m["position"], mul(rnd_dir(r, 0.6), r.rng(40, 380)))),
+                                 rotation_deg=[round(r.rng(0, 360)) for _ in range(3)], spin_deg_s=round(r.rng(-2, 2), 2),
+                                 scale=round(r.rng(1.6, 2.6), 2)))
     if sec == 2 and ambush:
         m0 = next(m for m in sysd["markers"] if m["id"] == ambush[0])
         dressing.append(dict(model="props/pirate_beacon.gltf", position=r1(add(m0["position"], [0, 400, 0])), rotation_deg=[0, 0, 0], spin_deg_s=2))
@@ -135,8 +145,10 @@ def main():
         systems[s["id"]] = sysd
     json.dump(dict(behaviour=BEHAVIOUR, loot=LOOT, pirate_groups=PIRATE_GROUPS),
               open(os.path.join(OUT, "ai.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1)
-    json.dump(tutorial(systems[0], systems[1]), open(os.path.join(OUT, "tutorial.json"), "w", encoding="utf8"),
-              ensure_ascii=False, indent=1)
+    # tutorial.json has been edited by hand since (longer texts, English hints, the goodbye): rewrite it only on request
+    if "--tutorial" in sys.argv or not os.path.exists(os.path.join(OUT, "tutorial.json")):
+        json.dump(tutorial(systems[0], systems[1]), open(os.path.join(OUT, "tutorial.json"), "w", encoding="utf8"),
+                  ensure_ascii=False, indent=1)
     for sid in (0, 1):
         pp = systems[sid]["population"]
         print(sid, "traders", len(pp["traffic"]), "police", len(pp["police"]), "pirate groups",

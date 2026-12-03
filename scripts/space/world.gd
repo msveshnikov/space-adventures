@@ -56,6 +56,9 @@ var _squad_due := -1.0     # seconds until a police squad arrives for a wanted p
 var _squad_cd := 0.0
 var _squads := 0            # squads sent in this system
 var _lawful_hits := 0
+var derelicts: Array = []   # wrecked freighters in deep systems: {key, pos (true), cargo, n, guarded, active}
+var _hunt_t := 0.0          # time in flight in the system of an active hunt job (the ace shows up after a while)
+var _hunt_spawned := false
 
 
 func _init() -> void:
@@ -111,6 +114,7 @@ func clear_system() -> void:
 	ships.clear()
 	loot.clear()
 	markers.clear()
+	derelicts.clear()
 	docked_at = null
 	nav_target = null
 	tutorial_drone = null
@@ -166,6 +170,16 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 		markers[str(m["id"])] = Vector3(p[0], p[1], p[2])
 	for d in sys.get("population", {}).get("set_dressing", []):
 		_dressing(d)
+	var salv: Dictionary = Game.state.get("salvaged", {})
+	for m in sys["markers"]:
+		if str(m.get("kind", "")) == "derelict":
+			var key := "%d:%s" % [id, str(m["id"])]
+			# salvage comes back 40 minutes (of play) after it was taken
+			if salv.has(key) and Game.play_time - float(salv[key]) < 2400.0:
+				continue
+			var mp: Array = m["position"]
+			derelicts.append({"key": key, "pos": Vector3(mp[0], mp[1], mp[2]), "cargo": str(m.get("cargo", "rare_metals")),
+				"n": int(m.get("containers", 3)), "guarded": float(m.get("guarded", 0.5)), "active": false})
 	player = PlayerShip.new()
 	player.name = "Player"
 	universe.add_child(player)
@@ -191,8 +205,15 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 	_lawful_hits = 0
 	recenter(true)
 	update_far(0.0)
+	_hunt_t = 0.0
+	_hunt_spawned = false
 	if arrive == "jump":
 		_arrival_pirates()
+		for d in derelicts:
+			Game.notify(_t("distress") % _fmt_km(true_pos(player).distance_to(d["pos"])), "warn")
+		var hj := Contracts.hunt_here(id)
+		if not hj.is_empty():
+			Game.notify(_t("hunt_here") % _ace_label(int(hj["ace"])), "warn")
 	Sfx.music("music_flight")
 	Net.join(id, arrive == "docked")
 	system_loaded.emit(id)
@@ -223,6 +244,7 @@ func _dressing(d: Dictionary) -> void:
 	var r: Array = d.get("rotation_deg", [0, 0, 0])
 	n.rotation_degrees = Vector3(r[0], r[1], r[2])
 	n.set_meta("spin", float(d.get("spin_deg_s", 0.0)))
+	n.scale = Vector3.ONE * float(d.get("scale", 1.0))
 	n.add_to_group("dressing")
 	for sb in n.find_children("*", "StaticBody3D", true, false):
 		(sb as StaticBody3D).collision_layer = 1
@@ -292,6 +314,8 @@ func _physics_process(dt: float) -> void:
 		_tick_pirates(dt)
 		_tick_traders(dt)
 		_tick_loot()
+		_tick_derelicts()
+		_tick_hunt(dt)
 		_aim_rock()
 		_tick_dock()
 		_tick_jump(dt)
@@ -462,7 +486,8 @@ func _tick_pirates(dt: float) -> void:
 		spawn_pirates(false)
 
 
-func spawn_pirates(at_arrival: bool) -> void:
+## A pirate group near the player (or around `at`, a true position). `job` = a hunt contract: its ace leads the group.
+func spawn_pirates(at_arrival: bool, at := Vector3.INF, job := {}) -> void:
 	var pir: Dictionary = sys.get("population", {}).get("pirates", {})
 	var groups: Array = pir.get("groups", [])
 	if groups.is_empty():
@@ -472,23 +497,44 @@ func spawn_pirates(at_arrival: bool) -> void:
 		pairs.append([g, float(g["weight"])])
 	var r := Mulberry.new(randi())
 	var g: Dictionary = r.weighted(pairs)
+	if not job.is_empty():   # a hunted ace flies with its best wingmen
+		for gg in groups:
+			if "pirate_interceptor" in gg["ships"] and gg["ships"].size() > g["ships"].size():
+				g = gg
+		if not "pirate_interceptor" in g["ships"]:
+			g = {"ships": ["pirate_interceptor", "pirate_raider"]}
 	var dist_km: Array = pir.get("spawn_distance_km", [6, 12])
 	var d := randf_range(float(dist_km[0]), float(dist_km[1])) * 1000.0 * (0.5 if at_arrival else 1.0)
 	var dir := (player.forward() + Vector3(randf_range(-0.7, 0.7), randf_range(-0.4, 0.4), randf_range(-0.7, 0.7))).normalized()
-	if player.cruise > 0.1:
+	if player.cruise > 0.1 and at == Vector3.INF:
 		player.drop_cruise(true)
 		Game.notify(_t("interdict"), "danger")
 		d = 3500.0
 	var base := true_pos(player) + dir * d
+	if at != Vector3.INF:
+		base = at + Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)).normalized() * 1800.0
 	var k := 0
 	for sid in g["ships"]:
 		var ai := spawn_ai_near(str(sid), "pirate", base + Vector3(k * 120.0, k * 40.0, -k * 80.0))
 		ai.basis = Basis.looking_at((true_pos(player) - ai.position).normalized(), Vector3.UP)
 		ai.set_hunt(player)
 		ai.bounty = int(Game.economy.get("bounty", {}).get(str(sid), 1000) * float(pir.get("bounty_mult", 1.0)))
+		if k == 0 and (not job.is_empty() or randf() < float(pir.get("ace_chance", 0.0))):
+			# an ace: a named pilot, tougher, three times the bounty
+			var ai_idx := int(job["ace"]) if not job.is_empty() else randi() % Contracts.ACE_NAMES.size()
+			ai.set_meta("ace", _ace_label(ai_idx))
+			if not job.is_empty():
+				ai.set_meta("job", str(job["id"]))
+			ai.max_hull *= 1.8
+			ai.hull = ai.max_hull
+			ai.max_shield *= 1.5
+			ai.shield = ai.max_shield
+			ai.bounty *= 3
+			Game.notify(_t("ace") % _ace_label(ai_idx), "danger")
 		k += 1
 	_pirate_cd = float(pir.get("cooldown_s", 150))
-	Game.notify(_t("pirates"), "danger")
+	if groups.is_empty() or job.is_empty():
+		Game.notify(_t("pirates"), "danger")
 	Sfx.play("alarm", -2.0)
 	mark_combat()
 	var resp = pir.get("police_response_s", null)
@@ -525,15 +571,21 @@ func _on_ai_hit(s: Ship, by: Node) -> void:
 func _on_ai_died(s: Ship, killer: Node) -> void:
 	ships.erase(s)
 	var ai := s as AiShip
-	if killer == player:
+	var player_kill := killer == player or (ai.faction == "pirate" and ai.player_dmg >= 0.5 * (ai.max_hull + ai.max_shield))
+	if player_kill:
 		if ai.faction == "pirate":
 			Game.state["kills"] = int(Game.state["kills"]) + 1
 			var kb: Dictionary = Game.state.get("kills_by", {})
 			kb[ai.ship_id] = int(kb.get(ai.ship_id, 0)) + 1
 			Game.state["kills_by"] = kb
 			Game.state["pending_bounty"] = int(Game.state["pending_bounty"]) + ai.bounty
-			Game.notify(_t("bounty") % ai.bounty, "good")
-		elif ai.faction in ["trader", "police"]:
+			if ai.has_meta("ace"):
+				Game.notify(_t("ace_down") % [str(ai.get_meta("ace")), ai.bounty], "reward")
+			else:
+				Game.notify(_t("bounty") % ai.bounty, "reward")
+			if ai.has_meta("job"):
+				Contracts.ace_killed(str(ai.get_meta("job")))
+		elif ai.faction in ["trader", "police"] and killer == player:
 			make_wanted()
 	if s == tutorial_drone:
 		Game.state["tutorial"] = "jump"
@@ -628,7 +680,9 @@ func dock(st: Station) -> void:
 	if b > 0:
 		Game.add_cash(b)
 		Game.state["pending_bounty"] = 0
-		Game.notify(_t("bounty_paid") % b, "good")
+		Game.state["bounty_total"] = int(Game.state.get("bounty_total", 0)) + b
+		Game.notify(_t("bounty_paid") % b, "reward")
+	Contracts.on_dock(sys_id, st.id)
 	Game.state["hull"] = player.hull
 	Game.remember_prices(sys_id)
 	Sfx.music("music_menu")
@@ -703,10 +757,28 @@ func _hyperspace() -> void:
 	Sfx.play("jump")
 	jump_state.emit("tunnel", 0.0)
 	_tunnel_fx(true)
-	await get_tree().create_timer(2.4).timeout
+	# the tunnel ends in a bright flash that hides the system swap: the first frames of a freshly built system
+	# (new cockpit before its screens are set up, sky and lights not applied yet) used to blink through
+	var flash := CanvasLayer.new()
+	flash.layer = 50
+	var fr := ColorRect.new()
+	fr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fr.color = Color(0.82, 0.92, 1.0, 0.0)
+	flash.add_child(fr)
+	get_tree().root.add_child(flash)
+	await get_tree().create_timer(2.1).timeout
+	var tw := fr.create_tween()
+	tw.tween_property(fr, "color:a", 1.0, 0.3)
+	await tw.finished
 	_tunnel_fx(false)
-	in_tunnel = false
 	load_system(target, "jump")
+	for i in 4:   # let the new system render behind the flash, then fade it out
+		await get_tree().process_frame
+	in_tunnel = false
+	var tw2 := fr.create_tween()
+	tw2.tween_property(fr, "color:a", 0.0, 0.45).set_ease(Tween.EASE_OUT)
+	tw2.tween_callback(flash.queue_free)
 	jump_state.emit("arrived", 1.0)
 	Game.notify(_t("arrived") % Game.sys_name(target), "info")
 	if not _tutorial_active():
@@ -722,8 +794,53 @@ func _hyperspace() -> void:
 			Main.inst.finish_tutorial()
 
 
+# ------------------------------------------------------------------ the deep: derelicts, hunted aces
+func _ace_label(i: int) -> String:
+	var a := Contracts.ace_name(i)
+	return str(a[0] if Game.lang() == "ru" else a[1])
+
+
+func _fmt_km(m: float) -> String:
+	return ("%.0f км" if Game.lang() == "ru" else "%.0f km") % (m / 1000.0)
+
+
+## Within 4 km of a derelict its cargo pods float free (and sometimes the pirates who gutted it come back).
+func _tick_derelicts() -> void:
+	for d in derelicts:
+		if d["active"] or true_pos(player).distance_to(d["pos"]) > 4000.0:
+			continue
+		d["active"] = true
+		var salv: Dictionary = Game.state.get("salvaged", {})
+		salv[d["key"]] = Game.play_time
+		Game.state["salvaged"] = salv
+		for i in int(d["n"]):
+			var lt := Loot.new()
+			universe.add_child(lt)
+			lt.setup(str(d["cargo"]), randi_range(2, 4))
+			lt.life = 900.0
+			lt.position = d["pos"] + Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)).normalized() * randf_range(150, 450)
+			lt.vel = Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3))
+			loot.append(lt)
+		Game.notify(_t("salvage") % [int(d["n"]), Game.name_of(Game.goods_by_id.get(str(d["cargo"]), {}))], "info")
+		if randf() < float(d["guarded"]) and not _tutorial_active():
+			spawn_pirates(false, d["pos"])
+
+
+## A hunt job in this system: the ace turns up after half a minute of flight.
+func _tick_hunt(dt: float) -> void:
+	if _hunt_spawned:
+		return
+	var job := Contracts.hunt_here(sys_id)
+	if job.is_empty():
+		return
+	_hunt_t += dt
+	if _hunt_t > 30.0:
+		_hunt_spawned = true
+		spawn_pirates(false, Vector3.INF, job)
+
+
 func _tunnel_fx(on: bool) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := player.cam if player and is_instance_valid(player) and player.cam else get_viewport().get_camera_3d()
 	if not on:
 		if _hyper:
 			_hyper.queue_free()
@@ -742,7 +859,12 @@ func _tunnel_fx(on: bool) -> void:
 	m.uv1_scale = Vector3(2, 6, 1)
 	_hyper.material_override = m
 	cam.add_child(_hyper)
-	_hyper.basis = Basis(Vector3.RIGHT, PI / 2.0)
+	# the tunnel runs along the ship's nose, so its vanishing point is the reticle (the camera is pitched down
+	# by PlayerShip.AIM_PITCH_DEG, so the camera's own axis points below it)
+	var fwd := Vector3.FORWARD
+	if player and is_instance_valid(player):
+		fwd = (cam.global_basis.inverse() * player.forward()).normalized()
+	_hyper.basis = Basis(Quaternion(Vector3.UP, fwd))
 	var tw := _hyper.create_tween()
 	tw.tween_method(func(v: float): m.uv1_offset = Vector3(0, v, 0), 0.0, 12.0, 2.4)
 
@@ -928,6 +1050,11 @@ const TXT := {
 	"pirates": ["Внимание: пираты на радаре!", "Warning: pirates on radar!"],
 	"police": ["Патруль Конфедерации идёт на помощь", "Confederation patrol is responding"],
 	"bounty": ["Пират уничтожен. Награда %d кр — получите на станции", "Pirate destroyed. Bounty %d cr - collect at a station"],
+	"distress": ["Сигнал бедствия: разбитый грузовик в %s (метка SOS)", "Distress signal: a wrecked freighter %s away (SOS marker)"],
+	"salvage": ["Обломки грузовика: %d контейнеров, груз — %s. Подберите их!", "Freighter wreck: %d containers of %s. Scoop them!"],
+	"ace": ["На связи пиратский ас %s! Его голова дорого стоит", "Pirate ace %s is here - worth a fat bounty"],
+	"ace_down": ["Ас %s сбит! Награда %d кр — получите на станции", "Ace %s destroyed! Bounty %d cr - collect at a station"],
+	"hunt_here": ["Задание: ас %s где-то здесь — скоро появится", "Job: the ace %s is around here - they will show up soon"],
 	"bounty_paid": ["Станция выплатила награды: %d кр", "Station paid bounties: %d cr"],
 	"wanted": ["Вы атаковали мирный корабль — полиция вас разыскивает!", "You attacked a lawful ship - you are wanted!"],
 	"squad_sent": ["Полиция выслала за вами наряд!", "The police have dispatched a squad after you!"],

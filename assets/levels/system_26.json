@@ -1,0 +1,607 @@
+{
+ "id": 26,
+ "name_en": "Vanzel",
+ "name_ru": "Ванзел",
+ "map_pos": [
+  28.68,
+  28.36
+ ],
+ "star": "yellow",
+ "economy": "industrial",
+ "economy_ru": "промышленная",
+ "security": 1,
+ "security_id": "frontier",
+ "security_ru": "Окраина",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "deep": false,
+ "lighting": {
+  "star": "yellow",
+  "sky": "sky/sky_yellow.png",
+  "light_color": "#fff1d6",
+  "light_energy": 1.6,
+  "ambient_color": "#2a2a40",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 4000,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Vanzel A",
+   "name_ru": "Ванзел А",
+   "type": "desert",
+   "texture": "planets/desert_0",
+   "hue_shift": 0.008,
+   "clouds": 1,
+   "ring": -1,
+   "radius": 9222,
+   "position": [
+    59896.6,
+    5264.3,
+    -94887.4
+   ],
+   "axial_tilt": -6.9,
+   "rotation_period": 1039,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    42.4,
+    -126.8
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Vanzel A Outpost",
+   "name_ru": "Пост Ванзел А",
+   "kind": "ring",
+   "model": "architecture/station_ring.gltf",
+   "planet": 0,
+   "position": [
+    54634.9,
+    2861.1,
+    -80271.8
+   ],
+   "forward": [
+    0.8262,
+    -0.0345,
+    0.5623
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 3.69,
+   "hull_tint": "#ffffff",
+   "livery": "#e8762a",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    100397.9,
+    7250.3,
+    -52488.1
+   ],
+   "forward": [
+    -0.8519,
+    -0.0817,
+    -0.5172
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    58765.9,
+    2688.6,
+    -77460.3
+   ],
+   "forward": [
+    -0.8262,
+    0.0345,
+    -0.5623
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    58765.9,
+    4188.6,
+    -77460.3
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "position": [
+    100397.9,
+    6450.3,
+    -52488.1
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    88447.5,
+    6363.3,
+    -56663.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    80989.1,
+    5584.5,
+    -66143.5
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    65669.0,
+    3354.7,
+    -70348.1
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     100397.9,
+     7250.3,
+     -52488.1
+    ],
+    [
+     76768.8,
+     5382.3,
+     -64017.2
+    ],
+    [
+     58765.9,
+     2688.6,
+     -77460.3
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     63634.9,
+     2861.1,
+     -80271.8
+    ],
+    [
+     59134.9,
+     4160.1,
+     -72477.6
+    ],
+    [
+     50134.9,
+     1562.1,
+     -72477.6
+    ],
+    [
+     45634.9,
+     2861.1,
+     -80271.8
+    ],
+    [
+     50134.9,
+     4160.1,
+     -88066.0
+    ],
+    [
+     59134.9,
+     1562.1,
+     -88066.0
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 2554995064,
+ "market": {
+  "goods": {
+   "iron": {
+    "price": 188,
+    "buy": 195,
+    "sell": 180,
+    "stock": 30,
+    "illegal": false,
+    "phase": 0.582
+   },
+   "copper": {
+    "price": 264,
+    "buy": 275,
+    "sell": 253,
+    "stock": 36,
+    "illegal": false,
+    "phase": 2.917
+   },
+   "titanium": {
+    "price": 589,
+    "buy": 613,
+    "sell": 566,
+    "stock": 57,
+    "illegal": false,
+    "phase": 2.202
+   },
+   "uranium": {
+    "price": 1169,
+    "buy": 1216,
+    "sell": 1122,
+    "stock": 24,
+    "illegal": false,
+    "phase": 0.077
+   },
+   "rare_metals": {
+    "price": 1846,
+    "buy": 1920,
+    "sell": 1772,
+    "stock": 63,
+    "illegal": false,
+    "phase": 4.442
+   },
+   "machinery": {
+    "price": 430,
+    "buy": 447,
+    "sell": 413,
+    "stock": 472,
+    "illegal": false,
+    "phase": 0.428
+   },
+   "electronics": {
+    "price": 969,
+    "buy": 1007,
+    "sell": 930,
+    "stock": 158,
+    "illegal": false,
+    "phase": 2.989
+   },
+   "medicine": {
+    "price": 935,
+    "buy": 972,
+    "sell": 897,
+    "stock": 64,
+    "illegal": false,
+    "phase": 2.798
+   },
+   "weapons": {
+    "price": 1156,
+    "buy": 1203,
+    "sell": 1110,
+    "stock": 385,
+    "illegal": false,
+    "phase": 5.476
+   }
+  },
+  "fuel_cr_per_ly": 30,
+  "black_market": false
+ },
+ "population": {
+  "traffic": [
+   {
+    "id": "trader_0",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.051,
+    "speed": 107,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#c2452d"
+   },
+   {
+    "id": "trader_1",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.867,
+    "speed": 113,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#c2452d"
+   },
+   {
+    "id": "trader_2",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.406,
+    "speed": 90,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#c2452d"
+   },
+   {
+    "id": "trader_3",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.044,
+    "speed": 108,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#d9d6cf"
+   },
+   {
+    "id": "trader_4",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.969,
+    "speed": 118,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#e8b52a"
+   }
+  ],
+  "police": [
+   {
+    "id": "police_patrol_route_0_0",
+    "ship": "police",
+    "route": "patrol_route_0",
+    "start_t": 0.0,
+    "group": 1
+   }
+  ],
+  "pirates": {
+   "level": 0.6,
+   "on_arrival_chance": 0.35,
+   "per_minute_chance": 0.12,
+   "in_belt_bonus": 0.0,
+   "max_groups": 2,
+   "cooldown_s": 150,
+   "spawn_markers": [
+    "pirate_ambush_0",
+    "pirate_ambush_1",
+    "pirate_ambush_2"
+   ],
+   "spawn_distance_km": [
+    6,
+    12
+   ],
+   "groups": [
+    {
+     "id": "hulk_solo",
+     "ships": [
+      "pirate_hulk"
+     ],
+     "weight": 5
+    },
+    {
+     "id": "hulk_pair",
+     "ships": [
+      "pirate_hulk",
+      "pirate_hulk"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "raider_pair",
+     "ships": [
+      "pirate_raider",
+      "pirate_raider"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "raider_hulk",
+     "ships": [
+      "pirate_raider",
+      "pirate_hulk"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "interceptor",
+     "ships": [
+      "pirate_interceptor"
+     ],
+     "weight": 0.6
+    }
+   ],
+   "bounty_mult": 1.2,
+   "ace_chance": 0.08,
+   "police_response_s": 70
+  },
+  "set_dressing": [
+   {
+    "model": "props/wreck_engine.gltf",
+    "position": [
+     88128.5,
+     6302.4,
+     -56521.7
+    ],
+    "rotation_deg": [
+     123,
+     161,
+     250
+    ],
+    "spin_deg_s": -0.93
+   },
+   {
+    "model": "props/wreck_wing.gltf",
+    "position": [
+     87696.1,
+     6406.1,
+     -56909.5
+    ],
+    "rotation_deg": [
+     99,
+     79,
+     155
+    ],
+    "spin_deg_s": 1.67
+   },
+   {
+    "model": "props/wreck_wing.gltf",
+    "position": [
+     81220.7,
+     5560.9,
+     -66152.9
+    ],
+    "rotation_deg": [
+     46,
+     162,
+     67
+    ],
+    "spin_deg_s": 2.16
+   },
+   {
+    "model": "props/wreck_engine.gltf",
+    "position": [
+     81216.8,
+     5329.1,
+     -65640.1
+    ],
+    "rotation_deg": [
+     42,
+     113,
+     266
+    ],
+    "spin_deg_s": -0.35
+   },
+   {
+    "model": "props/wreck_wing.gltf",
+    "position": [
+     65002.8,
+     3369.7,
+     -70560.0
+    ],
+    "rotation_deg": [
+     153,
+     42,
+     329
+    ],
+    "spin_deg_s": -1.03
+   },
+   {
+    "model": "props/wreck_panel.gltf",
+    "position": [
+     65203.4,
+     3579.5,
+     -70379.5
+    ],
+    "rotation_deg": [
+     345,
+     304,
+     208
+    ],
+    "spin_deg_s": 2.01
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     58765.9,
+     4188.6,
+     -77460.3
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     100397.9,
+     6450.3,
+     -52488.1
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/jump_buoy.gltf",
+    "position": [
+     100997.9,
+     7400.3,
+     -52488.1
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 10
+   },
+   {
+    "model": "props/jump_buoy.gltf",
+    "position": [
+     99797.9,
+     7100.3,
+     -52488.1
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": -10
+   }
+  ],
+  "fx": [
+   {
+    "kind": "station_traffic_lights",
+    "station": 0
+   },
+   {
+    "kind": "space_dust",
+    "density": 1.0
+   }
+  ]
+ }
+}

@@ -126,7 +126,7 @@ func new_game() -> void:
 		"version": 1, "system": int(st.get("system", 0)), "station": int(st.get("station", 0)), "docked": true,
 		"ship": "sparrow", "cash": int(st.get("cash", 1500)), "bank": int(st.get("bank", 0)),
 		"cargo": {}, "upgrades": {}, "missiles": 0, "hull": 100.0, "fuel_ly": 10.0,
-		"kills": 0, "kills_by": {}, "trade_profit": 0, "earned": 0, "pending_bounty": 0,
+		"kills": 0, "kills_by": {}, "trade_profit": 0, "earned": 0, "pending_bounty": 0, "bounty_total": 0,
 		"visited": [int(st.get("system", 0))], "known_prices": {}, "tutorial": "undock", "tutorial_done": false,
 		"jump_target": -1, "deaths": 0, "insured": false, "time": 0.0,
 	}
@@ -356,7 +356,7 @@ func adopt_server_state(prof: Dictionary) -> void:
 
 
 func _normalise_state() -> void:
-	for k in ["system", "station", "cash", "bank", "kills", "trade_profit", "earned", "pending_bounty", "jump_target", "deaths", "missiles"]:
+	for k in ["system", "station", "cash", "bank", "kills", "trade_profit", "earned", "pending_bounty", "bounty_total", "jobs_done", "jump_target", "deaths", "missiles"]:
 		if state.has(k):
 			state[k] = int(state[k])
 	for k in state.get("cargo", {}).keys():
@@ -386,7 +386,7 @@ func load_game() -> bool:
 	market_offsets = d.get("market", {})
 	play_time = float(state.get("time", 0.0))
 	# JSON numbers come back as floats
-	for k in ["system", "station", "cash", "bank", "kills", "trade_profit", "earned", "pending_bounty", "jump_target", "deaths", "missiles"]:
+	for k in ["system", "station", "cash", "bank", "kills", "trade_profit", "earned", "pending_bounty", "bounty_total", "jobs_done", "jump_target", "deaths", "missiles"]:
 		if state.has(k):
 			state[k] = int(state[k])
 	for k in state.get("cargo", {}).keys():
@@ -510,7 +510,7 @@ const STR := {
 	"play": ["ИГРАТЬ", "PLAY"], "continue": ["ПРОДОЛЖИТЬ", "CONTINUE"], "new_game": ["НОВАЯ ИГРА", "NEW GAME"],
 	"settings": ["НАСТРОЙКИ", "SETTINGS"], "exit": ["ВЫХОД", "EXIT"], "back": ["Назад", "Back"],
 	"market": ["Рынок", "Market"], "shipyard": ["Верфь", "Shipyard"], "services": ["Ремонт и топливо", "Repair & fuel"],
-	"bank": ["Банк", "Bank"], "bounties": ["Награды", "Bounties"], "galaxy": ["Карта галактики", "Galaxy map"],
+	"bank": ["Банк", "Bank"], "bounties": ["Награды", "Bounties"], "jobs": ["Задания", "Jobs"], "galaxy": ["Карта галактики", "Galaxy map"],
 	"launch": ["ВЗЛЁТ", "LAUNCH"], "buy": ["Купить", "Buy"], "sell": ["Продать", "Sell"], "all": ["Всё", "All"],
 	"cargo": ["Трюм", "Cargo"], "credits": ["кр", "cr"], "cash": ["Наличные", "Cash"], "deposit": ["Положить", "Deposit"],
 	"withdraw": ["Снять", "Withdraw"], "repair": ["Починить корпус", "Repair hull"], "refuel": ["Заправить", "Refuel"],

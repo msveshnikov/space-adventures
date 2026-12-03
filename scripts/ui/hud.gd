@@ -27,6 +27,7 @@ func _ready() -> void:
 	draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	draw.draw.connect(_draw_hud)
 	add_child(draw)
+	_cv = draw
 	msg_box = UiKit.vbox(4)
 	msg_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	msg_box.offset_top = 70
@@ -105,16 +106,23 @@ func _on_message(text: String, kind: String) -> void:
 	match kind:
 		"danger": col = UiKit.RED
 		"warn": col = UiKit.ORANGE
-		"good": col = UiKit.GREEN
-	var l := UiKit.label(text, 22, col)
+		"good", "reward": col = UiKit.GREEN
+	var l := UiKit.label(text, 26 if kind == "reward" else 22, col)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # long news wrap inside the message column instead of running off-screen
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	l.add_theme_constant_override("outline_size", 6)
 	msg_box.add_child(l)
-	_msgs.append([l, 5.0])
+	# rewards stay up longer and are pushed out last (scooping the loot right after a kill used to bury the bounty line)
+	_msgs.append([l, 9.0 if kind == "reward" else 5.0, kind])
 	while _msgs.size() > 4:
-		(_msgs[0][0] as Node).queue_free()
-		_msgs.remove_at(0)
+		var drop := 0
+		for i in _msgs.size():
+			if _msgs[i][2] != "reward":
+				drop = i
+				break
+		(_msgs[drop][0] as Node).queue_free()
+		_msgs.remove_at(drop)
 
 
 func show_tutorial_step() -> void:
@@ -135,6 +143,7 @@ func _process(dt: float) -> void:
 			_msgs.remove_at(i)
 	if world and world.player and is_instance_valid(world.player):
 		var p := world.player
+		_find_screens(p)   # right away, so a new cockpit never shows its bare screen material
 		if p.hull < _last_hull - 0.5:
 			_flash = 0.4
 		_last_hull = p.hull
@@ -146,6 +155,9 @@ func _process(dt: float) -> void:
 			status = "  ·  " + ("АВТОСТЫКОВКА" if Game.lang() == "ru" else "AUTO-DOCK")
 		if bool(Game.state.get("wanted", false)):
 			status += "  ·  " + ("РАЗЫСКИВАЕТСЯ" if Game.lang() == "ru" else "WANTED")
+		var pb := int(Game.state.get("pending_bounty", 0))
+		if pb > 0:
+			status += "  ·  " + (("награды к получению: %s" if Game.lang() == "ru" else "bounties to collect: %s") % UiKit.money(pb))
 		if Net.online:
 			status += "  ·  " + (("пилотов рядом: %d" if Game.lang() == "ru" else "pilots here: %d") % world.remotes.size())
 		top_label.text = "%s  ·  %s%s" % [Game.sys_name(world.sys_id), sec, status]
@@ -170,23 +182,82 @@ func _screen_rect(cam: Camera3D, mi: MeshInstance3D) -> Rect2:
 
 
 var _screens_owner: Object = null
+var _scr_vp: Dictionary = {}   # screen name -> SubViewport the screen's picture is drawn into
+var _cv: CanvasItem            # canvas the drawing helpers paint on: the flat overlay or one screen's viewport
+var _k := 1.0                  # line-width scale for the current canvas
+const SCREEN_SS := 1.6         # screen viewports are drawn this much larger than they appear, then shown in 3D
 
 
+## The cockpit screens show their gauges as a texture on the SCREEN_* meshes, so they tilt with the console
+## (they used to be flat 2D drawn over the projected rectangle).
 func _find_screens(p: PlayerShip) -> void:
 	if _screens_owner == p and not _screens.is_empty():
 		return
 	_screens.clear()
+	for sv in _scr_vp.values():
+		if is_instance_valid(sv):
+			(sv as Node).queue_free()
+	_scr_vp.clear()
 	_screens_owner = p
+	if p.cockpit == null:
+		return
 	for mi in p.cockpit.find_children("SCREEN_*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		var sv := SubViewport.new()
+		sv.disable_3d = true
+		sv.transparent_bg = false
+		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+		sv.size = Vector2i(512, 220)
+		var cv := Control.new()
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.size = Vector2(sv.size)
+		cv.draw.connect(_draw_screen.bind(nm, cv))
+		sv.add_child(cv)
+		add_child(sv)
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(0.01, 0.045, 0.06)
+		m.albedo_texture = sv.get_texture()
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		(mi as MeshInstance3D).material_override = m
-		_screens[String(mi.name)] = mi
+		_screens[nm] = mi
+		_scr_vp[nm] = sv
+
+
+## Keeps each screen's viewport about SCREEN_SS times its size on the display, with the mesh's aspect.
+func _fit_screens(cam: Camera3D) -> void:
+	for nm in _screens:
+		var mi: MeshInstance3D = _screens[nm]
+		var sv: SubViewport = _scr_vp[nm]
+		var ab := mi.get_aabb()
+		var aspect := ab.size.x / maxf(maxf(ab.size.y, ab.size.z), 0.001)
+		var w := clampf(_screen_rect(cam, mi).size.x * SCREEN_SS, 256.0, 1280.0)
+		if absf(w - sv.size.x) > 40.0:
+			sv.size = Vector2i(int(w), int(w / aspect))
+			(sv.get_child(0) as Control).size = Vector2(sv.size)
+		(sv.get_child(0) as Control).queue_redraw()
+		sv.render_target_update_mode = SubViewport.UPDATE_ONCE   # only while the HUD is drawn (not docked)
+
+
+func _draw_screen(nm: String, cv: Control) -> void:
+	var r := Rect2(Vector2.ZERO, cv.size)
+	cv.draw_rect(r, Color(0.01, 0.045, 0.06))
+	if world == null or world.player == null or not is_instance_valid(world.player) or world.player.dead:
+		return
+	_cv = cv
+	_k = SCREEN_SS
+	# faint glass edge so the picture reads as a lit display
+	cv.draw_rect(r.grow(-2.0 * _k), Color(UiKit.TEAL, 0.12), false, 2.0 * _k)
+	var p := world.player
+	match nm:
+		"SCREEN_left": _draw_left(r.grow(-6.0 * _k), p)
+		"SCREEN_radar": _draw_radar(r.grow(-4.0 * _k), p)
+		"SCREEN_right": _draw_right(r.grow(-6.0 * _k), p)
+	_cv = draw
+	_k = 1.0
 
 
 func _text(pos: Vector2, s: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
-	draw.draw_string(_font, pos, s, align, w, size, col)
+	_cv.draw_string(_font, pos, s, align, w, size, col)
 
 
 func _arrow_or_marker(cam: Camera3D, pos: Vector3, col: Color, label: String, shape: String) -> void:
@@ -255,6 +326,15 @@ func _draw_ore(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
 		_text(sp + Vector2(12, -6), "%d %s" % [(lt as Loot).tonnes, "т" if ru else "t"], 13, oc)
 
 
+const DERELICT_COL := Color(1.0, 0.86, 0.3)
+
+
+func _ship_name(t: Ship) -> String:
+	if t.has_meta("ace"):
+		return ("Ас " if Game.lang() == "ru" else "Ace ") + str(t.get_meta("ace"))
+	return Game.name_of(Game.SHIPS.get(t.ship_id, {}))
+
+
 func _fmt_dist(m: float) -> String:
 	if m < 1000.0:
 		return "%d м" % int(m) if Game.lang() == "ru" else "%d m" % int(m)
@@ -283,6 +363,8 @@ func _draw_hud() -> void:
 	if p.dead:
 		return
 	var cam := p.cam
+	_cv = draw
+	_k = 1.0
 	_find_screens(p)
 	var vp := draw.size
 	# damage flash
@@ -324,7 +406,7 @@ func _draw_hud() -> void:
 			draw.draw_arc(lp, 9, 0, TAU, 16, col, 2.0)
 			draw.draw_line(tp, lp, Color(col, 0.35), 1.0)
 		var t := p.target as Ship
-		var tname := (t as RemoteShip).pilot if t is RemoteShip else Game.name_of(Game.SHIPS.get(t.ship_id, {}))
+		var tname := (t as RemoteShip).pilot if t is RemoteShip else _ship_name(t)
 		_text(tp + Vector2(size + 8, -size), tname, 16, col)
 		_text(tp + Vector2(size + 8, -size + 18), _fmt_dist(p.global_position.distance_to(t.global_position)), 15, col)
 		if p.locked:
@@ -353,13 +435,13 @@ func _draw_hud() -> void:
 		nav_name = Game.name_of(world.stations[0].data)
 	if nav_pos != Vector3.INF:
 		_arrow_or_marker(cam, nav_pos, UiKit.GREEN, "%s  %s" % [nav_name, _fmt_dist(p.global_position.distance_to(nav_pos))], "diamond")
-	# --- cockpit screens
-	if _screens.has("SCREEN_left"):
-		_draw_left(_screen_rect(cam, _screens["SCREEN_left"]), p)
-	if _screens.has("SCREEN_radar"):
-		_draw_radar(_screen_rect(cam, _screens["SCREEN_radar"]), p)
-	if _screens.has("SCREEN_right"):
-		_draw_right(_screen_rect(cam, _screens["SCREEN_right"]), p)
+	# --- distress signals (derelicts in the deep)
+	for d in world.derelicts:
+		if not d["active"]:
+			var dp: Vector3 = world.to_global_from_true(d["pos"])
+			_arrow_or_marker(cam, dp, DERELICT_COL, "%s  %s" % ["SOS", _fmt_dist(p.global_position.distance_to(dp))], "circle")
+	# --- cockpit screens (drawn into their own viewports, shown on the console meshes)
+	_fit_screens(cam)
 	# --- jump charge
 	if _jump_frac >= 0.0:
 		var r := Rect2(vp.x * 0.35, vp.y * 0.55, vp.x * 0.3, 14)
@@ -374,14 +456,14 @@ func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 	var col := Color(UiKit.TEAL, 0.55)
 	for k in [1.0, 0.66, 0.33]:
 		_ellipse(c, rx * k, ry * k, col, 1.2)
-	draw.draw_line(c - Vector2(rx, 0), c + Vector2(rx, 0), Color(col, 0.3), 1.0)
-	draw.draw_line(c - Vector2(0, ry), c + Vector2(0, ry), Color(col, 0.3), 1.0)
-	draw.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(5, 5), c + Vector2(-5, 5)]), UiKit.TEAL)
+	_cv.draw_line(c - Vector2(rx, 0), c + Vector2(rx, 0), Color(col, 0.3), 1.0 * _k)
+	_cv.draw_line(c - Vector2(0, ry), c + Vector2(0, ry), Color(col, 0.3), 1.0 * _k)
+	_cv.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6) * _k, c + Vector2(5, 5) * _k, c + Vector2(-5, 5) * _k]), UiKit.TEAL)
 	for k in 8:
 		var ang := TAU * k / 8.0
-		draw.draw_line(c, c + Vector2(cos(ang) * rx, sin(ang) * ry), Color(col, 0.18), 1.0)
+		_cv.draw_line(c, c + Vector2(cos(ang) * rx, sin(ang) * ry), Color(col, 0.18), 1.0 * _k)
 	var sw := fmod(Time.get_ticks_msec() / 1000.0 * 1.6, TAU)
-	draw.draw_line(c, c + Vector2(cos(sw) * rx, sin(sw) * ry), Color(UiKit.TEAL, 0.55), 2.0)
+	_cv.draw_line(c, c + Vector2(cos(sw) * rx, sin(sw) * ry), Color(UiKit.TEAL, 0.55), 2.0 * _k)
 	var any_enemy := world.enemies_near(4000.0) > 0
 	radar_range = 4000.0 if any_enemy else 12000.0
 	var inv := p.global_basis.inverse()
@@ -397,6 +479,9 @@ func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 	for lt in world.loot:
 		if is_instance_valid(lt):
 			items.append([(lt as Node3D).global_position, Color.WHITE, false, 2.5])
+	for d in world.derelicts:
+		if not d["active"]:
+			items.append([world.to_global_from_true(d["pos"]), DERELICT_COL, false, 4.5])
 	for it in items:
 		var rel: Vector3 = inv * ((it[0] as Vector3) - p.global_position)
 		var dist := rel.length()
@@ -410,12 +495,12 @@ func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 		var bc: Color = it[1]
 		if dist > radar_range:
 			bc = Color(bc, 0.45)
-		draw.draw_line(base, blip, Color(bc, 0.6), 1.0)
-		var bs: float = it[3]
-		draw.draw_rect(Rect2(blip - Vector2(bs, bs), Vector2(bs * 2, bs * 2)), bc)
+		_cv.draw_line(base, blip, Color(bc, 0.6), 1.0 * _k)
+		var bs: float = it[3] * _k
+		_cv.draw_rect(Rect2(blip - Vector2(bs, bs), Vector2(bs * 2, bs * 2)), bc)
 		if it[2]:
-			draw.draw_rect(Rect2(blip - Vector2(bs + 3, bs + 3), Vector2(bs * 2 + 6, bs * 2 + 6)), UiKit.ORANGE, false, 1.5)
-	_text(r.position + Vector2(r.size.x * 0.05, r.size.y * 0.14), _fmt_dist(radar_range), int(clampf(r.size.y * 0.1, 10, 16)), UiKit.DIM)
+			_cv.draw_rect(Rect2(blip - Vector2(bs + 3, bs + 3), Vector2(bs * 2 + 6, bs * 2 + 6)), UiKit.ORANGE, false, 1.5 * _k)
+	_text(r.position + Vector2(r.size.x * 0.05, r.size.y * 0.14), _fmt_dist(radar_range), int(maxf(r.size.y * 0.1, 10)), UiKit.DIM)
 
 
 func _ellipse(c: Vector2, rx: float, ry: float, col: Color, w: float) -> void:
@@ -423,7 +508,7 @@ func _ellipse(c: Vector2, rx: float, ry: float, col: Color, w: float) -> void:
 	for i in 41:
 		var a := TAU * i / 40.0
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	draw.draw_polyline(pts, col, w)
+	_cv.draw_polyline(pts, col, w * _k)
 
 
 const SHIP_ICON := [Vector2(0, -1), Vector2(0.22, -0.35), Vector2(0.3, 0.1), Vector2(0.75, 0.45), Vector2(0.8, 0.75),
@@ -434,33 +519,33 @@ const SHIP_ICON := [Vector2(0, -1), Vector2(0.22, -0.35), Vector2(0.3, 0.1), Vec
 func _icon(kind: String, c: Vector2, s: float, col: Color) -> void:
 	match kind:
 		"shield":
-			draw.draw_polyline(PackedVector2Array([c + Vector2(-s, -s * 0.8), c + Vector2(0, -s), c + Vector2(s, -s * 0.8),
+			_cv.draw_polyline(PackedVector2Array([c + Vector2(-s, -s * 0.8), c + Vector2(0, -s), c + Vector2(s, -s * 0.8),
 				c + Vector2(s * 0.8, s * 0.3), c + Vector2(0, s), c + Vector2(-s * 0.8, s * 0.3), c + Vector2(-s, -s * 0.8)]), col, 2.0)
 		"hull":
-			draw.draw_rect(Rect2(c - Vector2(s, s * 0.7), Vector2(s * 2, s * 1.4)), col, false, 2.0)
-			draw.draw_line(c - Vector2(s, 0), c + Vector2(s, 0), col, 1.5)
+			_cv.draw_rect(Rect2(c - Vector2(s, s * 0.7), Vector2(s * 2, s * 1.4)), col, false, 2.0 * _k)
+			_cv.draw_line(c - Vector2(s, 0), c + Vector2(s, 0), col, 1.5 * _k)
 		"energy":
 			for k in 2:
 				var o := Vector2(-s * 0.6 + k * s * 0.8, 0)
-				draw.draw_polyline(PackedVector2Array([c + o + Vector2(-s * 0.4, -s * 0.7), c + o + Vector2(s * 0.3, 0), c + o + Vector2(-s * 0.4, s * 0.7)]), col, 2.5)
+				_cv.draw_polyline(PackedVector2Array([c + o + Vector2(-s * 0.4, -s * 0.7), c + o + Vector2(s * 0.3, 0), c + o + Vector2(-s * 0.4, s * 0.7)]), col, 2.5 * _k)
 		"heat":
-			draw.draw_line(c + Vector2(0, -s), c + Vector2(0, s * 0.4), col, 3.0)
-			draw.draw_circle(c + Vector2(0, s * 0.6), s * 0.38, col)
+			_cv.draw_line(c + Vector2(0, -s), c + Vector2(0, s * 0.4), col, 3.0 * _k)
+			_cv.draw_circle(c + Vector2(0, s * 0.6), s * 0.38, col)
 		"laser":   # gun barrel firing a bolt to the upper right
-			draw.draw_line(c + Vector2(-s, s * 0.7), c + Vector2(-s * 0.2, -s * 0.1), col, 3.5)
-			draw.draw_line(c + Vector2(s * 0.1, -s * 0.4), c + Vector2(s, -s * 1.1), col, 2.0)
-			draw.draw_circle(c + Vector2(-s * 0.05, -s * 0.25), s * 0.22, col)
+			_cv.draw_line(c + Vector2(-s, s * 0.7), c + Vector2(-s * 0.2, -s * 0.1), col, 3.5 * _k)
+			_cv.draw_line(c + Vector2(s * 0.1, -s * 0.4), c + Vector2(s, -s * 1.1), col, 2.0 * _k)
+			_cv.draw_circle(c + Vector2(-s * 0.05, -s * 0.25), s * 0.22, col)
 		"engine":   # exhaust flame pointing down
-			draw.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.6, -s * 0.6), c + Vector2(s * 0.6, -s * 0.6),
+			_cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.6, -s * 0.6), c + Vector2(s * 0.6, -s * 0.6),
 				c + Vector2(s * 0.3, s * 0.1), c + Vector2(0, s), c + Vector2(-s * 0.3, s * 0.1)]), col)
 		"missile":
-			draw.draw_line(c + Vector2(-s, s * 0.6), c + Vector2(s, -s * 0.6), col, 3.0)
-			draw.draw_colored_polygon(PackedVector2Array([c + Vector2(s, -s * 0.6), c + Vector2(s * 0.45, -s * 0.55), c + Vector2(s * 0.75, -s * 0.15)]), col)
+			_cv.draw_line(c + Vector2(-s, s * 0.6), c + Vector2(s, -s * 0.6), col, 3.0 * _k)
+			_cv.draw_colored_polygon(PackedVector2Array([c + Vector2(s, -s * 0.6), c + Vector2(s * 0.45, -s * 0.55), c + Vector2(s * 0.75, -s * 0.15)]), col)
 
 
 ## Segmented bar; green → yellow → red along it (reversed: red at the empty end), all red while `alarm`.
 func _grad_bar(r: Rect2, frac: float, segments: int, reverse := false, alarm := false) -> void:
-	draw.draw_rect(r, Color(0, 0, 0, 0.45))
+	_cv.draw_rect(r, Color(0, 0, 0, 0.45))
 	var gap := 2.0
 	var w := (r.size.x - gap * (segments - 1)) / segments
 	var f := clampf(frac, 0, 1)
@@ -472,7 +557,7 @@ func _grad_bar(r: Rect2, frac: float, segments: int, reverse := false, alarm := 
 		var c := Color(0.3, 1.0, 0.4).lerp(Color(1.0, 0.85, 0.2), clampf(t * 2.0, 0, 1)).lerp(Color(1.0, 0.25, 0.15), clampf(t * 2.0 - 1.0, 0, 1))
 		if alarm:
 			c = Color(1.0, 0.25, 0.15)
-		draw.draw_rect(Rect2(r.position.x + i * (w + gap), r.position.y, w, r.size.y), c if i < n else Color(c, 0.12))
+		_cv.draw_rect(Rect2(r.position.x + i * (w + gap), r.position.y, w, r.size.y), c if i < n else Color(c, 0.12))
 
 
 func _draw_left(r: Rect2, p: PlayerShip) -> void:
@@ -484,11 +569,11 @@ func _draw_left(r: Rect2, p: PlayerShip) -> void:
 	var pts := PackedVector2Array()
 	for v in SHIP_ICON:
 		pts.append(ic + v * isz)
-	draw.draw_colored_polygon(pts, Color(hc, 0.14))
-	draw.draw_polyline(pts, hc, 2.0)
-	draw.draw_line(ic + Vector2(0, -isz * 0.6), ic + Vector2(0, isz * 0.8), Color(hc, 0.5), 1.0)
+	_cv.draw_colored_polygon(pts, Color(hc, 0.14))
+	_cv.draw_polyline(pts, hc, 2.0 * _k)
+	_cv.draw_line(ic + Vector2(0, -isz * 0.6), ic + Vector2(0, isz * 0.8), Color(hc, 0.5), 1.0 * _k)
 	if p.shield > 0.0:
-		draw.draw_arc(ic, isz * 1.05, -PI * 0.8, -PI * 0.2, 20, Color(UiKit.TEAL, 0.25 + 0.6 * p.shield / maxf(p.max_shield, 1)), 2.0)
+		_cv.draw_arc(ic, isz * 1.05, -PI * 0.8, -PI * 0.2, 20, Color(UiKit.TEAL, 0.25 + 0.6 * p.shield / maxf(p.max_shield, 1)), 2.0 * _k)
 	# bars with icons
 	var x0 := r.position.x + r.size.x * 0.36
 	var bw := r.size.x * 0.46
@@ -498,7 +583,7 @@ func _draw_left(r: Rect2, p: PlayerShip) -> void:
 	for i in rows.size():
 		var yy := r.position.y + r.size.y * (0.2 + i * 0.27)
 		_icon(rows[i][0], Vector2(x0 - r.size.x * 0.05, yy + bh * 0.5), bh * 0.55, rows[i][2])
-		UiKit.bar(draw, Rect2(x0 + r.size.x * 0.02, yy, bw, bh), rows[i][1], rows[i][2], 14)
+		UiKit.bar(_cv, Rect2(x0 + r.size.x * 0.02, yy, bw, bh), rows[i][1], rows[i][2], 14)
 	# power distribution at the right edge: shields / engines / lasers, one column of pips each, an icon under it
 	var icons := ["shield", "engine", "laser"]
 	for k in 3:
@@ -507,19 +592,19 @@ func _draw_left(r: Rect2, p: PlayerShip) -> void:
 		_icon(icons[k], Vector2(cx + cw * 0.5, r.position.y + r.size.y * 0.2), minf(r.size.y * 0.07, r.size.x * 0.018), UiKit.ORANGE)
 		for j in 4:
 			var on := j < int(p.pips[k])
-			draw.draw_rect(Rect2(cx, r.position.y + r.size.y * (0.71 - j * 0.12), cw, r.size.y * 0.09), UiKit.ORANGE if on else Color(UiKit.ORANGE, 0.15))
+			_cv.draw_rect(Rect2(cx, r.position.y + r.size.y * (0.71 - j * 0.12), cw, r.size.y * 0.09), UiKit.ORANGE if on else Color(UiKit.ORANGE, 0.15))
 
 
 func _draw_right(r: Rect2, p: PlayerShip) -> void:
-	var fs := int(clampf(r.size.y * 0.13, 11, 22))
+	var fs := int(maxf(r.size.y * 0.13, 11))
 	# speed arc gauge
 	var gc := Vector2(r.position.x + r.size.x * 0.22, r.position.y + r.size.y * 0.46)
 	var gr := r.size.y * 0.3
 	var spd := p.speed()
 	var top := maxf(p.max_speed, 1.0)
 	var frac := clampf(spd / top, 0, 1) if spd < top * 1.5 else 1.0
-	draw.draw_arc(gc, gr, PI * 0.8, PI * 2.2, 36, Color(UiKit.TEAL, 0.2), r.size.y * 0.06)
-	draw.draw_arc(gc, gr, PI * 0.8, PI * 0.8 + PI * 1.4 * frac, 36, UiKit.TEAL if p.cruise < 0.1 else Color(0.6, 0.85, 1.0), r.size.y * 0.06)
+	_cv.draw_arc(gc, gr, PI * 0.8, PI * 2.2, 36, Color(UiKit.TEAL, 0.2), r.size.y * 0.06)
+	_cv.draw_arc(gc, gr, PI * 0.8, PI * 0.8 + PI * 1.4 * frac, 36, UiKit.TEAL if p.cruise < 0.1 else Color(0.6, 0.85, 1.0), r.size.y * 0.06)
 	var big := str(int(spd)) if spd < 1000.0 else ("%.1f" % (spd / 1000.0))
 	var unit := ("м/с" if spd < 1000.0 else "км/с") if Game.lang() == "ru" else ("m/s" if spd < 1000.0 else "km/s")
 	_text(gc + Vector2(-gr, fs * 0.45), big, int(fs * 1.7), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, gr * 2.0)
@@ -537,7 +622,7 @@ func _draw_right(r: Rect2, p: PlayerShip) -> void:
 	var lr := Rect2(hx + r.size.x * 0.04, hy, r.size.x * 0.36, maxf(9.0, r.size.y * 0.13))
 	_grad_bar(lr, 1.0 - p.heat, 12, true, p.overheated)
 	var ready_x := lr.position.x + lr.size.x * 0.55
-	draw.draw_line(Vector2(ready_x, lr.position.y - 3), Vector2(ready_x, lr.end.y + 3), Color(1, 1, 1, 0.6), 1.5)
+	_cv.draw_line(Vector2(ready_x, lr.position.y - 3), Vector2(ready_x, lr.end.y + 3), Color(1, 1, 1, 0.6), 1.5 * _k)
 	if p.overheated:
 		var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.012)
 		_text(Vector2(lr.position.x, hy - 4), "ПЕРЕГРЕВ" if Game.lang() == "ru" else "OVERHEAT", fs - 3, Color(UiKit.RED, blink))
@@ -545,9 +630,9 @@ func _draw_right(r: Rect2, p: PlayerShip) -> void:
 		_text(Vector2(lr.position.x, hy - 4), "ЛАЗЕР" if Game.lang() == "ru" else "LASER", fs - 4, UiKit.DIM)
 	# throttle
 	var tr := Rect2(r.position.x + r.size.x * 0.93, r.position.y + r.size.y * 0.12, r.size.x * 0.035, r.size.y * 0.76)
-	draw.draw_rect(tr, Color(0, 0, 0, 0.5))
+	_cv.draw_rect(tr, Color(0, 0, 0, 0.5))
 	var tf := clampf(p.throttle_target, 0, 1)
-	draw.draw_rect(Rect2(tr.position.x, tr.end.y - tr.size.y * tf, tr.size.x, tr.size.y * tf), UiKit.TEAL)
+	_cv.draw_rect(Rect2(tr.position.x, tr.end.y - tr.size.y * tf, tr.size.x, tr.size.y * tf), UiKit.TEAL)
 	# target box
 	if p.target and is_instance_valid(p.target):
 		var t := p.target as Ship
@@ -556,9 +641,9 @@ func _draw_right(r: Rect2, p: PlayerShip) -> void:
 			_text(Vector2(tx, r.position.y + r.size.y * 0.2), (t as RemoteShip).pilot, fs - 2, _faction_color(t))
 			return
 		var ty := r.position.y + r.size.y * 0.2
-		_text(Vector2(tx, ty), Game.name_of(Game.SHIPS.get(t.ship_id, {})), fs - 2, _faction_color(t))
-		UiKit.bar(draw, Rect2(tx, ty + 6, r.size.x * 0.36, 6), t.shield / maxf(t.max_shield, 1), UiKit.TEAL, 10)
-		UiKit.bar(draw, Rect2(tx, ty + 16, r.size.x * 0.36, 6), t.hull / maxf(t.max_hull, 1), UiKit.GREEN, 10)
+		_text(Vector2(tx, ty), _ship_name(t), fs - 2, _faction_color(t))
+		UiKit.bar(_cv, Rect2(tx, ty + 6 * _k, r.size.x * 0.36, 6 * _k), t.shield / maxf(t.max_shield, 1), UiKit.TEAL, 10)
+		UiKit.bar(_cv, Rect2(tx, ty + 16 * _k, r.size.x * 0.36, 6 * _k), t.hull / maxf(t.max_hull, 1), UiKit.GREEN, 10)
 
 
 ## Holographic glass frame like the concept: bracket arcs around the view, heading ruler on top, pitch ticks.

@@ -256,6 +256,107 @@ func _mining() -> void:
 			break
 
 
+## The tab content is no wider than its scroll box (a long unwrapped line used to make it scroll sideways).
+func _fits_width(c: Control) -> bool:
+	var box := c.get_parent() as Control
+	say("content min width %d, box %d" % [int(c.get_combined_minimum_size().x), int(box.size.x)])
+	return c.get_combined_minimum_size().x <= box.size.x + 1.0
+
+
+## 50 systems, station jobs (delivery, scouting, hunting an ace), a derelict in a far system.
+func _jobs_and_deep() -> void:
+	check(Game.galaxy["systems"].size() == 50, "galaxy has 50 systems")
+	var deep: Array = []
+	for s in Game.galaxy["systems"]:
+		if bool(s.get("deep", false)):
+			deep.append(int(s["id"]))
+	check(deep.size() >= 10, "far systems in the galaxy (%d)" % deep.size())
+	check(str(Game.system_brief(1)["name_en"]) == "Kordit" and int(Game.system_brief(1)["security"]) == 1, "old systems unchanged")
+	main.station_ui.show_tab("jobs")
+	await wait(0.4)
+	var offs := Contracts.offers(w().sys_id, int(Game.state["station"]))
+	check(offs.size() >= 2, "job offers at the station (%d)" % offs.size())
+	await shot("14b_jobs")
+	check(_fits_width(main.station_ui.content), "jobs tab: no sideways scrolling")
+	var far: int = deep[0]
+	Contracts.active().clear()
+	Contracts.take({"id": "t_scout", "type": "scout", "sys": far, "reward": 3000, "from": 1})
+	Contracts.take({"id": "t_hunt", "type": "hunt", "sys": far, "ace": 0, "reward": 7000, "from": 1})
+	Contracts.take({"id": "t_del", "type": "delivery", "sys": 1, "station": 0, "good": "medicine", "qty": 3, "reward": 2000, "from": 0})
+	check(Contracts.active().size() == 3, "three jobs taken")
+	check(not Contracts.take(offs[0]), "no fourth job")
+	Game.add_cargo("medicine", 3)
+	var cash0 := int(Game.state["cash"])
+	Contracts.on_dock(1, 0)
+	check(int(Game.state["cash"]) == cash0 + 2000 and int(Game.state["cargo"].get("medicine", 0)) == 0, "delivery handed over and paid")
+	main.open_map(false)
+	await wait(0.6)
+	await shot("06b_galaxy_jobs")
+	main.gmap._zoom_by(0.2, main.gmap.canvas.size * 0.5)
+	await wait(0.3)
+	await shot("06c_galaxy_whole")
+	main.close_map()
+	# fly to the far system
+	main.launch()
+	await wait(2.0)
+	w().load_system(far, "jump")
+	await wait(1.5)
+	await shot("16a_far_arrival")
+	check(not w().derelicts.is_empty(), "derelict in the far system")
+	if not w().derelicts.is_empty():
+		var d: Dictionary = w().derelicts[0]
+		var n0 := w().loot.size()
+		teleport_true(d["pos"] + Vector3(0, 300, 3000), d["pos"])
+		await wait(1.5)
+		check(bool(d["active"]) and w().loot.size() >= n0 + 3, "derelict gives up its cargo (%d pods)" % (w().loot.size() - n0))
+		await shot("16b_derelict")
+		var c0 := Game.cargo_used()
+		var lt: Loot = w().loot[w().loot.size() - 1]
+		teleport_true(w().true_pos(lt) + Vector3(0, 0, 20), w().true_pos(lt))
+		await wait(0.6)
+		check(Game.cargo_used() > c0, "salvage scooped")
+	for s in w().ships.duplicate():   # send the wreck's guards away
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			w().ships.erase(s)
+			(s as Node).queue_free()
+	# the hunted ace
+	w()._hunt_t = 31.0
+	await wait(1.0)
+	var ace: AiShip = null
+	for s in w().ships:
+		if is_instance_valid(s) and (s as Node).has_meta("job"):
+			ace = s
+	check(ace != null, "hunted ace showed up")
+	if ace:
+		check(ace.max_hull > float(Game.SHIPS[ace.ship_id]["hull"]) * 1.5, "ace is tougher")
+		var pb0 := int(Game.state["pending_bounty"])
+		teleport_true(w().true_pos(ace) + Vector3(0, 0, 600), w().true_pos(ace))
+		p().target = ace
+		await wait(0.5)
+		await shot("16c_ace")
+		if not await fight(ace, 60.0):
+			ace.take_damage(99999, p(), ace.global_position)
+		await wait(0.5)
+		check(int(Game.state["pending_bounty"]) >= pb0 + 7000, "hunt reward added to the bounties")
+		check(Contracts.hunt_here(far).is_empty(), "hunt job closed")
+	for s in w().ships.duplicate():
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			w().ships.erase(s)
+			(s as Node).queue_free()
+	var bt0 := int(Game.state.get("bounty_total", 0))
+	w().dock(w().stations[0])
+	await wait(1.0)
+	check(Contracts.active().is_empty(), "scouting job done on docking")
+	check(int(Game.state.get("bounty_total", 0)) > bt0, "bounties paid and counted")
+	check(main.station_ui._toast.visible, "payout shown on the station screen")
+	main.station_ui.show_tab("bounties")
+	await wait(0.3)
+	await shot("16d_far_station")
+	w().load_system(1, "docked")
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+
+
 func _run() -> void:
 	if Game.has_arg("--docktest"):
 		await _docktest()
@@ -325,6 +426,14 @@ func _run() -> void:
 	await wait(2.5)
 	await shot("07_jump_charge")
 	await until(func(): return w().in_tunnel, 4.0)
+	if Game.has_arg("--jumpframes"):
+		var jd := ProjectSettings.globalize_path("res://renders/jumpframes/")
+		DirAccess.make_dir_recursive_absolute(jd)
+		for fi in 260:
+			await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_jpg(jd + "f%03d_%s.jpg" % [fi, "T" if w().in_tunnel else "S"], 0.7)
+		get_tree().quit()
+		return
 	await wait(0.6)
 	await shot("08_hyperspace")
 	await until(func(): return w().sys_id == 1 and not w().in_tunnel, 10.0)
@@ -444,7 +553,10 @@ func _run() -> void:
 	main._on_docked(w().docked_at)
 	await wait(1.0)
 	main.station_ui.show_tab("bounties")
+	await wait(0.3)
 	await shot("14_ranks")
+	check(_fits_width(main.station_ui.content), "bounties tab: no sideways scrolling")
+	await _jobs_and_deep()
 	# ---- 9. save / load
 	var cash_s := int(Game.state["cash"])
 	Game.save_game()

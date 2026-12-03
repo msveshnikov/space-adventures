@@ -1,12 +1,15 @@
 """Task 3: deterministic galaxy generator (plain Python, no bpy - easy to port to GDScript or the server).
 
-Run: python blender/scripts/galaxy_gen.py [--seed 1977] [--count 20]
+Run: python blender/scripts/galaxy_gen.py [--seed 1977] [--count 50]
 Out: assets/levels/galaxy.json, assets/levels/system_<id>.json
 
 Determinism
 - PRNG = mulberry32 (32-bit ints only; GDScript port: mask every op with 0xFFFFFFFF).
 - Map positions grow system by system (system N depends only on systems < N), so raising --count adds new systems
   without moving the first 20. Everything inside a system uses its own RNG seeded by hash32(galaxy_seed, id).
+- Systems 20+ ("the deep") grow outside the original 100 x 60 ly cluster. The first 20 keep their security and
+  economy exactly as in the 20-system galaxy (saves and the server's history stay valid); the deep is frontier or
+  wild space with richer belts, derelict wrecks to salvage and pirate aces.
 - Systems 0 (Helios) and 1 (Kordit) are hand-tuned on top of the generator (the vertical slice).
 
 Coordinates inside a system = Godot world space: metres, +Y up, the star at the origin.
@@ -120,6 +123,7 @@ LIVERIES = {0: [("#ffffff", "#e8762a"), ("#c9d4e6", "#2f6fd0"), ("#ffffff", "#2f
             1: [("#c8b69a", "#8a5a2b"), ("#d8d2c8", "#c9a032"), ("#ffffff", "#e8762a")],
             2: [("#a89f94", "#a8281f"), ("#8f8a84", "#5a5f66")]}
 CORE_CENTER = (50.0, 31.0)
+ORIGINAL = 20   # the first galaxy: its systems never change
 
 
 # ------------------------------------------------------------------ vector helpers
@@ -181,7 +185,8 @@ def grow_map(seed, count):
             a = r.rng(0, 2 * math.pi)
             d = r.rng(7.2, 9.8)
             p = (base[0] + math.cos(a) * d, base[1] + math.sin(a) * d * 0.9)
-            if not (6 <= p[0] <= 94 and 5 <= p[1] <= 55):
+            lo, hi = ((6, 5), (94, 55)) if len(pts) < ORIGINAL else ((-34, -22), (134, 82))
+            if not (lo[0] <= p[0] <= hi[0] and lo[1] <= p[1] <= hi[1]):
                 continue
             if min(math.dist(p, q) for q in pts) < 7.0:
                 continue
@@ -204,9 +209,18 @@ def security_levels(pts):
     return lev
 
 
+DEEP_LY = 34.0   # new systems this far from the core are "the deep"
+
+
+def deep_security(p):
+    """Systems beyond the first 20, by distance from the core: core, frontier, then wild space."""
+    d = math.dist(p, CORE_CENTER)
+    return 0 if d < 20 else (1 if d < DEEP_LY else 2)
+
+
 # ------------------------------------------------------------------ one system
 def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_override=None, name_override=None,
-                 hook_planets=None, hook_stations=None):
+                 hook_planets=None, hook_stations=None, deep=False):
     r = Rng(hash32(seed, sid, 77))
     name_en, name_ru = name_override or make_name(r, used_names)
     star = star_override or r.weighted([(k, v["w"]) for k, v in STARS.items()])
@@ -288,18 +302,29 @@ def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_overr
     markers.append(dict(kind="nav_beacon", id=f"nav_beacon_{beacon}", position=r1(add(jump_in, [0, -800, 0]))))
     # asteroid fields: a slab across the path jump_in -> main station (belt), plus planetary rings fields
     fields = []
-    has_belt = econ == "mining" or r.next() < 0.35
+    has_belt = econ == "mining" or r.next() < 0.35 or (deep and r.next() < 0.5)
     if has_belt:
         t = r.rng(0.35, 0.6)
         c = lerp3(jump_in, main["position"], t)
         fields.append(dict(id=0, kind="belt", center=r1(c), normal=r3(jump_fwd), radius=round(r.rng(9e3, 14e3)),
                            thickness=round(r.rng(2.5e3, 4e3)), count=r.int(260, 420), seed=r.int(1, 1 << 30),
                            size=[30, 380], mix={"stone": 4, "iron": 2, "carbon": 2, "metal": 1, "ice": 1}))
+        if deep:   # the deep: metal-rich rocks (titanium, rare metals) and more of them
+            fields[-1].update(count=fields[-1]["count"] + 120, mix={"stone": 3, "iron": 3, "carbon": 1, "metal": 3, "ice": 1},
+                              rich=True)
     # pirate ambush candidates along the lane and in the field
     for k in range(3):
         t = 0.25 + 0.25 * k
         p = add(lerp3(jump_in, main["position"], t), mul(rnd_dir(r, 0.4), r.rng(2e3, 5e3)))
         markers.append(dict(kind="pirate_ambush", id=f"pirate_ambush_{k}", position=r1(p)))
+    if deep:
+        # a derelict off the lane: a wrecked freighter with salvage (and sometimes its killers still around)
+        mid = lerp3(jump_in, main["position"], r.rng(0.3, 0.7))
+        off = norm(cross(jump_fwd, [0, 1, 0]))
+        dpos = add(add(mid, mul(off, r.rng(9e3, 16e3) * (1 if r.next() < 0.5 else -1))), [0, r.rng(-2e3, 2e3), 0])
+        markers.append(dict(kind="derelict", id="derelict_0", position=r1(dpos),
+                            cargo=r.weighted([("rare_metals", 2), ("electronics", 2), ("medicine", 2), ("weapons", 1), ("uranium", 1)]),
+                            containers=r.int(3, 5), guarded=round(0.35 if sec == 1 else 0.6, 2)))
     lanes = []
     for s_ in stations:
         app = add(s_["position"], mul(s_["forward"], 5000))
@@ -320,7 +345,7 @@ def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_overr
     return dict(id=sid, name_en=name_en, name_ru=name_ru, map_pos=list(pos), star=star, economy=econ,
                 economy_ru=ECON[econ]["ru"], security=sec, security_id=SECURITY[sec]["id"],
                 security_ru=SECURITY[sec]["ru"], pvp_allowed=SECURITY[sec]["pvp"], police_level=SECURITY[sec]["police"],
-                pirate_level=SECURITY[sec]["pirates"], lighting=lighting, star_position=[0, 0, 0], planets=planets,
+                pirate_level=SECURITY[sec]["pirates"], deep=deep, lighting=lighting, star_position=[0, 0, 0], planets=planets,
                 stations=stations, asteroid_fields=fields, markers=markers, trade_lanes=lanes, patrol_routes=patrols,
                 seed=hash32(seed, sid, 99))
 
@@ -386,13 +411,13 @@ def tune_kordit(s):
 
 def main():
     seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 1977
-    count = int(sys.argv[sys.argv.index("--count") + 1]) if "--count" in sys.argv else 20
+    count = int(sys.argv[sys.argv.index("--count") + 1]) if "--count" in sys.argv else 50
     pts = grow_map(seed, count)
     used = {"Helios", "Kordit"}
     systems = []
-    lev = security_levels(pts)
+    lev = security_levels(pts[:ORIGINAL])
     for sid, p in enumerate(pts):
-        sec = lev[sid]
+        sec = lev[sid] if sid < ORIGINAL else deep_security(p)
         if sid == 0:
             s = build_system(seed, sid, p, sec, used, "industrial", "yellow", ("Helios", "Гелиос"),
                              hook_planets=helios_planets, hook_stations=helios_stations)
@@ -402,12 +427,13 @@ def main():
                              hook_planets=kordit_planets, hook_stations=kordit_stations)
             tune_kordit(s)
         else:
-            s = build_system(seed, sid, p, sec, used)
+            s = build_system(seed, sid, p, sec, used, deep=sid >= ORIGINAL and math.dist(p, CORE_CENTER) >= DEEP_LY)
         systems.append(s)
     # balance: every economy type at least 3 times (re-roll a non-slice system's economy if needed)
+    first = systems[:ORIGINAL]   # balanced as in the 20-system galaxy, so those systems keep their economy
     for econ in ECON:
-        while sum(1 for s in systems if s["economy"] == econ) < 4:
-            cands = [s for s in systems[2:] if sum(1 for t in systems if t["economy"] == s["economy"]) > 4]
+        while sum(1 for s in first if s["economy"] == econ) < 4:
+            cands = [s for s in first[2:] if sum(1 for t in first if t["economy"] == s["economy"]) > 4]
             cands[0]["economy"] = econ
             cands[0]["economy_ru"] = ECON[econ]["ru"]
     # jump lanes for the map (<= 12 ly), distances
@@ -426,7 +452,7 @@ def main():
                systems=[dict(id=s["id"], name_en=s["name_en"], name_ru=s["name_ru"], map_pos=s["map_pos"], star=s["star"],
                              economy=s["economy"], economy_ru=s["economy_ru"], security=s["security"],
                              security_id=s["security_id"], planets=len(s["planets"]), stations=len(s["stations"]),
-                             belt=bool(s["asteroid_fields"]), file=f"system_{s['id']}.json") for s in systems],
+                             belt=bool(s["asteroid_fields"]), deep=s["deep"], file=f"system_{s['id']}.json") for s in systems],
                lanes=lanes)
     with open(os.path.join(OUT, "galaxy.json"), "w", encoding="utf8") as f:
         json.dump(gal, f, ensure_ascii=False, indent=1)

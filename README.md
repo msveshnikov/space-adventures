@@ -191,7 +191,7 @@ python blender/scripts/ship_sheets.py                   # ship_<id>_sheet.jpg (4
 Galaxy and systems (task3):
 
 ```
-python blender/scripts/galaxy_gen.py [--seed 1977] [--count 20]   # assets/levels/galaxy.json + system_<id>.json
+python blender/scripts/galaxy_gen.py [--seed 1977] [--count 50]   # assets/levels/galaxy.json + system_<id>.json (first 20 never change)
 python blender/scripts/galaxy_map.py                               # renders/galaxy_map.png (layout for the map screen)
 blender -b --factory-startup -P blender/scripts/build_system.py -- --id 0 --id 1   # renders/system_<id>_*.png
 ```
@@ -217,7 +217,7 @@ Economy, population, effects (task4), strictly after galaxy_gen.py (each step ad
 
 ```
 python blender/scripts/economy_gen.py     # economy.json, economy.md, the market block in each system
-python blender/scripts/populate.py        # the population block in each system, ai.json, tutorial.json
+python blender/scripts/populate.py        # the population block in each system, ai.json (tutorial.json only with --tutorial: it is hand-edited)
 python blender/scripts/make_fx.py         # effect textures (assets/textures/fx), described in fx.md
 blender -b --factory-startup -P blender/scripts/populate_render.py   # renders/populated_*.png
 ```

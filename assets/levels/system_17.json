@@ -15,6 +15,7 @@
  "pvp_allowed": true,
  "police_level": 0.0,
  "pirate_level": 1.0,
+ "deep": false,
  "lighting": {
   "star": "yellow",
   "sky": "sky/sky_nebula.png",
@@ -699,6 +700,7 @@
     }
    ],
    "bounty_mult": 1.5,
+   "ace_chance": 0.15,
    "police_response_s": null
   },
   "set_dressing": [
