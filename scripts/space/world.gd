@@ -59,6 +59,7 @@ var _lawful_hits := 0
 var derelicts: Array = []   # wrecked freighters in deep systems: {key, pos (true), cargo, n, guarded, active}
 var _hunt_t := 0.0          # time in flight in the system of an active hunt job (the ace shows up after a while)
 var _hunt_spawned := false
+var odd: Oddities            # strange things two or more jumps from Helios
 
 
 func _init() -> void:
@@ -72,6 +73,9 @@ func _ready() -> void:
 	far = Node3D.new()
 	far.name = "Far"
 	add_child(far)
+	odd = Oddities.new(self)
+	odd.quiet = Game.has_arg("--autotest") or Game.has_arg("--trailer") or Game.has_arg("--shots")
+	add_child(odd)
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -115,6 +119,8 @@ func clear_system() -> void:
 	loot.clear()
 	markers.clear()
 	derelicts.clear()
+	if odd:
+		odd.clear()
 	docked_at = null
 	nav_target = null
 	tutorial_drone = null
@@ -217,6 +223,7 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 		var hj := Contracts.hunt_here(id)
 		if not hj.is_empty():
 			Game.notify(_t("hunt_here") % _ace_label(int(hj["ace"])), "warn")
+	odd.on_arrive(id, arrive)
 	Sfx.music("music_flight")
 	Net.join(id, arrive == "docked")
 	system_loaded.emit(id)
@@ -318,6 +325,7 @@ func _physics_process(dt: float) -> void:
 		_tick_traders(dt)
 		_tick_loot()
 		_tick_derelicts()
+		odd.tick(dt)
 		_tick_hunt(dt)
 		_tick_errand()
 		_aim_rock()
@@ -687,6 +695,7 @@ func dock(st: Station) -> void:
 		Game.state["bounty_total"] = int(Game.state.get("bounty_total", 0)) + b
 		Game.notify(_t("bounty_paid") % b, "reward")
 	Contracts.on_dock(sys_id, st.id)
+	odd.on_dock()
 	var thanks := Contracts.errand_dock(sys_id, st.id)
 	if thanks != "":
 		Game.state["marta_says"] = thanks

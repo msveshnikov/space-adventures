@@ -155,7 +155,7 @@ func stat(key: String) -> float:
 	match key:
 		"speed": return upgrade_value("engine")
 		"turn_mult": return upgrade_value("thrusters")
-		"jump": return upgrade_value("hyperdrive")
+		"jump": return upgrade_value("hyperdrive") + (2.0 if bool(state.get("odd", {}).get("resonator", false)) else 0.0)
 		"shield": return upgrade_value("shields")
 		"hull": return upgrade_value("hull")
 		"energy": return upgrade_value("energy")

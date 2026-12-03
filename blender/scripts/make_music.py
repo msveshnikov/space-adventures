@@ -23,6 +23,10 @@ TRACKS = {
     "music_menu": ("title_warmth_in_the_void.mp3", 6.0),
     "music_flight": ("flight_orbiting_hope.mp3", 6.0),
     "music_combat": ("combat_space_adventures.mp3", 2.5),
+    # second tracks (Suno, 2026-12-03, same prompts); the game picks one of each pair at random
+    "music_menu_2": ("title_2.mp3", 6.0),
+    "music_flight_2": ("flight_2.mp3", 6.0),
+    "music_combat_2": ("combat_2.mp3", 2.5),
 }
 
 
@@ -59,6 +63,9 @@ def lufs(path):
 
 def main():
     for name, (src, xf) in TRACKS.items():
+        if not os.path.exists(os.path.join(SRC, src)):
+            print(f"{name}: no {src} in concept/music, skipped")
+            continue
         a = loop(trim_tail(decode(os.path.join(SRC, src))), xf)
         with tempfile.TemporaryDirectory() as td:
             raw = os.path.join(td, "x.f32")

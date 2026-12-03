@@ -131,6 +131,8 @@ func _physics_process(dt: float) -> void:
 					Sfx.play("lock_beep", -14.0, 0.7)
 			else:
 				World.inst.fx.sparks(pos, res["normal"], 8, 40.0)
+				if col is Node and (col as Node).has_meta("odd") and is_instance_valid(b["owner"]) and b["owner"] is PlayerShip:
+					World.inst.odd.on_shot((col as Node).get_meta("odd"))
 				if col is Node and (col as Node).has_meta("rock"):
 					var af := (col as Node).get_parent() as AsteroidField
 					af.hit_rock(int((col as Node).get_meta("rock")), float(b["dmg"]), pos, res["normal"],

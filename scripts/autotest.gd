@@ -438,6 +438,7 @@ func _jobs_and_deep() -> void:
 	await shot("16d_far_station")
 	await _marta_errand()
 	await _autodock_planet()
+	await _oddities()
 	w().load_system(1, "docked")
 	main._on_docked(w().docked_at)
 	await wait(1.0)
@@ -515,6 +516,193 @@ func _fdrag(at: Vector2, rel: Vector2, vel: Vector2) -> void:
 	e.relative = rel
 	e.velocity = vel
 	Input.parse_input_event(e)
+
+
+## Strange things far from home: every kind of oddity is placed in front of the ship, identified up close, scanned or
+## caught, and leaves what it should (money for the institute, a pod, pirates, containers, the next Echo system...).
+func _oddities() -> void:
+	var od: Oddities = w().odd
+	Game.state.erase("odd")
+	main.launch()
+	await wait(0.5)
+	w().load_system(24, "jump")
+	await wait(1.0)
+	_clear_pirates()
+	var P := w().true_pos(p())
+	var fwd := p().forward()
+	var side := fwd.cross(Vector3.UP).normalized()
+	# 1. unknown until close
+	var gs := od._add_site("ghost", P + fwd * 6000.0)
+	await wait(0.2)
+	check(od.label(gs) in ["Неопознанный сигнал", "Unknown signal"], "an oddity shows as an unknown signal far away")
+	teleport_true(gs["pos"] - fwd * 2000.0, gs["pos"])
+	await wait(0.3)
+	check(bool(gs["revealed"]) and od.label(gs) in ["Корабль-призрак", "Ghost ship"], "and says what it is within 2.5 km")
+	teleport_true(gs["pos"] - fwd * 420.0 + Vector3(0, 90, 0), gs["pos"])
+	await wait(0.6)
+	await _aim(gs["pos"])
+	await shot("17a_odd_ghost")
+	check(not od.scanning().is_empty(), "scanning the ghost ship (%s)" % str(od.scanning()))
+	await until(func(): return bool(gs["done"]), 10.0)
+	check(bool(gs["done"]), "ghost ship scanned")
+	var t1: Array = main.hud.transmission()
+	check(not t1.is_empty() or not main.hud._tx_queue.is_empty(), "a transmission tells what was found")
+	await wait(0.5)
+	await shot("17b_odd_transmission")
+	_clear_pirates()
+	for pd in od._pods:
+		teleport_true(pd["pos"] - fwd * 30.0, pd["pos"])
+		await wait(0.3)
+	check(od._pods.is_empty(), "escape pods (if any) scooped")
+	# 2. the crystal runs away, then lets itself be taken
+	var cs := od._add_site("artifact", P + side * 5000.0)
+	teleport_true(cs["pos"] - side * 1500.0, cs["pos"])
+	await wait(0.4)
+	await _aim(cs["pos"])
+	await shot("17c_odd_crystal")
+	var blinks := int(cs["blinks"])
+	for k in 4:
+		if int(cs["blinks"]) == 0:
+			break
+		var at: Vector3 = cs["pos"]
+		teleport_true(at - side * 600.0, at)
+		await wait(0.3)
+		check((cs["pos"] as Vector3).distance_to(at) > 2000.0, "the object blinks away when you come close (%d left)" % int(cs["blinks"]))
+	var pay1 := int(Oddities.st()["pay"])
+	teleport_true(cs["pos"] - side * 100.0, cs["pos"])
+	await wait(0.3)
+	check(bool(cs["done"]) and int(Oddities.st()["pay"]) > pay1 and blinks >= 2, "and is caught after it stops (%d blinks)" % blinks)
+	var cs2 := od._add_site("artifact", P + side * 3000.0)
+	od.on_shot(cs2)
+	check(bool(cs2["done"]), "shooting the object makes it vanish")
+	# 3. living lights
+	var sw := od._add_site("swarm", P - side * 6000.0)
+	teleport_true(sw["pos"] - fwd * 900.0 + Vector3(0, 150, 0), sw["pos"])
+	await wait(1.0)
+	await _aim(sw["pos"])
+	await shot("17d_odd_swarm")
+	var pay2 := int(Oddities.st()["pay"])
+	await until(func(): return bool(sw["done"]), 12.0)
+	check(bool(sw["done"]) and int(Oddities.st()["pay"]) > pay2, "living lights observed and paid for")
+	# 4. the distress call that is a trap
+	var tr := od._add_site("trap", P + fwd * 9000.0)
+	teleport_true(tr["pos"] - fwd * 300.0, tr["pos"])
+	await wait(0.4)
+	await _aim(tr["pos"])
+	await shot("17e_odd_trap")
+	check(od.label(tr) in ["Сигнал бедствия", "Distress call"], "the trap passes for a distress call")
+	var n0 := 0
+	for x in w().ships:
+		if is_instance_valid(x) and (x as AiShip).faction == "pirate":
+			n0 += 1
+	await until(func(): return bool(tr["done"]), 8.0)
+	var n1 := 0
+	for x in w().ships:
+		if is_instance_valid(x) and (x as AiShip).faction == "pirate":
+			n1 += 1
+	check(n1 > n0, "the trap springs: pirates (%d -> %d)" % [n0, n1])
+	_clear_pirates()
+	# 5. smugglers' cache
+	var ca := od._add_site("cache", P - fwd * 9000.0)
+	var l0 := w().loot.size()
+	teleport_true(ca["pos"] - fwd * 2500.0, ca["pos"])
+	await wait(0.4)
+	check(w().loot.size() >= l0 + 4, "the cache floats its containers (%d)" % (w().loot.size() - l0))
+	teleport_true(ca["pos"] - fwd * 600.0, ca["pos"])
+	await wait(0.4)
+	await _aim(ca["pos"])
+	await shot("17f_odd_cache")
+	od._timers.clear()
+	# 6. the Echo: a beacon points to the next system, which gets a beacon of its own
+	var ec := od._add_site("echo", P + Vector3(0, 3000, 0) + side * 4000.0)
+	teleport_true(ec["pos"] - side * 500.0 + Vector3(0, 60, 0), ec["pos"])
+	await wait(0.6)
+	await _aim(ec["pos"])
+	await shot("17g_odd_echo")
+	await until(func(): return bool(ec["done"]), 10.0)
+	var nxt := Oddities.echo_system()
+	check(Oddities.echo_step() == 1 and nxt >= 0 and nxt != 24, "Echo beacon 1 points to %s" % Game.sys_name(nxt))
+	check(Game.distance_ly(24, nxt) <= Game.stat("jump") + 0.01, "the next Echo system is one jump away (%.1f ly)" % Game.distance_ly(24, nxt))
+	check(Oddities.journal().size() >= 2, "the log of oddities fills up (%d)" % Oddities.journal().size())
+	w().load_system(nxt, "jump")
+	await wait(0.5)
+	var has_echo := false
+	for x in w().odd.sites:
+		has_echo = has_echo or x["kind"] == "echo"
+	check(has_echo, "the next system holds the next beacon")
+	main.open_map(false)
+	await wait(0.6)
+	await shot("17h_odd_map")
+	main.close_map()
+	await wait(0.3)
+	# 7. events with no site: ion storm, a voice, a misjump
+	_clear_pirates()
+	od = w().odd
+	var sh0 := p().shield
+	od._storm_start()
+	await wait(4.0)
+	check(od.storm > 0.5 and p().shield < sh0, "ion storm: static and failing shields (%.0f -> %.0f)" % [sh0, p().shield])
+	await shot("17i_odd_storm")
+	var l1 := w().loot.size() + Game.cargo_used()
+	od._storm_t = 25.5
+	await wait(1.0)
+	check(od._storm_t < 0.0 and w().loot.size() + Game.cargo_used() >= l1 + 6, "the storm passes and leaves crystals")
+	main.hud._tx_queue.clear()
+	od._hail()
+	await wait(0.3)
+	check(not main.hud.transmission().is_empty() or not main.hud._tx_queue.is_empty(), "a strange voice on the comms")
+	var jp: Vector3 = w().markers.get("jump_in", Vector3.ZERO)
+	var ns := od.sites.size()
+	od._misjump()
+	await wait(0.3)
+	check(w().true_pos(p()).distance_to(jp) > 20000.0 and od.sites.size() == ns + 1, "misjump: thrown far, a signal nearby")
+	# 8. the Gate
+	var gsys := w().sys_id
+	Oddities.st()["echo"] = 4
+	Oddities.st()["echo_sys"] = gsys
+	w().load_system(gsys, "jump")
+	await wait(0.5)
+	od = w().odd
+	var gate: Dictionary = {}
+	for x in od.sites:
+		if x["kind"] == "gate":
+			gate = x
+	check(not gate.is_empty(), "the Gate stands where the last beacon pointed")
+	if not gate.is_empty():
+		var gn: Node3D = gate["node"]
+		var ax := -gn.global_basis.z
+		teleport_true(gate["pos"] + ax * 1900.0 + Vector3(0, 200, 0), gate["pos"])
+		await wait(0.6)
+		await _aim(gate["pos"])
+		await shot("17j_odd_gate")
+		var j0 := Game.stat("jump")
+		teleport_true(gate["pos"] + ax * 200.0, gate["pos"])
+		await wait(2.0)
+		await _aim(gate["pos"])
+		await shot("17k_odd_gate_wakes")
+		check(bool(Oddities.st()["resonator"]) and Game.stat("jump") > j0 + 1.9, "the Gate gives the resonator (+2 ly: %.1f -> %.1f)" % [j0, Game.stat("jump")])
+		await until(func(): return w().sys_id != gsys, 8.0)
+		check(w().sys_id != gsys, "and throws you to another system (%s)" % Game.sys_name(w().sys_id))
+	# 9. the institute pays at the next docking
+	var cash0 := int(Game.state["cash"])
+	var due := int(Oddities.st()["pay"])
+	w().dock(w().stations[0])
+	await wait(0.4)
+	check(due > 0 and int(Game.state["cash"]) >= cash0 + due and int(Oddities.st()["pay"]) == 0, "the institute pays %s for the finds" % UiKit.money(due))
+	main.station_ui.show_tab("jobs")
+	await wait(0.4)
+	await shot("17l_odd_journal")
+	Game.state.erase("odd")
+
+
+## Point the ship at a true position and hold still (for screenshots of what is there).
+func _aim(tp: Vector3) -> void:
+	p().throttle = 0.0
+	p().throttle_target = 0.0
+	p().velocity = Vector3.ZERO
+	face(w().to_global_from_true(tp))
+	await get_tree().process_frame
+	face(w().to_global_from_true(tp))
 
 
 ## Docking computer with the planet between the ship and the station (Cyncas B, where a pilot hit the planet):
@@ -665,6 +853,9 @@ func _run() -> void:
 	Sfx.music("music_menu")
 	await wait(2.6)
 	check(Sfx._music_a.playing and Sfx._music_a.volume_db > -30.0 and not Sfx._music_b.playing, "music plays after quick track changes")
+	for mood in ["music_menu", "music_flight", "music_combat"]:
+		check(Sfx.music_variants(mood).size() == 2, "two tracks for %s" % mood)
+	check(Sfx.music_file() in Sfx.music_variants("music_menu"), "a menu track is playing (%s)" % Sfx.music_file())
 	check(w().docked_at != null and w().sys_id == 0, "start docked at Helios")
 	check(main.station_ui.visible, "station UI visible")
 	await shot("01_market")

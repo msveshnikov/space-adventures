@@ -9,6 +9,9 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_cur := ""
 var _music_tw: Tween
+var _music_file := ""          # the variant playing now: music_flight or music_flight_2 ...
+var _music_pos := 0.0
+var _variants: Dictionary = {}  # "music_flight" -> ["music_flight", "music_flight_2"]
 var engine: AudioStreamPlayer
 var cruise: AudioStreamPlayer
 var _last_play: Dictionary = {}
@@ -104,10 +107,46 @@ func set_engine(throttle: float, cruising: bool, active: bool) -> void:
 	cruise.volume_db = linear_to_db(v * (0.6 if cruising else 0.0001)) - 4
 
 
+## Music for a mood: "music_menu", "music_flight" or "music_combat". Each has a few tracks (music_flight.ogg,
+## music_flight_2.ogg, ...); one is picked at random every time the mood starts, and again whenever the playing
+## track comes round to its loop point, so a long flight changes tracks now and then.
 func music(n: String) -> void:
 	if n == _music_cur:
 		return
 	_music_cur = n
+	_play_music(music_variants(n).pick_random())
+
+
+func music_variants(n: String) -> Array:
+	if not _variants.has(n):
+		var vs := [n]
+		var i := 2
+		while ResourceLoader.exists(DIR + n + "_%d.ogg" % i):
+			vs.append(n + "_%d" % i)
+			i += 1
+		_variants[n] = vs
+	return _variants[n]
+
+
+func music_file() -> String:
+	return _music_file
+
+
+func _process(_dt: float) -> void:
+	if _music_cur == "" or not _music_a.playing:
+		return
+	var p := _music_a.get_playback_position()
+	if p + 1.0 < _music_pos:   # the track looped: maybe go on with another one
+		var f: String = music_variants(_music_cur).pick_random()
+		if f != _music_file:
+			_play_music(f)
+			return
+	_music_pos = p
+
+
+func _play_music(n: String) -> void:
+	_music_file = n
+	_music_pos = 0.0
 	var v := float(Game.settings.get("music", 0.6))
 	var old := _music_a
 	_music_a = _music_b

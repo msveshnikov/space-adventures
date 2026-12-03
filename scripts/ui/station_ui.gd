@@ -602,6 +602,7 @@ func _jobs() -> void:
 		content.add_child(_note("Пока нет. Возьмите задание ниже." if ru else "None yet. Take one below."))
 	for c in act:
 		content.add_child(_job_card(c, true))
+	_odd_journal(ru)
 	content.add_child(UiKit.label("Предложения станции" if ru else "Offers here", 20, UiKit.TEAL))
 	var offs := Contracts.offers(int(Game.state["system"]), int(Game.state.get("station", 0)))
 	if offs.is_empty():
@@ -612,6 +613,37 @@ func _jobs() -> void:
 		"Охота: ас появится в полёте по системе; награда — при стыковке. Дальние системы платят в полтора раза больше. Предложения меняются каждые 15 минут.") if ru else
 		("A delivery counts when you dock at the right station with the goods aboard; scouting - when you dock in that system. " +
 		"Hunt: the ace shows up while you fly in that system; paid when you dock. Far systems pay half as much again. Offers change every 15 minutes.")))
+
+
+## Strange finds far from home (Oddities): the Echo investigation and the latest entries of the journal.
+func _odd_journal(ru: bool) -> void:
+	var lg: Array = Oddities.journal()
+	var step := Oddities.echo_step()
+	var es := Oddities.echo_system()
+	if lg.is_empty() and es < 0:
+		return
+	content.add_child(UiKit.label("Журнал странностей" if ru else "Log of oddities", 20, Oddities.COL))
+	if es >= 0:
+		var what := ("Врата" if ru else "the Gate") if step >= 4 else (("маяк «Эхо» %d из 4" if ru else "Echo beacon %d of 4") % (step + 1))
+		content.add_child(_note(("Расследование «Эхо»: %s — в системе %s (знак «?» на карте)." if ru else "The Echo: %s is in the %s system (\"?\" on the map).") % [what, Game.sys_name(es)], 18, Oddities.COL))
+	elif step >= 5:
+		content.add_child(_note("«Эхо»: Врата пройдены, резонатор в гипердвигателе (+2 св. года)." if ru else "The Echo: the Gate is behind you, the resonator is in the hyperdrive (+2 ly).", 18, Oddities.COL))
+	var shown := 0
+	for i in range(lg.size() - 1, -1, -1):
+		var e: Dictionary = lg[i]
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.06, 0.03, 0.1, 0.8), Color(Oddities.COL, 0.5), 1))
+		var v := UiKit.vbox(2)
+		v.add_child(UiKit.label("%s  ·  %s" % [str(e.get("t", "")), Game.sys_name(int(e.get("sys", 0)))], 16, Oddities.COL))
+		v.add_child(_note(str(e.get("x", "")), 16, UiKit.TEXT))
+		pc.add_child(v)
+		content.add_child(pc)
+		shown += 1
+		if shown >= 5:
+			break
+	var pay := int(Oddities.st()["pay"])
+	if pay > 0:
+		content.add_child(_note(("Институт заплатит %s при следующей стыковке." if ru else "The institute pays %s at your next docking.") % UiKit.money(pay), 16, UiKit.GREEN))
 
 
 func _job_card(c: Dictionary, mine: bool) -> Control:

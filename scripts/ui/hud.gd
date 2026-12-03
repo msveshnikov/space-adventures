@@ -17,6 +17,12 @@ var _last_hull := 0.0
 var _jump_frac := -1.0
 var _font: Font
 var radar_range := 8000.0
+# radio transmissions from the strange things (Oddities): a panel that types the text out
+var _tx_panel: PanelContainer
+var _tx_title: Label
+var _tx_text: Label
+var _tx_queue: Array = []
+var _tx_t := 0.0
 
 
 func _ready() -> void:
@@ -44,6 +50,7 @@ func _ready() -> void:
 	top_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(top_label)
 	_build_tutorial_panel()
+	_build_transmission()
 	Game.message.connect(_on_message)
 
 
@@ -89,8 +96,59 @@ func _fit_tut_panel() -> void:
 	tut_panel.offset_top = maxf(16.0, ins.y)
 
 
+func _build_transmission() -> void:
+	_tx_panel = PanelContainer.new()
+	_tx_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.05, 0.02, 0.09, 0.85), Oddities.COL, 2))
+	# on the left of the window, below the news column, so the middle of the view stays clear
+	_tx_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_tx_panel.offset_left = 36
+	_tx_panel.offset_right = 560
+	_tx_panel.offset_top = 230
+	_tx_panel.offset_bottom = 230
+	_tx_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := UiKit.vbox(6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tx_title = UiKit.label("", 20, Oddities.COL)
+	v.add_child(_tx_title)
+	_tx_text = UiKit.label("", 19, UiKit.TEXT)
+	_tx_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tx_text.custom_minimum_size.x = 490
+	v.add_child(_tx_text)
+	_tx_panel.add_child(v)
+	_tx_panel.visible = false
+	add_child(_tx_panel)
+
+
+## The open transmission, if any: [title, text] (the autotest reads it).
+func transmission() -> Array:
+	return [_tx_title.text, _tx_text.text] if _tx_panel.visible else []
+
+
+func _tick_tx(dt: float) -> void:
+	if _tx_panel.visible:
+		_tx_t -= dt
+		_tx_text.visible_ratio = minf(1.0, _tx_text.visible_ratio + dt * 45.0 / maxf(1.0, _tx_text.text.length()))
+		if _tx_t < 0.6:
+			_tx_panel.modulate.a = maxf(0.0, _tx_t / 0.6)
+		if _tx_t <= 0.0:
+			_tx_panel.visible = false
+	if not _tx_panel.visible and not _tx_queue.is_empty():
+		var m: Array = _tx_queue.pop_front()
+		_tx_title.text = "◈ " + str(m[0])
+		_tx_text.text = str(m[1])
+		_tx_text.visible_ratio = 0.0
+		_tx_t = 7.0 + str(m[1]).length() / 22.0
+		_tx_panel.modulate.a = 1.0
+		_tx_panel.visible = true
+		Sfx.play("lock_beep", -8.0, 0.5)
+
+
 func _on_message(text: String, kind: String) -> void:
 	if text == "":
+		return
+	if kind == "odd":
+		var parts := text.split("|", true, 1)
+		_tx_queue.append([parts[0], parts[1] if parts.size() > 1 else ""])
 		return
 	if kind == "tutorial":
 		show_tutorial_step()
@@ -166,6 +224,7 @@ func _process(dt: float) -> void:
 			status += "  ·  " + (("пилотов рядом: %d" if Game.lang() == "ru" else "pilots here: %d") % world.remotes.size())
 		top_label.text = "%s  ·  %s%s" % [Game.sys_name(world.sys_id), sec, status]
 	_flash = maxf(0.0, _flash - dt)
+	_tick_tx(dt)
 	draw.queue_redraw()
 
 
@@ -374,6 +433,13 @@ func _draw_hud() -> void:
 	# damage flash
 	if _flash > 0.0:
 		draw.draw_rect(Rect2(Vector2.ZERO, vp), Color(1, 0.1, 0.05, _flash * 0.35))
+	# ion storm: purple haze and static
+	var storm := world.odd.storm if world.odd else 0.0
+	if storm > 0.0:
+		draw.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.45, 0.15, 0.75, 0.14 * storm))
+		for i in int(40 * storm):
+			var y := randf() * vp.y
+			draw.draw_line(Vector2(randf() * vp.x * 0.5, y), Vector2(vp.x * (0.5 + randf() * 0.5), y), Color(0.85, 0.7, 1.0, randf() * 0.3 * storm), randf_range(1.0, 3.0))
 	# --- reticle
 	var c := cam.unproject_position(cam.global_position + p.forward() * 1000.0)
 	var rc := UiKit.TEAL
@@ -444,6 +510,17 @@ func _draw_hud() -> void:
 		if not d["active"]:
 			var dp: Vector3 = world.to_global_from_true(d["pos"])
 			_arrow_or_marker(cam, dp, DERELICT_COL, "%s  %s" % ["SOS", _fmt_dist(p.global_position.distance_to(dp))], "circle")
+	# --- strange signals (Oddities): purple, nameless until you come close
+	if world.odd:
+		for s in world.odd.sites:
+			if not s["done"]:
+				var op: Vector3 = world.to_global_from_true(s["pos"])
+				_arrow_or_marker(cam, op, Oddities.COL, "%s  %s" % [world.odd.label(s), _fmt_dist(p.global_position.distance_to(op))], "diamond")
+		var sc := world.odd.scanning()
+		if not sc.is_empty():
+			var br := Rect2(c.x - 150, c.y + 92, 300, 12)
+			UiKit.bar(draw, br, float(sc["frac"]), Oddities.COL, 20)
+			_text(Vector2(c.x - 150, c.y + 84), ("Сканирование: %s  %d%%" if Game.lang() == "ru" else "Scanning: %s  %d%%") % [sc["name"], int(float(sc["frac"]) * 100.0)], 16, Oddities.COL)
 	# --- cockpit screens (drawn into their own viewports, shown on the console meshes)
 	_fit_screens(cam)
 	# --- jump charge
@@ -486,6 +563,14 @@ func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 	for d in world.derelicts:
 		if not d["active"]:
 			items.append([world.to_global_from_true(d["pos"]), DERELICT_COL, false, 4.5])
+	if world.odd:
+		for s in world.odd.sites:
+			if not s["done"]:
+				items.append([world.to_global_from_true(s["pos"]), Oddities.COL, false, 5.0])
+		for i in int(14 * world.odd.storm):   # the storm blinds the scanner with ghost blips
+			var a := randf() * TAU
+			var rr := sqrt(randf())
+			_cv.draw_rect(Rect2(c + Vector2(cos(a) * rx * rr, sin(a) * ry * rr) - Vector2(2, 2) * _k, Vector2(4, 4) * _k), Color(0.85, 0.6, 1.0, randf()))
 	for it in items:
 		var rel: Vector3 = inv * ((it[0] as Vector3) - p.global_position)
 		var dist := rel.length()

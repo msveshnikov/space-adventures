@@ -250,6 +250,9 @@ func _draw_map() -> void:
 			canvas.draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -8), jc + Vector2(8, 0), jc + Vector2(0, 8), jc + Vector2(-8, 0)]), Color(1.0, 0.86, 0.3))
 		if bool(s.get("deep", false)):
 			canvas.draw_arc(p, 11, 0, TAU, 20, Color(1.0, 0.3, 0.25, 0.5), 1.0)
+		if id == Oddities.echo_system():
+			canvas.draw_arc(p, 24, 0, TAU, 32, Color(Oddities.COL, 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.005)), 2.0)
+			canvas.draw_string(UiKit.bold(), p + Vector2(-34, -14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(26), Oddities.COL)
 		if id == int(Game.state.get("jump_target", -1)) and id != cur:
 			canvas.draw_line(cp, p, UiKit.ORANGE, 3.0)
 	# legend
@@ -285,6 +288,10 @@ func _fill_info() -> void:
 		var dl := UiKit.label("Дальняя система: богатые астероиды, обломки, пиратские асы." if ru else "Far system: rich asteroids, derelicts, pirate aces.", 15, UiKit.ORANGE)
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(dl)
+	if selected == Oddities.echo_system():
+		var el := UiKit.label(("? Сюда ведёт «Эхо»: %s." if ru else "? The Echo leads here: %s.") % (("Врата" if ru else "the Gate") if Oddities.echo_step() >= 4 else ("маяк" if ru else "a beacon")), 15, Oddities.COL)
+		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(el)
 	for c in Contracts.active():
 		if int(c["sys"]) == selected:
 			var jl := UiKit.label("◆ " + Contracts.describe(c), 15, Color(1.0, 0.86, 0.3))
