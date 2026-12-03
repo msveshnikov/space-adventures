@@ -478,6 +478,12 @@ func _run() -> void:
 	say("start lang=%s touch=%s quality_low=%s" % [Game.lang(), Game.use_touch(), Game.low_quality()])
 	await wait(1.5)
 	# ---- 1. docked at Helios: station UI, market, shipyard
+	# music survives quick track changes (title -> Play -> docked, all inside one 2 s crossfade)
+	Sfx.music("music_flight")
+	await wait(0.3)
+	Sfx.music("music_menu")
+	await wait(2.6)
+	check(Sfx._music_a.playing and Sfx._music_a.volume_db > -30.0 and not Sfx._music_b.playing, "music plays after quick track changes")
 	check(w().docked_at != null and w().sys_id == 0, "start docked at Helios")
 	check(main.station_ui.visible, "station UI visible")
 	await shot("01_market")

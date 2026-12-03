@@ -8,6 +8,7 @@ var _pool: Array[AudioStreamPlayer] = []
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_cur := ""
+var _music_tw: Tween
 var engine: AudioStreamPlayer
 var cruise: AudioStreamPlayer
 var _last_play: Dictionary = {}
@@ -114,10 +115,18 @@ func music(n: String) -> void:
 	_music_a.stream = stream(n)
 	_music_a.volume_db = -60
 	_music_a.play()
+	# a new track within the 2 s of the last crossfade (Play pressed right on the title screen): kill that fade,
+	# or its last step stopped the player that already holds the new track - and the game stayed silent
+	if _music_tw and _music_tw.is_valid():
+		_music_tw.kill()
 	var tw := create_tween().set_parallel()
+	_music_tw = tw
 	tw.tween_property(_music_a, "volume_db", linear_to_db(maxf(v, 0.0001)) - 8, 2.0)
 	tw.tween_property(_music_b, "volume_db", -60.0, 2.0)
-	tw.chain().tween_callback(_music_b.stop)
+	var fading := _music_b
+	tw.chain().tween_callback(func():
+		if fading != _music_a:
+			fading.stop())
 
 
 func refresh_volume() -> void:
