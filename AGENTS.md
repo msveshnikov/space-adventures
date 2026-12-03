@@ -42,6 +42,10 @@ curl -sI https://maxims.top/space/index.pck
 ```
 
 Перед релизом поднимать `config/version` (project.godot) и `version/code`, `version/name` (Android в export_presets.cfg).
+**После каждого релиза — карточка на портале:** строка `<span class="size">vX.Y.Z · ≈ N MB …</span>` у Space Adventures
+в `C:\My-progs\Godot\maxims\index.html` должна показывать последнюю версию и размер APK. Править правку и в живом
+`/var/www/maxims/index.html` (скачать, заменить только эту строку, залить обратно: порядок карточек на сервере может
+отличаться от локального).
 APK пока подписан отладочным ключом Godot (игры нет в Google Play); при публикации в Play — свой upload-ключ.
 
 ## Пересборка ассетов
