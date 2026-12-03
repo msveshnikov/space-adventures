@@ -9,6 +9,7 @@ const LEVELS := "res://assets/levels/"
 signal money_changed
 signal cargo_changed
 signal message(text: String, kind: String)
+signal pad_mode_changed
 
 # ------------------------------------------------------------------ static data
 var galaxy: Dictionary = {}
@@ -47,6 +48,11 @@ var settings: Dictionary = {
 var market_offsets: Dictionary = {}   # "sys:good" -> offset (live price shift)
 var play_time := 0.0
 var cmdline: PackedStringArray = []
+## Android TV (or `-- --tv` on a PC): no touch UI, the remote / gamepad drives every menu, Back goes back.
+var is_tv := false
+## The player is using a gamepad (or the TV remote) right now: menus keep a focused button, hints name pad buttons.
+var pad_mode := false
+var _back_ms := -1000
 
 
 func _init() -> void:
@@ -63,6 +69,12 @@ func _ready() -> void:
 		goods_by_id[g["id"]] = g
 	for u in economy.get("upgrades", []):
 		upgrades_by_id[u["id"]] = u
+	is_tv = has_arg("--tv") or _has_tv_ui()
+	pad_mode = is_tv
+	if OS.has_feature("android"):
+		# Back (the TV remote, the phone gesture) steps back through the screens instead of killing the game;
+		# on the title screen it quits (Main)
+		get_tree().quit_on_go_back = false
 	_load_settings()
 	_build_input_map()
 	if has_arg("--autotest") or has_arg("--shots") or has_arg("--trailer") or arg_value("--pilot") != "":
@@ -443,6 +455,8 @@ func is_mobile() -> bool:
 func use_touch() -> bool:
 	if has_arg("--touch"):
 		return true
+	if is_tv:
+		return false
 	match str(settings.get("touch", "auto")):
 		"on": return true
 		"off": return false
@@ -466,6 +480,11 @@ func _key(action: String, keys: Array, joy_buttons: Array = [], joy_axes: Array 
 		var e := InputEventKey.new()
 		e.physical_keycode = k
 		InputMap.action_add_event(action, e)
+		if OS.has_feature("android"):
+			# TV remotes and some Bluetooth keyboards report only the logical key code
+			var e2 := InputEventKey.new()
+			e2.keycode = k
+			InputMap.action_add_event(action, e2)
 	for b in joy_buttons:
 		var j := InputEventJoypadButton.new()
 		j.button_index = b
@@ -481,28 +500,88 @@ func _key(action: String, keys: Array, joy_buttons: Array = [], joy_axes: Array 
 		InputMap.action_add_event(action, me)
 
 
+## Keyboard, mouse and gamepad. Gamepad: left stick - course (pitch / yaw), right stick - roll (x) and throttle (y),
+## RT fire, LT / B missile, A dock, X cruise, Y jump, LB / RB next target, D-pad up/down throttle, left/right power to
+## shields / weapons, L3 power to engines, R3 even power, Back - galaxy map, Start - pause. The TV remote: arrows steer,
+## OK fires, Back opens the pause menu with every other command (Screens.pause).
 func _build_input_map() -> void:
-	_key("pitch_up", [KEY_UP], [], [[JOY_AXIS_LEFT_Y, 1.0]])
-	_key("pitch_down", [KEY_DOWN], [], [[JOY_AXIS_LEFT_Y, -1.0]])
-	_key("roll_left", [KEY_A, KEY_Q], [], [[JOY_AXIS_LEFT_X, -1.0]])
-	_key("roll_right", [KEY_D, KEY_E], [], [[JOY_AXIS_LEFT_X, 1.0]])
-	_key("yaw_left", [KEY_LEFT], [], [[JOY_AXIS_RIGHT_X, -1.0]])
-	_key("yaw_right", [KEY_RIGHT], [], [[JOY_AXIS_RIGHT_X, 1.0]])
+	_key("pitch_up", [KEY_UP])
+	_key("pitch_down", [KEY_DOWN])
+	_key("roll_left", [KEY_A, KEY_Q])
+	_key("roll_right", [KEY_D, KEY_E])
+	_key("yaw_left", [KEY_LEFT])
+	_key("yaw_right", [KEY_RIGHT])
+	# gamepad sticks, read by PlayerShip._read_input (dead zone, invert setting)
+	_key("stick_left", [], [], [[JOY_AXIS_LEFT_X, -1.0]])
+	_key("stick_right", [], [], [[JOY_AXIS_LEFT_X, 1.0]])
+	_key("stick_up", [], [], [[JOY_AXIS_LEFT_Y, -1.0]])
+	_key("stick_down", [], [], [[JOY_AXIS_LEFT_Y, 1.0]])
+	_key("stick_roll_left", [], [], [[JOY_AXIS_RIGHT_X, -1.0]])
+	_key("stick_roll_right", [], [], [[JOY_AXIS_RIGHT_X, 1.0]])
+	_key("stick_throttle_up", [], [], [[JOY_AXIS_RIGHT_Y, -1.0]])
+	_key("stick_throttle_down", [], [], [[JOY_AXIS_RIGHT_Y, 1.0]])
 	_key("throttle_up", [KEY_W, KEY_SHIFT], [JOY_BUTTON_DPAD_UP])
 	_key("throttle_down", [KEY_S, KEY_CTRL], [JOY_BUTTON_DPAD_DOWN])
 	_key("fire", [KEY_SPACE], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]], [MOUSE_BUTTON_LEFT])
-	_key("missile", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER], [], [MOUSE_BUTTON_RIGHT])
-	_key("target", [KEY_T], [JOY_BUTTON_LEFT_SHOULDER])
-	_key("cruise", [KEY_J], [JOY_BUTTON_A])
+	_key("missile", [KEY_R], [JOY_BUTTON_B], [[JOY_AXIS_TRIGGER_LEFT, 1.0]], [MOUSE_BUTTON_RIGHT])
+	InputMap.action_set_deadzone("missile", 0.5)
+	_key("target", [KEY_T], [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])
+	_key("cruise", [KEY_J], [JOY_BUTTON_X])
 	_key("jump", [KEY_H], [JOY_BUTTON_Y])
 	_key("map", [KEY_M, KEY_TAB], [JOY_BUTTON_BACK])
-	_key("dock", [KEY_F], [JOY_BUTTON_X])
+	_key("dock", [KEY_F], [JOY_BUTTON_A])
 	_key("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START])
 	_key("pip_shields", [KEY_1], [JOY_BUTTON_DPAD_LEFT])
-	_key("pip_engines", [KEY_2], [JOY_BUTTON_DPAD_RIGHT])
-	_key("pip_weapons", [KEY_3], [JOY_BUTTON_B])
-	_key("pip_reset", [KEY_4], [])
+	_key("pip_engines", [KEY_2], [JOY_BUTTON_LEFT_STICK])
+	_key("pip_weapons", [KEY_3], [JOY_BUTTON_DPAD_RIGHT])
+	_key("pip_reset", [KEY_4], [JOY_BUTTON_RIGHT_STICK])
 	_key("free_look", [KEY_C], [])
+	# Godot's own ui_accept / ui_cancel know only keys: A presses the focused button, B goes back
+	_key("ui_accept", [], [JOY_BUTTON_A])
+	_key("ui_cancel", [], [JOY_BUTTON_B])
+	# Android Back (TV remote, phone): also arrives as NOTIFICATION_WM_GO_BACK_REQUEST, see back_pressed()
+	InputMap.add_action("back")
+	var bk := InputEventKey.new()
+	bk.keycode = KEY_BACK
+	InputMap.action_add_event("back", bk)
+	if is_tv:
+		# the remote's OK fires in flight (menus take it as ui_accept first)
+		_key("fire", [KEY_ENTER, KEY_KP_ENTER])
+
+
+## One Android Back press, whichever way it arrived (a key event and the window notification can both come): true once.
+func back_pressed() -> bool:
+	var now := Time.get_ticks_msec()
+	if now - _back_ms < 250:
+		return false
+	_back_ms = now
+	return true
+
+
+func _has_tv_ui() -> bool:
+	if not Engine.has_singleton("AndroidRuntime"):
+		return false
+	var runtime = Engine.get_singleton("AndroidRuntime")
+	var context = runtime.getApplicationContext()
+	var ui_mode = context.getSystemService("uimode")
+	return ui_mode != null and ui_mode.getCurrentModeType() == 4   # Configuration.UI_MODE_TYPE_TELEVISION
+
+
+## Gamepad / remote in use: menus show a focused button and hints name the pad buttons. The mouse or a touch switches
+## it off again (not on a TV).
+func _input(e: InputEvent) -> void:
+	var pad := pad_mode
+	if e is InputEventJoypadButton and (e as InputEventJoypadButton).pressed:
+		pad = true
+	elif e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.5:
+		pad = true
+	elif is_tv:
+		pad = true
+	elif e is InputEventScreenTouch or (e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() > 3.0) 			or e is InputEventMouseButton:
+		pad = false
+	if pad != pad_mode:
+		pad_mode = pad
+		pad_mode_changed.emit()
 
 
 # ------------------------------------------------------------------ UI strings
@@ -549,7 +628,10 @@ func tutorial_text() -> String:
 	for s in tutorial_data.get("steps", []):
 		if str(s["id"]) == step:
 			var t := str(s["ru" if ru else "en"])
+			t = _pad_keys(t)
 			var hk := "hint_ru" if ru else "hint_en"
+			if pad_mode and s.has("pad_" + hk):
+				hk = "pad_" + hk
 			if s.has(hk):
 				t += "
 " + str(s[hk])
@@ -560,8 +642,15 @@ func tutorial_text() -> String:
 func tutorial_line(step: String) -> String:
 	for s in tutorial_data.get("steps", []):
 		if str(s["id"]) == step:
-			return str(s["ru" if lang() == "ru" else "en"])
+			return _pad_keys(str(s["ru" if lang() == "ru" else "en"]))
 	return ""
+
+
+## Keyboard keys named in the tutorial lines -> gamepad buttons while the pad is in use.
+func _pad_keys(t: String) -> String:
+	if not pad_mode:
+		return t
+	return t.replace("Маршевый ускоритель — J.", "Маршевый ускоритель — X.").replace("Cruise boost: J.", "Cruise boost: X.")
 
 
 func notify(text: String, kind: String = "info") -> void:

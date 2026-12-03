@@ -43,8 +43,14 @@ static func theme() -> Theme:
 	var bh := panel_style(Color(0.05, 0.2, 0.26, 0.95), TEAL, 2)
 	var bp := panel_style(Color(0.35, 0.16, 0.03, 0.95), ORANGE, 2)
 	var bd := panel_style(Color(0.03, 0.06, 0.08, 0.6), Color(0.3, 0.4, 0.45, 0.3), 1)
-	for st in [["normal", bn], ["hover", bh], ["pressed", bp], ["focus", bh], ["disabled", bd]]:
+	# focus (gamepad / TV remote): a bright double frame over the normal look, so it stands apart from mouse hover
+	var bf := panel_style(Color(0, 0, 0, 0), Color(1.0, 0.82, 0.45), 3)
+	bf.draw_center = false
+	bf.set_expand_margin_all(3)
+	for st in [["normal", bn], ["hover", bh], ["pressed", bp], ["focus", bf], ["disabled", bd]]:
 		t.set_stylebox(st[0], "Button", st[1])
+	for ty in ["CheckButton", "OptionButton", "HSlider", "LineEdit"]:
+		t.set_stylebox("focus", ty, bf)
 	t.set_color("font_color", "Button", TEXT)
 	t.set_color("font_hover_color", "Button", Color.WHITE)
 	t.set_color("font_pressed_color", "Button", Color(1, 0.9, 0.75))
@@ -59,7 +65,11 @@ static func theme() -> Theme:
 	var gr := StyleBoxFlat.new()
 	gr.bg_color = TEAL
 	t.set_stylebox("grabber_area", "HSlider", gr)
-	t.set_stylebox("grabber_area_highlight", "HSlider", gr)
+	# a slider has no focus frame: under the gamepad (or the mouse) its bar turns orange and the knob grows
+	var grh := StyleBoxFlat.new()
+	grh.bg_color = ORANGE
+	t.set_stylebox("grabber_area_highlight", "HSlider", grh)
+	t.set_icon("grabber_highlight", "HSlider", _knob(px(15), ORANGE))
 	var tabsel := panel_style(Color(0.35, 0.16, 0.03, 0.95), ORANGE, 2)
 	var tabun := panel_style(Color(0.03, 0.12, 0.17, 0.9), TEAL_DIM, 1)
 	t.set_stylebox("tab_selected", "TabBar", tabsel)
@@ -75,6 +85,18 @@ static func theme() -> Theme:
 	t.set_stylebox("grabber", "VScrollBar", gb)
 	_theme = t
 	return t
+
+
+static func _knob(r: int, col: Color) -> ImageTexture:
+	var n := r * 2 + 2
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() - r
+			var c := Color(1, 1, 1) if d > -2.5 else col
+			c.a = clampf(0.5 - d, 0.0, 1.0)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
 
 
 static func panel_style(bg: Color, border: Color, w: int = 2, radius: int = 6) -> StyleBoxFlat:
@@ -130,6 +152,24 @@ static func vbox(sep: int = 8) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", sep)
 	return v
+
+
+## Gamepad / remote: give the screen's preferred control (meta "focus") or its first focusable one the focus.
+static func focus_first(root: Control) -> void:
+	if not is_instance_valid(root) or not root.is_visible_in_tree() or root.is_queued_for_deletion():
+		return
+	for sc in root.find_children("*", "ScrollContainer", true, false):
+		(sc as ScrollContainer).follow_focus = true
+	var pref = root.get_meta("focus") if root.has_meta("focus") else null
+	if pref is Control and is_instance_valid(pref) and (pref as Control).is_visible_in_tree():
+		(pref as Control).grab_focus()
+		return
+	for c in root.find_children("*", "Control", true, false):
+		var ctl := c as Control
+		if ctl.focus_mode == Control.FOCUS_ALL and ctl.is_visible_in_tree() and not ctl.is_queued_for_deletion() \
+				and not (ctl is BaseButton and (ctl as BaseButton).disabled):
+			ctl.grab_focus()
+			return
 
 
 static func panel() -> PanelContainer:

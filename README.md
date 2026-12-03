@@ -52,8 +52,9 @@
   and the docking computer.
 - **A tutorial with an instructor.** Marta Kell walks you through undocking, the beacon, a training drone, your
   first jump and your first sale.
-- **Phone, gamepad, mouse.** The game has touch controls with an optional gyro, a full gamepad layout and mouse
-  flight with a virtual stick. The interface is in English and Russian.
+- **Phone, gamepad, mouse, Android TV.** The game has touch controls with an optional gyro, a full gamepad layout
+  (every menu works with the D-pad and A/B), mouse flight with a virtual stick, and an Android TV build with a
+  launcher banner that also flies with the plain TV remote. The interface is in English and Russian.
 
 | | |
 |---|---|
@@ -73,18 +74,27 @@ buy upgrades at the shipyard.
 
 | Action | PC | Gamepad | Phone |
 |---|---|---|---|
-| Steer | mouse (virtual stick from the centre) or arrows | left stick (pitch/roll), right stick X (yaw) | left stick (+ phone tilt for fine aim) |
-| Roll | A / D | left stick X | mixed into steering |
-| Throttle | W / S | d-pad up/down | slider at the right edge |
-| Fire | LMB / Space | right trigger | FIRE |
-| Missile (needs a lock) | RMB / R | right bumper | MISSILE |
-| Next target | T | left bumper | TARGET |
-| Cruise boost | J | A | CRUISE |
+| Steer | mouse (virtual stick from the centre) or arrows | left stick (pitch / yaw, stick up = nose up) | left stick (+ phone tilt for fine aim) |
+| Roll | A / D | right stick left/right | mixed into steering |
+| Throttle | W / S | right stick up/down, d-pad up/down | slider at the right edge |
+| Fire | LMB / Space | RT | FIRE |
+| Missile (needs a lock) | RMB / R | LT or B | MISSILE |
+| Next target | T | LB / RB | TARGET |
+| Cruise boost | J | X | CRUISE |
 | Hyperspace jump | H (pick the target on the map) | Y | JUMP |
-| Galaxy map | M / Tab | Back | MAP |
-| Dock (computer or traffic control at the slot) | F | X | DOCK |
-| Power to shields / engines / weapons | 1 / 2 / 3 (4 resets) | d-pad left / right, B | — |
+| Galaxy map | M / Tab | Select (Back) | MAP |
+| Dock (computer or traffic control at the slot) | F | A | DOCK |
+| Power to shields / engines / weapons | 1 / 2 / 3 (4 resets) | d-pad left / L3 / d-pad right (R3 resets) | — |
 | Pause | Esc / P | Start | II |
+
+Gamepad in the menus: the D-pad (or left stick) moves the highlighted button, A presses it, B goes back. Docked:
+Y launches, Select opens the map. On the galaxy map the D-pad hops to the next system that way, A sets the jump
+(in flight a second A jumps), Y jumps at once, LB/RB zoom, X shows the whole galaxy, the right stick pans.
+
+**Android TV.** The same APK runs on a TV: it shows up in the TV launcher with its banner, needs no touchscreen and
+plays with any Bluetooth gamepad. With only the TV remote: the arrows steer, OK fires, and Back opens the pause menu
+with dock, cruise, jump, map, target, missile and throttle (stop / half / full). Back also steps back through the
+menus and quits from the title screen. `-- --tv` runs the TV mode on a PC.
 
 To lock on, keep the target in the crosshair for about a second (1.5 s for an Interceptor). The frame then shrinks
 and turns red. The small circle is the lead point for the laser. The laser overheats if you fire too long.

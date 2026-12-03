@@ -3,6 +3,8 @@ extends Control
 ## Galaxy map: 50 systems, jump lanes, jump-range circle, economy colours, security, visited marks, job targets.
 ## Opens zoomed on the current system; drag to pan, wheel / pinch / the +- buttons to zoom.
 ## Click a system: info panel with last known prices; "Set jump" stores the target, "JUMP" charges the drive in flight.
+## Gamepad / TV remote: the D-pad (left stick, arrows) hops to the nearest system that way, A (OK) sets the jump and in
+## flight a second A jumps, Y jumps at once, LB / RB zoom, X - whole galaxy, the right stick pans, B / Back closes.
 
 signal closed
 
@@ -26,6 +28,7 @@ var _dragged := false
 var _touches: Dictionary = {}
 var _touch0 := Vector2.INF     # where the first finger went down (a tap selects, a drag pans)
 var _root: Control
+var _pad_hint: Label
 
 
 func _ready() -> void:
@@ -70,6 +73,9 @@ func _ready() -> void:
 	info = UiKit.vbox(4)
 	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sv.add_child(info)
+	_pad_hint = UiKit.label("", 15, UiKit.DIM)
+	_pad_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sv.add_child(_pad_hint)
 	sv.add_child(UiKit.button(Game.t("back"), func(): closed.emit(), 22))
 
 
@@ -97,6 +103,113 @@ func open(flight: bool) -> void:
 	_center = Vector2(float(cs["map_pos"][0]), float(cs["map_pos"][1]))
 	_fill_info()
 	canvas.queue_redraw()
+
+
+func _input(e: InputEvent) -> void:
+	if not visible:
+		return
+	var dir := Vector2.ZERO
+	if e.is_action_pressed("ui_left", true):
+		dir = Vector2.LEFT
+	elif e.is_action_pressed("ui_right", true):
+		dir = Vector2.RIGHT
+	elif e.is_action_pressed("ui_up", true):
+		dir = Vector2.UP
+	elif e.is_action_pressed("ui_down", true):
+		dir = Vector2.DOWN
+	if dir != Vector2.ZERO:
+		get_viewport().set_input_as_handled()
+		_hop(dir)
+		return
+	if e.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_pad_accept(false)
+		return
+	if e is InputEventJoypadButton and (e as InputEventJoypadButton).pressed:
+		var handled := true
+		match (e as InputEventJoypadButton).button_index:
+			JOY_BUTTON_Y:
+				_pad_accept(true)
+			JOY_BUTTON_X:
+				_zoom = 1.0
+				_center = _mid()
+				canvas.queue_redraw()
+			JOY_BUTTON_LEFT_SHOULDER:
+				_zoom_by(1.0 / 1.4, _p(Game.system_brief(selected)) if selected >= 0 else canvas.size * 0.5)
+			JOY_BUTTON_RIGHT_SHOULDER:
+				_zoom_by(1.4, _p(Game.system_brief(selected)) if selected >= 0 else canvas.size * 0.5)
+			_:
+				handled = false
+		if handled:
+			get_viewport().set_input_as_handled()
+
+
+func _process(dt: float) -> void:
+	if not visible:
+		return
+	var v := Input.get_vector("stick_roll_left", "stick_roll_right", "stick_throttle_up", "stick_throttle_down", 0.2)
+	if v != Vector2.ZERO:
+		_pan(-v * canvas.size.y * 0.8 * dt)
+	var hint := ""
+	if Game.pad_mode:
+		var ru := Game.lang() == "ru"
+		hint = ("Крестовина — выбор системы, A (OK) — проложить прыжок" if ru else "D-pad - pick a system, A (OK) - set the jump")
+		if in_flight:
+			hint += (", ещё раз A или Y — прыжок" if ru else ", A again or Y - jump")
+		hint += (". LB/RB — масштаб, X — вся галактика, B — назад." if ru else ". LB/RB zoom, X whole galaxy, B back.")
+	if _pad_hint.text != hint:
+		_pad_hint.text = hint
+
+
+## Gamepad: select the nearest system roughly in direction `dir` (screen = map axes) from the selected one.
+func _hop(dir: Vector2) -> void:
+	var from := selected if selected >= 0 else int(Game.state["system"])
+	var fs := Game.system_brief(from)
+	var fp := Vector2(float(fs["map_pos"][0]), float(fs["map_pos"][1]))
+	var best := -1
+	var bs := INF
+	for s in Game.galaxy["systems"]:
+		var id := int(s["id"])
+		if id == from:
+			continue
+		var to := Vector2(float(s["map_pos"][0]), float(s["map_pos"][1])) - fp
+		var d := to.length()
+		if d < 0.001:
+			continue
+		var c := to.normalized().dot(dir)
+		if c < 0.45:
+			continue
+		var score := d * (1.0 + 2.5 * (1.0 - c))
+		if score < bs:
+			bs = score
+			best = id
+	if best < 0:
+		return
+	selected = best
+	Sfx.play("ui_click")
+	var p := _p(Game.system_brief(best))
+	if not Rect2(Vector2(60, 60), canvas.size - Vector2(120, 120)).has_point(p):
+		var bsd := Game.system_brief(best)
+		_center = Vector2(float(bsd["map_pos"][0]), float(bsd["map_pos"][1]))
+	_fill_info()
+	canvas.queue_redraw()
+
+
+## A / OK: set the jump to the selected system; in flight, A on the already set target (or Y) jumps.
+func _pad_accept(jump_now: bool) -> void:
+	var cur := int(Game.state["system"])
+	if selected < 0 or selected == cur:
+		return
+	var can_jump := in_flight and Game.distance_ly(cur, selected) <= Game.stat("jump")
+	if can_jump and (jump_now or int(Game.state.get("jump_target", -1)) == selected):
+		Game.state["jump_target"] = selected
+		closed.emit()
+		World.inst.start_jump(selected)
+		return
+	Game.state["jump_target"] = selected
+	Sfx.play("ui_click")
+	canvas.queue_redraw()
+	_fill_info()
 
 
 func _bounds() -> Rect2:

@@ -91,7 +91,7 @@ func _build_tutorial_panel() -> void:
 func _fit_tut_panel() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var ins := UiKit.safe_insets(self)
-	var edge := 16.0 if not Game.use_touch() else 0.035 * vp.x
+	var edge := 16.0 if not (Game.use_touch() or Game.is_tv) else 0.035 * vp.x
 	tut_panel.offset_left = maxf(edge, ins.x)
 	tut_panel.offset_top = maxf(16.0, ins.y)
 
@@ -184,10 +184,18 @@ func _on_message(text: String, kind: String) -> void:
 
 
 func show_tutorial_step() -> void:
+	if not Game.pad_mode_changed.is_connected(_on_pad_mode):
+		Game.pad_mode_changed.connect(_on_pad_mode)
 	var t := Game.tutorial_text()
 	tut_panel.visible = t != ""
 	if t != "":
 		tut_text.text = t
+
+
+## The tutorial hint names keys or gamepad buttons, whichever the player touched last.
+func _on_pad_mode() -> void:
+	if tut_panel.visible:
+		show_tutorial_step()
 
 
 func _process(dt: float) -> void:

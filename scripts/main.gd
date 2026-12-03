@@ -228,7 +228,12 @@ func launch() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	# Esc / Android back closes a dialog that knows how (settings)
+	if e.is_action_pressed("back"):
+		get_viewport().set_input_as_handled()
+		if Game.back_pressed():
+			_on_back()
+		return
+	# Esc / gamepad B closes a dialog that knows how (settings, pause)
 	if overlay and is_instance_valid(overlay) and overlay.has_meta("on_cancel") and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
 		(overlay.get_meta("on_cancel") as Callable).call()
@@ -238,15 +243,69 @@ func _unhandled_input(e: InputEvent) -> void:
 			open_map(true)
 		elif e.is_action_pressed("pause"):
 			open_pause()
-	elif state == "map" and (e.is_action_pressed("map") or e.is_action_pressed("pause")):
+	elif state == "map" and (e.is_action_pressed("map") or e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		close_map()
 	elif state == "pause" and e.is_action_pressed("pause"):
 		_resume()
-	if e is InputEventScreenTouch and not Game.use_touch() and state == "flight":
+	elif state == "docked" and (overlay == null or not is_instance_valid(overlay)):
+		# gamepad in the station: Back / Select - galaxy map, Y - launch
+		if e.is_action_pressed("map"):
+			get_viewport().set_input_as_handled()
+			open_map(false)
+		elif e is InputEventJoypadButton and (e as InputEventJoypadButton).pressed and (e as InputEventJoypadButton).button_index == JOY_BUTTON_Y:
+			get_viewport().set_input_as_handled()
+			launch()
+	if e is InputEventScreenTouch and not Game.use_touch() and state == "flight" and not Game.is_tv:
 		# first touch on a desktop/web build switches the phone controls on
 		Game.settings["touch"] = "on"
 		touch.visible = true
 		mouse_flight = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and Game.back_pressed():
+		_on_back()
+
+
+## Android Back (TV remote, phone): one step back - dialog, pause, map, flight -> pause, station -> title, title -> quit.
+func _on_back() -> void:
+	if overlay and is_instance_valid(overlay):
+		if overlay.has_meta("on_cancel"):
+			(overlay.get_meta("on_cancel") as Callable).call()
+		return
+	match state:
+		"title":
+			get_tree().quit()
+		"flight":
+			open_pause()
+		"pause":
+			_resume()
+		"map":
+			close_map()
+		"docked":
+			Game.save_game()
+			show_title()
+
+
+## Gamepad / TV remote: a menu screen always has a focused button, so the D-pad and A (OK) work at once.
+func _process(_dt: float) -> void:
+	if not Game.pad_mode or state in ["flight", "map", "captured"] and not (overlay and is_instance_valid(overlay)):
+		return
+	var f := get_viewport().gui_get_focus_owner()
+	var dialog := overlay != null and is_instance_valid(overlay)
+	# a dialog over the title or the station takes the focus from the buttons under it
+	if f != null and f.is_visible_in_tree() and (not dialog or overlay.is_ancestor_of(f)):
+		return
+	var scr: Control = null
+	if overlay and is_instance_valid(overlay):
+		scr = overlay
+	elif state == "docked" and station_ui and station_ui.visible:
+		station_ui.focus_default()
+		return
+	elif state == "title" and title_scr and is_instance_valid(title_scr):
+		scr = title_scr
+	if scr:
+		UiKit.focus_first(scr)
 
 
 func open_map(in_flight: bool) -> void:
@@ -255,6 +314,7 @@ func open_map(in_flight: bool) -> void:
 	gmap.set_meta("prev", prev)
 	if in_flight:
 		get_tree().paused = true
+	get_viewport().gui_release_focus()   # the map takes the D-pad itself (GalaxyMap._input)
 	gmap.open(in_flight and world.docked_at == null)
 
 
@@ -278,7 +338,30 @@ func open_pause() -> void:
 		show_title(), func():
 		Game.state["tutorial_done"] = true
 		hud.tut_panel.visible = false
-		_resume()))
+		_resume(), _tv_actions()))
+
+
+## The TV remote has only arrows, OK and Back: the pause menu carries the flight commands of the other buttons.
+func _tv_actions() -> Array:
+	if not Game.is_tv or world == null or world.player == null:
+		return []
+	var p := world.player
+	var ru := Game.lang() == "ru"
+	var act := func(cb: Callable) -> Callable:
+		return func():
+			_resume()
+			cb.call()
+	return [
+		["Стыковка" if ru else "Dock", act.call(p.request_dock)],
+		["Маршевый двигатель" if ru else "Cruise drive", act.call(p.toggle_cruise)],
+		["Гиперпрыжок" if ru else "Hyperjump", act.call(func(): world.start_jump(int(Game.state.get("jump_target", -1))))],
+		["Карта галактики" if ru else "Galaxy map", act.call(func(): open_map(true))],
+		["Следующая цель" if ru else "Next target", act.call(p.cycle_target)],
+		["Ракета" if ru else "Missile", act.call(p.launch_missile)],
+		["Газ: стоп" if ru else "Throttle: stop", act.call(func(): p.throttle_target = 0.0)],
+		["Газ: половина" if ru else "Throttle: half", act.call(func(): p.throttle_target = 0.5)],
+		["Газ: полный" if ru else "Throttle: full", act.call(func(): p.throttle_target = 1.0)],
+	]
 
 
 func _resume() -> void:
@@ -306,12 +389,21 @@ func _set_overlay(c: Control) -> void:
 	_clear_overlay()
 	overlay = c
 	ui.add_child(c)
+	_block_under(true)
 
 
 func _clear_overlay() -> void:
 	if overlay and is_instance_valid(overlay):
 		overlay.queue_free()
 	overlay = null
+	_block_under(false)
+
+
+## While a dialog is open the D-pad must not wander onto the title / station buttons under it.
+func _block_under(on: bool) -> void:
+	for n in [title_scr, station_ui]:
+		if n and is_instance_valid(n):
+			(n as Control).focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if on else Control.FOCUS_BEHAVIOR_INHERITED
 
 
 # ------------------------------------------------------------------ tutorial: the docked steps

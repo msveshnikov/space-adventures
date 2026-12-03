@@ -32,6 +32,7 @@ Fly in the same galaxy as your friends, see their ships with call signs, team up
 Dashboard instruments, radar, a docking computer that threads the rotating station slot, cruise drive, insurance and better ships at the shipyard.
 
 • Touch controls made for phones, with optional gyro fine aim
+• Android TV: plays with a gamepad (or just the TV remote)
 • No ads, no in-app purchases
 • English and Russian
 
@@ -65,7 +66,18 @@ Full:
 Приборная панель, радар, компьютер стыковки, который проводит корабль во вращающийся шлюз станции, маршевый двигатель, страховка и новые корабли на верфи.
 
 • Сенсорное управление для телефона, доводка прицела наклоном
+• Android TV: играйте с геймпадом (или просто с пультом)
 • Без рекламы и покупок
 • Русский и английский язык
 
 Release notes (0.2.4): полиция арестовывает пилотов, напавших на мирных игроков; общая галактика онлайн; новая кабина и музыка.
+
+## Android TV
+
+Play Console: Release > Advanced settings > Form factors > add Android TV, then the TV listing graphics:
+TV banner `store/play/tv_banner_1280x720.png` (1280x720), TV screenshots — the same 1920x1080 `store/play/{en,ru}_N.png`.
+The app bundle declares the TV launcher (Godot, show_in_android_tv), the 320x180 banner and "touchscreen not required"
+(`store/android_tv/`, copied into the Gradle template by `tools/prepare_android_tv.ps1`).
+
+Release notes (0.2.20) en: Gamepad and Android TV support: fly, fight, trade and use every menu with a controller.
+Release notes (0.2.20) ru: Поддержка геймпада и Android TV: полёт, бои, торговля и все меню — с контроллера.

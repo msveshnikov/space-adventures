@@ -501,6 +501,122 @@ func _jobs_scroll() -> void:
 	await wait(0.2)
 
 
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = 0
+		e.button_index = button
+		e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _axis(axis: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 0
+	e.axis = axis
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+
+func _gamepad() -> void:
+	var su: StationUi = main.station_ui
+	get_viewport().gui_release_focus()
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	check(Game.pad_mode, "a gamepad button switches the menus to the gamepad")
+	await wait(0.2)
+	var fo := get_viewport().gui_get_focus_owner()
+	check(fo != null and su.is_ancestor_of(fo), "the station screen has a focused button for the D-pad (%s)" % str(fo))
+	# open the market with A on its tab button, then buy with A on a "+1" and keep the focus there
+	(su._tabs["market"] as Button).grab_focus()
+	await _pad(JOY_BUTTON_A)
+	await wait(0.2)
+	check(su.tab == "market", "A presses the focused tab button")
+	var plus: Button = null
+	for b in su.content.find_children("*", "Button", true, false):
+		if (b as Button).text == "+1" and not (b as Button).disabled:
+			plus = b
+			break
+	check(plus != null, "a +1 button in the market")
+	if plus:
+		plus.grab_focus()
+		var used := Game.cargo_used()
+		await _pad(JOY_BUTTON_A)
+		await wait(0.2)
+		check(Game.cargo_used() == used + 1, "A on +1 buys a ton")
+		fo = get_viewport().gui_get_focus_owner()
+		check(fo != null and is_instance_valid(fo) and su.content.is_ancestor_of(fo) and (fo as Button).text == "+1",
+			"after the market is rebuilt the focus is back on +1 (%s)" % str(fo))
+		await _pad(JOY_BUTTON_DPAD_RIGHT)
+		fo = get_viewport().gui_get_focus_owner()
+		check(fo != null and su.content.is_ancestor_of(fo) and fo != plus, "D-pad right moves along the row")
+		await shot("18a_pad_market")
+	# Y launches
+	await _pad(JOY_BUTTON_Y)
+	await wait(4.0)
+	check(main.state == "flight" and w().docked_at == null, "Y launches from the station")
+	# the left stick steers, the right stick moves the throttle
+	_axis(JOY_AXIS_LEFT_X, 1.0)
+	await wait(0.2)
+	check(p().input_vec.y > 0.5, "left stick right yaws (%.2f)" % p().input_vec.y)
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	_axis(JOY_AXIS_LEFT_Y, -1.0)
+	await wait(0.2)
+	var inv := -1.0 if bool(Game.settings.get("invert_y", false)) else 1.0
+	check(p().input_vec.x * inv > 0.5, "left stick up pitches the nose up (%.2f)" % p().input_vec.x)
+	_axis(JOY_AXIS_LEFT_Y, 0.0)
+	p().throttle_target = 0.2
+	_axis(JOY_AXIS_RIGHT_Y, -1.0)
+	await wait(0.5)
+	_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	check(p().throttle_target > 0.4, "right stick up opens the throttle (%.2f)" % p().throttle_target)
+	await shot("18b_pad_flight")
+	# Select -> galaxy map: D-pad hops between systems, A sets the jump, B closes
+	await _pad(JOY_BUTTON_BACK)
+	await wait(0.3)
+	check(main.state == "map" and main.gmap.visible, "Select opens the galaxy map")
+	var sel0: int = main.gmap.selected
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	if main.gmap.selected == sel0:
+		await _pad(JOY_BUTTON_DPAD_LEFT)
+	check(main.gmap.selected != sel0, "the D-pad selects another system (%d -> %d)" % [sel0, main.gmap.selected])
+	var jt0 := int(Game.state.get("jump_target", -1))
+	Game.state["jump_target"] = -1   # a first A only sets the jump (A on the set target would jump)
+	if main.gmap.selected == int(Game.state["system"]):
+		await _pad(JOY_BUTTON_DPAD_UP)
+	await _pad(JOY_BUTTON_A)
+	check(int(Game.state.get("jump_target", -1)) == main.gmap.selected, "A sets the jump target (was %d)" % jt0)
+	await shot("18c_pad_map")
+	Game.state["jump_target"] = jt0
+	await _pad(JOY_BUTTON_B)
+	await wait(0.2)
+	check(main.state == "flight" and not main.gmap.visible, "B closes the map")
+	# Start -> pause with the focus on Resume, B resumes
+	await _pad(JOY_BUTTON_START)
+	await wait(0.2)
+	fo = get_viewport().gui_get_focus_owner()
+	check(main.state == "pause" and fo != null and main.overlay.is_ancestor_of(fo), "Start pauses, Resume has the focus")
+	await shot("18d_pad_pause")
+	await _pad(JOY_BUTTON_B)
+	await wait(0.2)
+	check(main.state == "flight" and not get_tree().paused, "B resumes")
+	# Android Back: flight -> pause -> flight
+	main._on_back()
+	await wait(0.2)
+	check(main.state == "pause", "Back pauses the flight")
+	main._on_back()
+	await wait(0.2)
+	check(main.state == "flight", "Back again resumes")
+	p().throttle_target = 0.0
+	Game.pad_mode = false
+	await wait(0.3)
+	check(Game.back_pressed() and not Game.back_pressed(), "a Back that arrives twice (key + notification) counts once")
+	w().load_system(w().sys_id, "docked", 0)
+	main._on_docked(w().docked_at)
+	await wait(0.5)
+
+
 func _ftouch(at: Vector2, down: bool) -> void:
 	var e := InputEventScreenTouch.new()
 	e.index = 0
@@ -1103,6 +1219,8 @@ func _run() -> void:
 		(btns2[-1] as Button).pressed.emit()
 	await wait(1.5)
 	check(w().docked_at != null, "released at the station")
+	# ---- 10c. gamepad / TV remote: station menus, launch, flight sticks, galaxy map, pause, Back
+	await _gamepad()
 	# ---- 11. pause + settings + title
 	main.launch()
 	await wait(4.0)

@@ -34,6 +34,7 @@ var _fdrag := false       # ... and has moved far enough to be a scroll, not a t
 var _facc := Vector2.ZERO
 var _fpos := Vector2.ZERO # scroll position as a float (whole pixels would drop slow drags)
 var _fling := Vector2.ZERO
+var _pad_hint: Label
 
 
 func _ready() -> void:
@@ -82,6 +83,7 @@ func _ready() -> void:
 	var tsc := ScrollContainer.new()
 	tsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tsc.follow_focus = true
 	left.add_child(tsc)
 	var tv := UiKit.vbox(8)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -99,6 +101,11 @@ func _ready() -> void:
 	launch_btn = lb
 	lb.custom_minimum_size = Vector2(0, UiKit.px(60))
 	left.add_child(lb)
+	_pad_hint = UiKit.label("Y — взлёт · Select — карта" if Game.lang() == "ru" else "Y - launch · Select - map", 15, UiKit.DIM)
+	_pad_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pad_hint.visible = Game.pad_mode
+	left.add_child(_pad_hint)
+	Game.pad_mode_changed.connect(func(): _pad_hint.visible = Game.pad_mode)
 	# right: content
 	var cp := UiKit.panel()
 	cp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -115,6 +122,7 @@ func _ready() -> void:
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.follow_focus = true   # gamepad focus on a lower row scrolls it into view
 	cv.add_child(sc)
 	_sc = sc
 	content = UiKit.vbox(6)
@@ -385,7 +393,33 @@ func _refresh_header() -> void:
 		Game.t("bank"), UiKit.money(int(Game.state["bank"])), Game.t("cargo"), Game.cargo_used(), int(Game.stat("cargo")), "т" if Game.lang() == "ru" else "t"]
 
 
+## Gamepad / TV remote: the focus starts on the open tab's button.
+func focus_default() -> void:
+	var b: Button = _tabs.get(tab, launch_btn)
+	if b and b.is_visible_in_tree():
+		b.grab_focus()
+
+
+## Focusable controls of the tab content in reading order, without the rows being thrown away by a rebuild.
+func _content_focusables() -> Array:
+	var out: Array = []
+	for c in content.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		if c is Control and (c as Control).focus_mode == Control.FOCUS_ALL:
+			out.append(c)
+		for d in c.find_children("*", "Control", true, false):
+			if (d as Control).focus_mode == Control.FOCUS_ALL:
+				out.append(d)
+	return out
+
+
 func show_tab(t: String) -> void:
+	# a button in the content (Buy, +1, Take...) rebuilds the tab: the gamepad focus returns to the same place
+	var fo := get_viewport().gui_get_focus_owner()
+	var fi := -1
+	if fo and content.is_ancestor_of(fo):
+		fi = _content_focusables().find(fo)
 	tab = t
 	var tt := _tutor_tab() if not bool(Game.state.get("tutorial_done", false)) else ""
 	for k in _tabs:
@@ -400,6 +434,23 @@ func show_tab(t: String) -> void:
 		"bounties": _bounties()
 		"jobs": _jobs()
 	_refresh_header()
+	if fi >= 0:
+		_restore_focus.call_deferred(fi)
+
+
+func _restore_focus(i: int) -> void:
+	var f := _content_focusables()
+	if f.is_empty():
+		focus_default()
+		return
+	i = mini(i, f.size() - 1)
+	# the same button, or the nearest one that can still be pressed ("Sell all" greys out once the hold is empty)
+	for k in f.size():
+		for j in [i + k, i - k]:
+			if j >= 0 and j < f.size() and not (f[j] is BaseButton and (f[j] as BaseButton).disabled):
+				(f[j] as Control).grab_focus()
+				return
+	(f[i] as Control).grab_focus()
 
 
 func _row(cells: Array, widths: Array, colors: Array = []) -> HBoxContainer:

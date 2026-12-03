@@ -33,6 +33,7 @@ G="/c/Users/msves/OneDrive/Рабочий стол/Godot_v4.7.2-stable_win64.exe
 "$G" --path . -- --autotest --fresh                      # должно быть fails=0
 "$G" --headless --path . --export-release "Windows Desktop" build/windows/SpaceAdventures.exe
 "$G" --headless --path . --export-release "Web" build/web/index.html
+powershell -File tools/prepare_android_tv.ps1            # Android TV: баннер и манифест в Gradle-шаблон android/build
 GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$APPDATA/Godot/keystores/debug.keystore" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey \
 GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android "$G" --headless --path . --export-release "Android" build/android/SpaceAdventures.apk
 scp build/web/* build/android/SpaceAdventures.apk ubuntu@severance.lol:/var/www/maxims/space/
@@ -60,6 +61,10 @@ populate → make_fx → make_audio. После новых файлов — `god
   (в .gitignore, распакован из export_templates/4.7.2.stable/android_source.zip). Поднимать `version/code` в ОБОИХ Android-пресетах.
 - Ключ загрузки: `~/.android/spaceadventures-upload.jks` (alias `spaceadventures`, пароль в `spaceadventures-upload.txt`),
   Godot читает его из `.godot/export_credentials.cfg` (preset.3). Никогда не коммитить.
+- Android TV (с 0.2.20): APK тоже собирается через Gradle (пресет «Android»), armeabi-v7a + arm64 (TV-приставки часто
+  32-битные). Перед экспортом — `tools/prepare_android_tv.ps1` (оверлей `store/android_tv/`: баннер 320×180,
+  touchscreen не обязателен; LEANBACK даёт сам Godot через show_in_android_tv). Для Play: «Расширенные настройки →
+  Форм-факторы → Android TV», баннер `store/play/tv_banner_1280x720.png`, скриншоты 1920×1080 те же.
 - Графика: `python tools/play_store.py` → `store/play/` (кадры трейлера + автотест в 1080p на en/ru). Тексты: `store/listing.md`.
 - Загрузка из встроенного браузера: CORS-сервер на 127.0.0.1:8765; Play Console читает localhost (AAB — подмена
   `HTMLInputElement.prototype.click`), YouTube Studio — нет (куски по 1.4 МБ через hash → IndexedDB). Панель браузера

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV overlay for the Gradle build (tools/prepare_android_tv.ps1 copies it to android/build/src/standard).
+     Godot itself adds the LEANBACK_LAUNCHER category (export preset: package/show_in_android_tv=true); this adds the
+     launcher banner and tells Google Play that a touchscreen is not needed and a gamepad is welcome. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.faketouch" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
+
+    <application android:banner="@drawable/tv_banner" />
+</manifest>

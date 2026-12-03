@@ -98,6 +98,7 @@ static func settings(on_back: Callable) -> Control:
 	cols.add_child(left)
 	cols.add_child(right)
 	v.add_child(cols)
+	var first: Control = null
 	for k in [["music", 0.0, 1.0], ["sfx", 0.0, 1.0], ["sensitivity", 0.4, 2.0]]:
 		var h := UiKit.hbox(12)
 		var l := UiKit.label(Game.t(k[0]), 20)
@@ -115,7 +116,9 @@ static func settings(on_back: Callable) -> Control:
 			Sfx.refresh_volume())
 		h.add_child(s)
 		left.add_child(h)
-	for k in ["invert_y", "gyro", "aim_assist"]:
+		if first == null:
+			first = s
+	for k in (["invert_y", "aim_assist"] if Game.is_tv else ["invert_y", "gyro", "aim_assist"]):
 		var cb := CheckButton.new()
 		cb.text = Game.t({"invert_y": "invert", "gyro": "gyro", "aim_assist": "aim_assist"}[k])
 		cb.button_pressed = bool(Game.settings.get(k, false))
@@ -123,7 +126,10 @@ static func settings(on_back: Callable) -> Control:
 		var key2: String = k
 		cb.toggled.connect(func(on: bool): Game.settings[key2] = on)
 		left.add_child(cb)
-	for opt in [["touch", ["auto", "on", "off"]], ["quality", ["auto", "low", "high"]], ["lang", ["ru", "en"]]]:
+	var opts := [["touch", ["auto", "on", "off"]], ["quality", ["auto", "low", "high"]], ["lang", ["ru", "en"]]]
+	if Game.is_tv:
+		opts.pop_front()
+	for opt in opts:
 		var h2 := UiKit.hbox(12)
 		var l2 := UiKit.label(Game.t({"touch": "touch", "quality": "quality", "lang": "language"}[opt[0]]), 20)
 		l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -152,7 +158,12 @@ static func settings(on_back: Callable) -> Control:
 	right.add_child(onl)
 	var back := UiKit.accent_button(Game.t("back"), close, 22)
 	right.add_child(back)
-	if not (Game.is_mobile() or Game.use_touch()):
+	if Game.pad_mode or Game.is_tv:
+		var ph := UiKit.label(pad_help(), 15, UiKit.DIM)
+		ph.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ph.custom_minimum_size.x = UiKit.px(620)
+		v.add_child(ph)
+	elif not (Game.is_mobile() or Game.use_touch()):
 		var help := UiKit.label(("Управление: мышь — поворот (виртуальный джойстик от центра), W/S — газ, A/D — крен, стрелки — тангаж/рыскание, " +
 			"ЛКМ/Пробел — огонь, ПКМ/R — ракета, T — цель, J — маршевый, H — прыжок, M — карта, F — стыковка, 1/2/3 — энергия в щиты/двигатели/оружие, Esc — пауза.") if ru else
 			("Controls: mouse steers (virtual stick from the centre), W/S throttle, A/D roll, arrows pitch/yaw, LMB/Space fire, RMB/R missile, " +
@@ -161,19 +172,52 @@ static func settings(on_back: Callable) -> Control:
 		help.custom_minimum_size.x = UiKit.px(620)
 		v.add_child(help)
 	root.set_meta("on_cancel", close)
+	root.set_meta("focus", first)
 	return root
 
 
-static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable, on_skip_tut: Callable) -> Control:
+## Gamepad layout (settings, pause): what every button does.
+static func pad_help() -> String:
+	if Game.lang() == "ru":
+		return ("Геймпад: левый стик — курс, правый — крен (←→) и газ (↑↓). RT — лазеры, LT или B — ракета, A — стыковка, "
+			+ "X — маршевый двигатель, Y — гиперпрыжок, LB/RB — следующая цель. Крестовина: ↑↓ — газ, ← — энергия в щиты, "
+			+ "→ — в оружие; L3 — в двигатели, R3 — поровну. Select — карта, Start — пауза. На станции: Y — взлёт, Select — карта."
+			+ ("\nПульт телевизора: стрелки — курс, OK — огонь, «Назад» — меню паузы со всеми командами." if Game.is_tv else ""))
+	return ("Gamepad: left stick - course, right stick - roll (left/right) and throttle (up/down). RT lasers, LT or B missile, "
+		+ "A dock, X cruise drive, Y hyperjump, LB/RB next target. D-pad: up/down throttle, left - power to shields, "
+		+ "right - to weapons; L3 - to engines, R3 - even. Select - map, Start - pause. Docked: Y - launch, Select - map."
+		+ ("\nTV remote: arrows steer, OK fires, Back opens the pause menu with every command." if Game.is_tv else ""))
+
+
+static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable, on_skip_tut: Callable, actions: Array = []) -> Control:
 	var root := _modal()
 	var v := root.get_meta("box") as VBoxContainer
 	v.add_child(UiKit.label(Game.t("pause"), 32, UiKit.ORANGE))
 	v.add_child(UiKit.label("%s: %s   ·   %s: %s" % [Game.t("rank_combat"), Game.combat_rank(), Game.t("rank_trade"), Game.trade_rank()], 18, UiKit.TEAL))
-	v.add_child(UiKit.accent_button(Game.t("resume"), on_resume, 24))
+	var res := UiKit.accent_button(Game.t("resume"), on_resume, 24)
+	v.add_child(res)
+	if not actions.is_empty():
+		# TV remote: the flight commands in a grid (three per row)
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", UiKit.px(8))
+		grid.add_theme_constant_override("v_separation", UiKit.px(8))
+		for a in actions:
+			var b := UiKit.button(str(a[0]), a[1], 20)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(b)
+		v.add_child(grid)
 	v.add_child(UiKit.button(Game.t("settings"), on_settings, 22))
 	if not bool(Game.state.get("tutorial_done", false)):
 		v.add_child(UiKit.button(Game.t("skip_tutorial"), on_skip_tut, 20))
 	v.add_child(UiKit.button(Game.t("to_menu"), on_menu, 22))
+	if Game.pad_mode and not Game.is_tv:
+		var ph := UiKit.label(pad_help(), 15, UiKit.DIM)
+		ph.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ph.custom_minimum_size.x = UiKit.px(560)
+		v.add_child(ph)
+	root.set_meta("on_cancel", on_resume)
+	root.set_meta("focus", res)
 	return root
 
 
@@ -209,7 +253,9 @@ static func captured(ransom: int, cargo_lost: int, arrested: bool, on_continue: 
 	col.add_child(UiKit.label(Game.t("seized_ship" if arrested else "lost_ship") + (" — новый «Воробей» ждёт на станции" if ru else " - a new Sparrow waits at the station"), 20, UiKit.TEXT))
 	h.add_child(col)
 	v.add_child(h)
-	v.add_child(UiKit.accent_button(Game.t("continue"), on_continue, 24))
+	var cont := UiKit.accent_button(Game.t("continue"), on_continue, 24)
+	v.add_child(cont)
+	root.set_meta("focus", cont)
 	return root
 
 
@@ -241,7 +287,9 @@ static func crashed(cargo_lost: int, on_continue: Callable) -> Control:
 	col.add_child(UiKit.label("%s: %d %s" % [Game.t("lost_cargo"), cargo_lost, "т" if ru else "t"], 20, UiKit.TEXT))
 	h.add_child(col)
 	v.add_child(h)
-	v.add_child(UiKit.accent_button(Game.t("continue"), on_continue, 24))
+	var cont := UiKit.accent_button(Game.t("continue"), on_continue, 24)
+	v.add_child(cont)
+	root.set_meta("focus", cont)
 	return root
 
 
@@ -273,11 +321,14 @@ static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable,
 			on_ok.call(n)
 	le.text_submitted.connect(func(_t: String): go.call())
 	var h := UiKit.hbox(12)
-	h.add_child(UiKit.accent_button("В галактику" if ru else "Fly online", go, 24))
+	var fly := UiKit.accent_button("В галактику" if ru else "Fly online", go, 24)
+	h.add_child(fly)
 	h.add_child(UiKit.button("Играть офлайн" if ru else "Play offline", on_offline, 20))
 	h.add_child(UiKit.button(Game.t("back"), on_back, 20))
 	v.add_child(h)
 	root.ready.connect(func(): le.grab_focus.call_deferred())
+	root.set_meta("focus", le)
+	root.set_meta("on_cancel", on_back)
 	return root
 
 

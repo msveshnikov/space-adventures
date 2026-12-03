@@ -9,6 +9,8 @@ python tools/play_store.py ->
   {en,ru}_N.png                 8 landscape phone screenshots 1920x1080 with a caption band
   feature_{en,ru}_1024x500.png  feature graphic (game render + logo cut from the title art)
   icon_512.png
+  tv_banner_1280x720.png        Android TV banner for the Play listing
+  ../android_tv/tv_banner.png   320x180 launcher banner built into the APK / AAB (tools/prepare_android_tv.ps1)
 """
 import os
 import subprocess
@@ -137,6 +139,23 @@ def feature(lang):
     return im.convert("RGB")
 
 
+def tv_banner(w, h):
+    """Android TV: the logo big and centred on the ringed giant (no small text - it is read from the sofa)."""
+    base = frame(160).convert("RGB")
+    bh = int(base.width * h / w)
+    y0 = max(0, min(base.height - bh, (base.height - bh) // 2 + 40))
+    im = base.crop((0, y0, base.width, y0 + bh)).resize((w, h), Image.LANCZOS).convert("RGBA")
+    shade = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(shade).ellipse((int(-0.12 * w), int(-0.25 * h), int(0.78 * w), int(1.05 * h)), fill=170)
+    shade = shade.filter(ImageFilter.GaussianBlur(w // 18))
+    im.alpha_composite(Image.merge("RGBA", (shade.point(lambda v: 0),) * 3 + (shade,)))
+    lg = logo()
+    lw = int(w * 0.62)
+    lg = lg.resize((lw, int(lw * lg.height / lg.width)), Image.LANCZOS)
+    im.alpha_composite(lg, (int(w * 0.04), (h - lg.height) // 2))
+    return im.convert("RGB")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for lang in ("en", "ru"):
@@ -148,6 +167,10 @@ def main():
                 im = framed(im, CAPTIONS[lang][name])
             im.convert("RGB").save(os.path.join(OUT, f"{lang}_{i}.png"), optimize=True)
         feature(lang).save(os.path.join(OUT, f"feature_{lang}_1024x500.png"), optimize=True)
+    tv_banner(1280, 720).save(os.path.join(OUT, "tv_banner_1280x720.png"), optimize=True)
+    tv = os.path.join(ROOT, "store", "android_tv")
+    os.makedirs(tv, exist_ok=True)
+    tv_banner(1280, 720).resize((320, 180), Image.LANCZOS).save(os.path.join(tv, "tv_banner.png"), optimize=True)
     Image.open(os.path.join(ROOT, "icon.png")).convert("RGBA").resize((512, 512), Image.LANCZOS).save(
         os.path.join(OUT, "icon_512.png"), optimize=True)
     print("store graphics ->", OUT)

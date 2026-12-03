@@ -25,7 +25,9 @@
    "done": "ship_outside_station",
    "marker": "tutorial_undock",
    "hint_ru": "Газ: W / ползунок справа на телефоне / правый триггер",
-   "hint_en": "Throttle: W / the slider on the right on a phone / right trigger"
+   "hint_en": "Throttle: W / the slider on the right on a phone / right trigger",
+   "pad_hint_ru": "Газ: правый стик вверх или крестовина ↑; курс — левый стик",
+   "pad_hint_en": "Throttle: right stick up or D-pad up; steer with the left stick"
   },
   {
    "id": "beacon",
@@ -49,7 +51,9 @@
     "moves": true
    },
    "hint_ru": "Захват: удерживай цель в центре; огонь: ЛКМ / кнопка справа / правый триггер",
-   "hint_en": "Lock: keep the target in the middle; fire: left mouse / the button on the right / right trigger"
+   "hint_en": "Lock: keep the target in the middle; fire: left mouse / the button on the right / right trigger",
+   "pad_hint_ru": "Захват: удерживай цель в центре; огонь: RT, следующая цель: LB/RB",
+   "pad_hint_en": "Lock: keep the target in the middle; fire: RT, next target: LB/RB"
   },
   {
    "id": "jump",
@@ -58,7 +62,9 @@
    "done": "arrived:1",
    "marker": "tutorial_jump",
    "hint_ru": "Карта: M / кнопка карты; прыжок: H",
-   "hint_en": "Map: M / the map button; jump: H"
+   "hint_en": "Map: M / the map button; jump: H",
+   "pad_hint_ru": "Карта: Select (на пульте — «Назад» → «Карта галактики»); в карте A — проложить, ещё раз A — прыжок",
+   "pad_hint_en": "Map: Select (TV remote: Back -> Galaxy map); on the map A sets the jump, A again jumps"
   },
   {
    "id": "sell",
@@ -68,7 +74,9 @@
    "system": 1,
    "marker": "station_approach_0",
    "hint_ru": "Стыковка: войди в щель вдоль оси и совпади с вращением; ближе 3 км перед щелью — кнопка стыковки, диспетчер заведёт",
-   "hint_en": "Docking: enter the slot along its axis matching the spin; within 3 km in front of it press dock and traffic control takes you in"
+   "hint_en": "Docking: enter the slot along its axis matching the spin; within 3 km in front of it press dock and traffic control takes you in",
+   "pad_hint_ru": "Стыковка: войди в щель вдоль оси и совпади с вращением; ближе 3 км перед щелью нажми A — диспетчер заведёт",
+   "pad_hint_en": "Docking: enter the slot along its axis matching the spin; within 3 km in front of it press A and traffic control takes you in"
   },
   {
    "id": "buy",
@@ -95,7 +103,9 @@
    "en": "Now home: launch, clear the station, open the map, select Helios and jump.",
    "done": "arrived:0",
    "hint_ru": "Карта: M / кнопка карты; прыжок: H",
-   "hint_en": "Map: M / the map button; jump: H"
+   "hint_en": "Map: M / the map button; jump: H",
+   "pad_hint_ru": "Карта: Select; в карте A — проложить, ещё раз A — прыжок (или Y в полёте)",
+   "pad_hint_en": "Map: Select; on the map A sets the jump, A again jumps (or Y in flight)"
   },
   {
    "id": "sell_home",
@@ -104,7 +114,9 @@
    "en": "You're home in Helios. Dock at Helios Gate and sell the ore - the price is red here, so selling pays.",
    "done": "sold_bought",
    "hint_ru": "Кнопка стыковки работает и так, но диспетчер берёт только с 3 км прямо перед щелью. Стыковочный компьютер с верфи заводит с 20 км, с любой стороны",
-   "hint_en": "The dock button works anyway, but traffic control only takes you from within 3 km right in front of the slot. A docking computer from the shipyard flies you in from 20 km, from any side"
+   "hint_en": "The dock button works anyway, but traffic control only takes you from within 3 km right in front of the slot. A docking computer from the shipyard flies you in from 20 km, from any side",
+   "pad_hint_ru": "Стыковка (A) работает и так, но диспетчер берёт только с 3 км прямо перед щелью. Стыковочный компьютер с верфи заводит с 20 км, с любой стороны",
+   "pad_hint_en": "Dock (A) works anyway, but traffic control only takes you from within 3 km right in front of the slot. A docking computer from the shipyard flies you in from 20 km, from any side"
   }
  ],
  "reward": {

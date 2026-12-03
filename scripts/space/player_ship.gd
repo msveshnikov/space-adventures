@@ -178,6 +178,18 @@ func _read_input(dt: float) -> void:
 			mv = mv.normalized() * (mv.length() - dz) / full
 			y += clampf(mv.x, -1, 1)
 			p += clampf(-mv.y, -1, 1) * inv
+	# gamepad: the left stick steers like the touch stick (stick up = nose up, the invert setting flips it), with a
+	# touch of roll into the turn; the right stick rolls (x) and moves the throttle (y)
+	var ls := Input.get_vector("stick_left", "stick_right", "stick_up", "stick_down", 0.15)
+	if ls != Vector2.ZERO:
+		ls = ls * ls.length()   # finer aim near the centre
+		y += ls.x
+		r += ls.x * 0.3
+		p += -ls.y * inv
+	r += Input.get_axis("stick_roll_left", "stick_roll_right")
+	var thr := Input.get_axis("stick_throttle_down", "stick_throttle_up")
+	if absf(thr) > 0.2:
+		throttle_target = clampf(throttle_target + thr * dt * 0.8, 0.0, 1.0)
 	# touch stick: x = yaw + a bit of roll, y = pitch
 	var ts: Vector2 = touch["stick"]
 	if ts != Vector2.ZERO:
@@ -195,24 +207,27 @@ func _read_input(dt: float) -> void:
 		throttle_target = maxf(0.0, throttle_target - dt * 0.7)
 	if float(touch["throttle"]) >= 0.0:
 		throttle_target = float(touch["throttle"])
-	if Input.is_action_just_pressed("cruise"):
-		toggle_cruise()
-	if Input.is_action_just_pressed("target"):
-		cycle_target()
-	if Input.is_action_just_pressed("missile"):
-		launch_missile()
-	if Input.is_action_just_pressed("dock"):
-		request_dock()
-	if Input.is_action_just_pressed("jump"):
-		World.inst.start_jump(int(Game.state.get("jump_target", -1)))
-	if Input.is_action_just_pressed("pip_shields"):
-		add_pip(0)
-	if Input.is_action_just_pressed("pip_engines"):
-		add_pip(1)
-	if Input.is_action_just_pressed("pip_weapons"):
-		add_pip(2)
-	if Input.is_action_just_pressed("pip_reset"):
-		pips = Vector3(2, 2, 2)
+
+
+## One-shot commands come as unhandled events, not polled: a gamepad A / OK that a menu button took (Resume, LAUNCH,
+## the map's jump) must not also dock the ship on the next physics frame. Trigger axes count once per pull.
+func _unhandled_input(e: InputEvent) -> void:
+	if auto_input or dead or docked_station or World.inst == null or World.inst.in_tunnel:
+		return
+	if e is InputEventMouseMotion or e is InputEventScreenDrag:
+		return
+	for a in ["cruise", "target", "missile", "dock", "jump", "pip_shields", "pip_engines", "pip_weapons", "pip_reset"]:
+		if e.is_action_pressed(a) and Input.is_action_just_pressed(a):
+			match a:
+				"cruise": toggle_cruise()
+				"target": cycle_target()
+				"missile": launch_missile()
+				"dock": request_dock()
+				"jump": World.inst.start_jump(int(Game.state.get("jump_target", -1)))
+				"pip_shields": add_pip(0)
+				"pip_engines": add_pip(1)
+				"pip_weapons": add_pip(2)
+				"pip_reset": pips = Vector3(2, 2, 2)
 
 
 ## Where the ship's nose is on the screen (the reticle).
@@ -325,7 +340,7 @@ func assist_strength() -> float:
 		return 0.0
 	if Game.use_touch():
 		return 0.7
-	if Input.get_connected_joypads().size() > 0 and Input.get_joy_axis(0, JOY_AXIS_RIGHT_X) != 0.0:
+	if Game.pad_mode:
 		return 0.45
 	return 0.2
 
