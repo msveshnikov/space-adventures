@@ -463,6 +463,12 @@ func use_touch() -> bool:
 	return is_mobile() or DisplayServer.is_touchscreen_available() and OS.has_feature("web") and is_mobile()
 
 
+## The mouse virtual stick steers only on a PC / web with a mouse: never on a TV (no mouse - the cursor sits in a corner
+## and the ship kept turning toward it) or with touch controls.
+func mouse_steering() -> bool:
+	return not use_touch() and not is_tv
+
+
 func low_quality() -> bool:
 	var q := str(settings.get("quality", "auto"))
 	if q == "low":

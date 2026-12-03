@@ -221,7 +221,7 @@ func launch() -> void:
 	hud.visible = true
 	touch.visible = Game.use_touch()
 	touch.player = world.player
-	mouse_flight = not Game.use_touch()
+	mouse_flight = Game.mouse_steering()
 	world.undock()
 	Game.save_game()
 	hud.show_tutorial_step()
@@ -368,7 +368,7 @@ func _resume() -> void:
 	_clear_overlay()
 	get_tree().paused = false
 	state = "flight"
-	mouse_flight = not Game.use_touch()
+	mouse_flight = Game.mouse_steering()
 
 
 func _settings(from_title: bool) -> void:

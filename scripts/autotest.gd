@@ -572,6 +572,19 @@ func _gamepad() -> void:
 	_axis(JOY_AXIS_RIGHT_Y, 0.0)
 	check(p().throttle_target > 0.4, "right stick up opens the throttle (%.2f)" % p().throttle_target)
 	await shot("18b_pad_flight")
+	# nothing pressed, the mouse cursor left in a corner: no turning on a TV (no mouse there) or with the gamepad in hand
+	var mf := Main.mouse_flight
+	Main.mouse_flight = true
+	get_viewport().warp_mouse(Vector2(8, 8))
+	Game.is_tv = true
+	await wait(0.2)
+	check(Vector2(p().input_vec.x, p().input_vec.y).length() < 0.01, "TV: the ship does not turn by itself (%s)" % str(p().input_vec))
+	Game.is_tv = false
+	for i in 6:   # the warp's own mouse motion switches pad_mode off; set it again once the motion has passed
+		Game.pad_mode = true
+		await get_tree().physics_frame
+	check(Vector2(p().input_vec.x, p().input_vec.y).length() < 0.01, "gamepad: a mouse left off-centre does not steer (%s)" % str(p().input_vec))
+	Main.mouse_flight = mf
 	# Select -> galaxy map: D-pad hops between systems, A sets the jump, B closes
 	await _pad(JOY_BUTTON_BACK)
 	await wait(0.3)

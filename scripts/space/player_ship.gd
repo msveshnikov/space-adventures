@@ -169,7 +169,8 @@ func _read_input(dt: float) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var mp := get_viewport().get_mouse_position()
 	var mouse_in := mp.x >= 0.0 and mp.y >= 0.0 and mp.x <= vp.x and mp.y <= vp.y
-	if not Game.use_touch() and Main.mouse_flight and mouse_in and DisplayServer.window_is_focused():
+	# the gamepad in hand (pad_mode): a mouse left off-centre must not steer; moving it switches it back on
+	if Main.mouse_flight and Game.mouse_steering() and not Game.pad_mode and mouse_in and DisplayServer.window_is_focused():
 		var m := mp - reticle_screen()
 		var full := vp.y * 0.32
 		var dz := vp.y * 0.03
