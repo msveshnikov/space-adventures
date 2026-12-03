@@ -24,6 +24,8 @@ var _zoom := 1.0              # 1 = the whole galaxy fits
 var _press := Vector2.INF
 var _dragged := false
 var _touches: Dictionary = {}
+var _touch0 := Vector2.INF     # where the first finger went down (a tap selects, a drag pans)
+var _root: Control
 
 
 func _ready() -> void:
@@ -39,11 +41,10 @@ func _ready() -> void:
 	add_child(bg)
 	var root := UiKit.hbox(12)
 	UiKit.full(root)
-	root.offset_left = 16
-	root.offset_top = 16
-	root.offset_right = -16
-	root.offset_bottom = -16
 	add_child(root)
+	_root = root
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 	canvas = Control.new()
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -72,9 +73,21 @@ func _ready() -> void:
 	sv.add_child(UiKit.button(Game.t("back"), func(): closed.emit(), 22))
 
 
+## Margins clear the rounded corners and the camera cut-out of phones (safe area), at least 5% (sides) and 4% (top, bottom) of the screen, like the station screen.
+func _fit() -> void:
+	var sz := get_viewport().get_visible_rect().size
+	var ins := UiKit.safe_insets(self)
+	_root.offset_left = maxf(sz.x * 0.05, ins.x)
+	_root.offset_right = -maxf(sz.x * 0.05, ins.z)
+	_root.offset_top = maxf(sz.y * 0.04, ins.y)
+	_root.offset_bottom = -maxf(sz.y * 0.04, ins.w)
+
+
 func open(flight: bool) -> void:
 	in_flight = flight
 	visible = true
+	_fit()
+	_touches.clear()
 	var jt := int(Game.state.get("jump_target", -1))
 	selected = jt if jt >= 0 else int(Game.state["system"])
 	# start around the current system, about 50 ly across
@@ -154,12 +167,18 @@ func _on_input(e: InputEvent) -> void:
 		var st := e as InputEventScreenTouch
 		if st.pressed:
 			_touches[st.index] = st.position
+			if _touches.size() == 1:
+				_touch0 = st.position
+				_dragged = false
+			else:
+				_dragged = true   # a second finger: never a tap
 		else:
 			_touches.erase(st.index)
 	elif e is InputEventScreenDrag:
+		# phones: the emulated mouse can't pan here (a finger is down), so touch drags do it themselves
 		var sd := e as InputEventScreenDrag
 		if _touches.size() >= 2 and _touches.has(sd.index):
-			# pinch: zoom by the change of the distance between two fingers
+			# two fingers: pinch zooms around their midpoint, moving them together pans (the midpoint moves by half)
 			var other := Vector2.ZERO
 			for k in _touches:
 				if k != sd.index:
@@ -169,7 +188,13 @@ func _on_input(e: InputEvent) -> void:
 			var d1 := sd.position.distance_to(other)
 			if d0 > 10.0:
 				_zoom_by(d1 / d0, (sd.position + other) * 0.5)
+			_pan(sd.relative * 0.5)
 			_dragged = true
+		elif _touches.size() == 1:
+			# one finger: drag pans once it has moved a little (a short touch is still a tap that selects)
+			if _dragged or sd.position.distance_to(_touch0) > 12.0:
+				_dragged = true
+				_pan(sd.relative)
 		_touches[sd.index] = sd.position
 	elif e is InputEventMagnifyGesture:
 		_zoom_by((e as InputEventMagnifyGesture).factor, (e as InputEventMagnifyGesture).position)

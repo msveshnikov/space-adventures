@@ -291,6 +291,59 @@ func _fits_width(c: Control) -> bool:
 
 
 ## 50 systems, station jobs (delivery, scouting, hunting an ace), a derelict in a far system.
+func _touch(i: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = at
+	e.pressed = down
+	main.gmap._on_input(e)
+
+
+func _drag(i: int, at: Vector2, rel: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = at
+	e.relative = rel
+	main.gmap._on_input(e)
+
+
+## Galaxy map on a phone: one finger drags the map, two fingers moved together pan, pinching zooms.
+func _map_touch() -> void:
+	var gm: GalaxyMap = main.gmap
+	var mid: Vector2 = gm.canvas.size * 0.5
+	gm._zoom_by(3.0, mid)
+	var c0: Vector2 = gm._center
+	var sel0 := gm.selected
+	_touch(0, mid, true)
+	for k in 10:
+		_drag(0, mid + Vector2(20 * (k + 1), 0), Vector2(20, 0))
+	_touch(0, mid + Vector2(200, 0), false)
+	check(gm._center.x < c0.x - 1.0 and gm.selected == sel0, "map: one-finger drag pans, no selection")
+	var c1: Vector2 = gm._center
+	var a := mid - Vector2(100, 0)
+	var b := mid + Vector2(100, 0)
+	_touch(0, a, true)
+	_touch(1, b, true)
+	for k in 8:
+		a += Vector2(0, 15)
+		_drag(0, a, Vector2(0, 15))
+		b += Vector2(0, 15)
+		_drag(1, b, Vector2(0, 15))
+	check(gm._center.y < c1.y - 1.0, "map: two fingers moved together pan")
+	var z0: float = gm._zoom
+	for k in 6:
+		a -= Vector2(15, 0)
+		_drag(0, a, Vector2(-15, 0))
+		b += Vector2(15, 0)
+		_drag(1, b, Vector2(15, 0))
+	_touch(0, a, false)
+	_touch(1, b, false)
+	check(gm._zoom > z0 * 1.2, "map: pinch zooms in")
+	var r: Rect2 = gm._root.get_global_rect()
+	check(r.position.x >= gm.size.x * 0.035 and r.end.y <= gm.size.y * 0.965, "map: margins clear the screen corners")
+	await wait(0.2)
+
+
 func _jobs_and_deep() -> void:
 	check(Game.galaxy["systems"].size() == 50, "galaxy has 50 systems")
 	var deep: Array = []
@@ -324,6 +377,7 @@ func _jobs_and_deep() -> void:
 	main.gmap._zoom_by(0.2, main.gmap.canvas.size * 0.5)
 	await wait(0.3)
 	await shot("06c_galaxy_whole")
+	await _map_touch()
 	main.close_map()
 	# fly to the far system
 	main.launch()
