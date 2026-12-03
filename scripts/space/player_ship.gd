@@ -498,16 +498,17 @@ func _dock_autopilot(dt: float) -> void:
 	# final approach is sticky: once lined up we stay on it unless we drift far off the axis
 	if _ap_final and (axis_off > 400.0 + maxf(along, 0.0) * 0.1 or along > 4000.0 or along < -20.0 and axis_off > 30.0):
 		_ap_final = false
-	if not _ap_final and (d_app < 300.0 or (along > 300.0 and axis_off < 80.0 + along * 0.05)):
+	if not _ap_final and (d_app < 300.0 or (along > 300.0 and along < 4000.0 and axis_off < 80.0 + along * 0.05)):
 		_ap_final = true
 	if not _ap_final:
 		drift = 0.9
 		var goal := _detour(st, app)
 		var a := _steer_to(goal, Vector3.UP, dt)
 		throttle_target = 1.0 if a < 0.5 else 0.3
-		if d_app > 12000.0 and a < 0.2 and World.inst.mass_lock() == "" and goal == app:
+		var d_goal := global_position.distance_to(goal)
+		if d_goal > 12000.0 and a < 0.2 and World.inst.mass_lock() == "":
 			_cruise_want = true
-		elif d_app < 12000.0:
+		elif d_goal < 12000.0 or a > 0.4:
 			_cruise_want = false
 		return
 	_cruise_want = false
@@ -535,25 +536,63 @@ func _dock_autopilot(dt: float) -> void:
 	throttle_target = thr
 
 
-## Route to `goal` around the station: if the straight line passes through it, aim at a point beside it first.
+## Route to `goal` around the station and around planets: if the straight line passes through one of them, aim at a
+## point beside it first (repeated, so the new leg is checked too). A station behind a planet used to mean flying
+## straight into the planet on the docking computer.
 func _detour(st: Station, goal: Vector3) -> Vector3:
-	var c := st.global_position
-	var r := st.radius + 250.0
+	var g := goal
 	var p := global_position
-	var seg := goal - p
+	for i in 4:
+		var hit := _first_block(st, p, g)
+		if hit.is_empty():
+			return g
+		var c: Vector3 = hit[0]
+		var r: float = hit[1]
+		if p.distance_to(c) < r:
+			# already inside a planet's safety shell: climb out while sliding round towards the goal
+			var n := (p - c).normalized()
+			var tan := (g - p) - n * (g - p).dot(n)
+			if tan.length() < 1.0:
+				tan = n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT)
+			return p + n * 1500.0 + tan.normalized() * 3000.0
+		var dir := (g - p).normalized()
+		var closest := p + dir * (c - p).dot(dir)
+		var side := closest - c
+		if side.length() < 1.0:
+			side = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT)
+		g = c + side.normalized() * r * 1.3
+	return g
+
+
+## The nearest sphere the straight line p -> g runs into: [centre, radius], or [] if the way is clear.
+## The target station (unless we are already inside its radius) and every planet with a 1.2 km shell above the
+## crash height (stations orbit at least 4 km up, so the shell never swallows a slot or its approach point).
+func _first_block(st: Station, p: Vector3, g: Vector3) -> Array:
+	var obs: Array = []
+	if st.global_position.distance_to(p) >= (st.radius + 250.0) * 0.9:
+		obs.append([st.global_position, st.radius + 250.0])
+	for pl in World.inst.planets:
+		obs.append([World.inst.to_global_from_true(pl.true_pos), pl.radius * 1.015 + 1200.0])
+	var seg := g - p
 	var l := seg.length()
 	if l < 1.0:
-		return goal
+		return []
 	var dir := seg / l
-	var t := clampf((c - p).dot(dir), 0.0, l)
-	var closest := p + dir * t
-	var miss := closest.distance_to(c)
-	if miss >= r or (c - p).length() < r * 0.9:
-		return goal
-	var side := closest - c
-	if side.length() < 1.0:
-		side = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT)
-	return c + side.normalized() * r * 1.4
+	var best: Array = []
+	var bt := INF
+	for o in obs:
+		var c: Vector3 = o[0]
+		var r: float = o[1]
+		if p.distance_to(c) < r:
+			# inside a shell (planets only): it blocks only if the leg heads further down
+			if dir.dot(c - p) > 0.0:
+				return o
+			continue
+		var t := clampf((c - p).dot(dir), 0.0, l)
+		if (p + dir * t).distance_to(c) < r and t < bt:
+			bt = t
+			best = o
+	return best
 
 
 func _spin_assist(dt: float, force := false) -> void:

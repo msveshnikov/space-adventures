@@ -436,9 +436,61 @@ func _jobs_and_deep() -> void:
 	await wait(0.3)
 	await shot("16d_far_station")
 	await _marta_errand()
+	await _autodock_planet()
 	w().load_system(1, "docked")
 	main._on_docked(w().docked_at)
 	await wait(1.0)
+
+
+## Docking computer with the planet between the ship and the station (Cyncas B, where a pilot hit the planet):
+## the straight line to the slot dips below the crash height, the route must go round.
+func _autodock_planet() -> void:
+	w().load_system(24, "jump")
+	await wait(1.0)
+	var st: Station = w().stations[1]
+	var pl: Planet = w().planets[1]
+	var S := w().true_pos(st)
+	var C := pl.true_pos
+	var d := (C - S).normalized()
+	var e := d.cross(Vector3.UP).normalized()
+	var P := S + d * 13430.0 - e * 13540.0 + e.cross(d) * 3730.0  # 19.4 km out, ~2 km up, just over the horizon
+	var t0 := clampf((C - P).dot((S - P).normalized()), 0.0, P.distance_to(S))
+	var straight := (P + (S - P).normalized() * t0).distance_to(C) - pl.radius
+	say("autodock test: start %.0f m from the station, straight line would pass %.0f m above the surface" % [P.distance_to(S), straight])
+	teleport_true(P, S)
+	_clear_pirates()
+	await wait(0.3)
+	p().request_dock()
+	check(p().autopilot == "dock", "docking computer engaged behind the planet")
+	Engine.time_scale = 4.0
+	var min_alt := INF
+	var hull0 := p().hull
+	var t_real := Time.get_ticks_msec()
+	var n := 0
+	while Time.get_ticks_msec() - t_real < 120000 and w().docked_at == null:
+		await get_tree().process_frame
+		min_alt = minf(min_alt, w().true_pos(p()).distance_to(pl.true_pos) - pl.radius)
+		n += 1
+		if n % 20 == 0:
+			_clear_pirates()
+		if n == 240:
+			Engine.time_scale = 1.0
+			await shot("12b_autodock_round_planet")
+			Engine.time_scale = 4.0
+	Engine.time_scale = 1.0
+	check(min_alt > pl.radius * 0.015 + 500.0, "docking computer goes round the planet (lowest %.0f m above it)" % min_alt)
+	check(w().docked_at == st, "docked at the station behind the planet (%.0f s)" % ((Time.get_ticks_msec() - t_real) / 1000.0))
+	check(p().hull >= hull0 - 1.0, "no planet crash on the way")
+	if w().docked_at == null:
+		w().dock(st)
+	await wait(0.5)
+
+
+func _clear_pirates() -> void:
+	for s in w().ships.duplicate():
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+			w().ships.erase(s)
+			(s as Node).queue_free()
 
 
 ## Marta's urgent errand in a system 3+ jumps out: offer, take, fly, hand over; then ambush, deadline and leaving.
