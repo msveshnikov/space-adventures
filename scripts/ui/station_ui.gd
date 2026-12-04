@@ -146,8 +146,8 @@ func _ready() -> void:
 ## phone the list did not move. A drag past a few pixels scrolls (with a fling on release); it also cancels the press
 ## of the button under the finger, so scrolling over "Take" does not take the job.
 func _input(e: InputEvent) -> void:
-	if not visible or _sc == null:
-		return
+	if not visible or _sc == null or _look_open():
+		return   # (the 3D look covers the tab: its fingers turn the ship, they must not scroll the hidden list)
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
 		if t.index != 0:
@@ -184,6 +184,9 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
+	if _look_open():
+		look_view.pad_input(dt)
+		return
 	if _fd or _fling.length() < 30.0 or not visible or _sc == null:
 		_fling = Vector2.ZERO if not _fd else _fling
 		return
@@ -715,6 +718,10 @@ func open_ship_look(id: String) -> void:
 		v.add_child(UiKit.label("Тяните, чтобы повернуть · колесо или щипок — приближение" if ru else
 			"Drag to turn · wheel or pinch to zoom", 14, UiKit.DIM))
 	look.visible = true
+	# the hangar behind the opaque overlay is not drawn while the look is open: the phone's GPU is all the ship's
+	get_viewport().disable_3d = true
+	if not visibility_changed.is_connected(_on_vis_changed):
+		visibility_changed.connect(_on_vis_changed)
 	_look_show(id)
 	if _look_buy.visible and not _look_buy.disabled:
 		_look_buy.grab_focus()
@@ -757,11 +764,21 @@ func _look_buy_pressed() -> void:
 	show_tab(tab)
 
 
+func _look_open() -> bool:
+	return look != null and is_instance_valid(look) and look_view != null
+
+
+func _on_vis_changed() -> void:
+	if not visible and _look_open():
+		close_ship_look()
+
+
 func close_ship_look() -> void:
 	if look and is_instance_valid(look):
 		look.queue_free()
 	look = null
 	look_view = null
+	get_viewport().disable_3d = false
 	show_tab(tab)
 	focus_default()
 

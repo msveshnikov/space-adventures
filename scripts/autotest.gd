@@ -998,14 +998,37 @@ func _ship_shop() -> void:
 	await wait(1.0)
 	check(su.look != null and su.look_view.ship != null and su.look_view.ship.ship_id == "titan" and su.look_view.ship.lasers.size() == 6,
 		"the yard shows the Titan in 3D (six guns)")
+	await wait(1.5)   # the swoop settles
 	await shot("18f_look_titan")
+	check(get_viewport().disable_3d, "the hangar is not drawn behind the 3D look")
+	# a finger drag turns the ship (the yard's list scrolling must not eat it)
+	var lv: ShipViewer = su.look_view
+	var c := lv.get_global_rect().get_center()
+	var yaw0 := lv.yaw
+	var tch := InputEventScreenTouch.new()
+	tch.index = 0
+	tch.position = c
+	tch.pressed = true
+	Input.parse_input_event(tch)
+	for k in 6:
+		var dr := InputEventScreenDrag.new()
+		dr.index = 0
+		dr.position = c + Vector2(40 * (k + 1), 0)
+		dr.relative = Vector2(40, 0)
+		Input.parse_input_event(dr)
+		await get_tree().process_frame
+	check(absf(lv.yaw - yaw0) > 1.0, "a finger drag turns the ship in the 3D look (%.2f rad)" % absf(lv.yaw - yaw0))
+	tch.pressed = false
+	Input.parse_input_event(tch)
+	await wait(0.2)
+	check(absf(lv.yaw_vel) > 0.3, "a flick leaves the ship spinning")
 	su._look_step(-1)
 	await wait(0.6)
 	check(su._look_id == "corvette" and su.look_view.ship.ship_id == "corvette", "the 3D look steps to the Corvette")
 	await shot("18g_look_corvette")
 	su.close_ship_look()
 	await wait(0.2)
-	check(su.look == null, "the 3D look closes")
+	check(su.look == null and not get_viewport().disable_3d, "the 3D look closes, the hangar is drawn again")
 	net = int(Game.SHOP["titan"]["price"]) - su._trade_in("falcon")
 	su._buy_ship("titan", net)
 	await wait(0.3)
