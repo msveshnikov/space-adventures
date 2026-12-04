@@ -114,6 +114,21 @@ function systemPrices(sys) {
   return out;
 }
 
+// The newest released version (the latest GitHub release), sent in `welcome`: older clients offer an update.
+let latest = '';
+async function checkLatest() {
+  try {
+    const r = await fetch('https://api.github.com/repos/msveshnikov/space-adventures/releases/latest',
+      { headers: { 'User-Agent': 'space-relay', Accept: 'application/vnd.github+json' } });
+    const j = await r.json();
+    if (j && typeof j.tag_name === 'string') latest = j.tag_name.replace(/^v/, '');
+  } catch (e) {
+    console.error(`latest version: ${e.message}`);
+  }
+}
+checkLatest();
+setInterval(checkLatest, 20 * 60_000);
+
 function top() {
   let online = 0;
   for (const c of clients.values()) if (c.account) online++;
@@ -279,6 +294,13 @@ wss.on('connection', (ws, req) => {
           bounty: Math.max(0, Math.min(Math.floor(Number(m.bounty) || 0), 20000)), ace: String(m.ace || '').slice(0, 40) }, c);
         return;
       }
+      case 'where': {
+        // who flies where (for the galaxy map): system -> pilot names, without the asking pilot
+        if (limited(c, 'where', 2)) return;
+        const out = {};
+        for (const x of clients.values()) if (x.account && x.sys != null && x !== c) (out[x.sys] ||= []).push(x.name);
+        return send(c, { t: 'where', sys: out });
+      }
       case 'distress': {
         const now = Date.now();
         if (c.sys == null || now - c.lastDistress < 60_000) return;
@@ -366,7 +388,7 @@ function hello(c, m) {
   for (const x of clients.values()) if (x.account) x.maxOnline = Math.max(x.maxOnline, online);
   let profile = null;
   try { profile = acc.profile ? JSON.parse(acc.profile) : null; } catch { profile = null; }
-  send(c, { t: 'welcome', id: c.id, name: acc.name, key: acc.key, profile, updated: acc.updated, ...top() });
+  send(c, { t: 'welcome', id: c.id, name: acc.name, key: acc.key, profile, updated: acc.updated, latest, ...top() });
   console.log(`hello ${JSON.stringify(acc.name)} v=${c.version} os=${c.os} ${c.country || '?'} (${online} online)`);
 }
 

@@ -32,6 +32,10 @@ var _pad_hint: Label
 
 
 func _ready() -> void:
+	Net.where_changed.connect(func():
+		if visible:
+			_fill_info()
+			canvas.queue_redraw())
 	theme = UiKit.theme()
 	UiKit.full(self)
 	_font = ThemeDB.fallback_font
@@ -96,6 +100,11 @@ func open(flight: bool) -> void:
 	_touches.clear()
 	var jt := int(Game.state.get("jump_target", -1))
 	selected = jt if jt >= 0 else int(Game.state["system"])
+	var sos := Net.recent_sos()
+	if jt < 0 and not sos.is_empty() and int(sos["sys"]) != int(Game.state["system"]):
+		selected = int(sos["sys"])     # a fresh SOS: the map opens on it, one press sets the course
+	Net.request_where()
+	_where_t = 8.0
 	# start around the current system, about 50 ly across
 	var b := _bounds()
 	_zoom = maxf(1.0, b.size.x / 50.0)
@@ -144,9 +153,18 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+var _where_t := 0.0
+
+
 func _process(dt: float) -> void:
 	if not visible:
 		return
+	_where_t -= dt
+	if _where_t <= 0.0:
+		_where_t = 8.0
+		Net.request_where()
+	if not Net.recent_sos().is_empty() or not Net.where.is_empty():
+		canvas.queue_redraw()
 	var v := Input.get_vector("stick_roll_left", "stick_roll_right", "stick_throttle_up", "stick_throttle_down", 0.2)
 	if v != Vector2.ZERO:
 		_pan(-v * canvas.size.y * 0.8 * dt)
@@ -368,6 +386,17 @@ func _draw_map() -> void:
 			canvas.draw_string(UiKit.bold(), p + Vector2(-34, -14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(26), Oddities.COL)
 		if id == int(Game.state.get("jump_target", -1)) and id != cur:
 			canvas.draw_line(cp, p, UiKit.ORANGE, 3.0)
+		var pilots: Array = Net.where.get(id, [])
+		if not pilots.is_empty():
+			# other pilots here: a little ship and how many
+			var q := p + Vector2(-30, 14)
+			canvas.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -8), q + Vector2(6, 6), q + Vector2(-6, 6)]), Color(0.75, 1.0, 1.0))
+			canvas.draw_string(UiKit.bold(), q + Vector2(9, 6), str(pilots.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(16), Color(0.75, 1.0, 1.0))
+		var sos := Net.recent_sos()
+		if not sos.is_empty() and int(sos["sys"]) == id:
+			var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+			canvas.draw_arc(p, 28 + 6 * k, 0, TAU, 32, Color(UiKit.RED, 0.5 + 0.5 * k), 3.0)
+			canvas.draw_string(UiKit.bold(), p + Vector2(-26, 40), "SOS", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18), UiKit.RED)
 	# legend
 	var y := canvas.size.y - 36
 	var x := 20.0
@@ -405,6 +434,18 @@ func _fill_info() -> void:
 		var el := UiKit.label(("? Сюда ведёт «Эхо»: %s." if ru else "? The Echo leads here: %s.") % (("Врата" if ru else "the Gate") if Oddities.echo_step() >= 4 else ("маяк" if ru else "a beacon")), 15, Oddities.COL)
 		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(el)
+	var pilots: Array = Net.where.get(selected, [])
+	if not pilots.is_empty():
+		var pl := UiKit.label(("Пилоты здесь: %s" if ru else "Pilots here: %s") % ", ".join(PackedStringArray(pilots.slice(0, 6))), 15, Color(0.75, 1.0, 1.0))
+		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(pl)
+	var sos := Net.recent_sos()
+	if not sos.is_empty() and int(sos["sys"]) == selected:
+		var mins := int((Time.get_ticks_msec() - int(sos["ms"])) / 60000)
+		var sl := UiKit.label(("SOS: на %s напали пираты (%d мин назад). Летите на помощь — награда за пиратов ваша." if ru else
+			"SOS: %s is under pirate attack (%d min ago). Fly to help - the bounties are yours.") % [str(sos["name"]), mins], 15, UiKit.RED)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(sl)
 	for c in Contracts.active():
 		if int(c["sys"]) == selected:
 			var jl := UiKit.label("◆ " + Contracts.describe(c), 15, Color(1.0, 0.86, 0.3))

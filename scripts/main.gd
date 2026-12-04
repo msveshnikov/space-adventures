@@ -227,6 +227,14 @@ func _enter_game() -> void:
 		title_scr.queue_free()
 		title_scr = null
 	_start_world()
+	if Net.update_available() and not _update_offered:
+		_update_offered = true
+		_set_overlay(Screens.update(Net.latest, func():
+			Net.open_update()
+			_clear_overlay(), _clear_overlay))
+
+
+var _update_offered := false
 
 
 func _new_game() -> void:

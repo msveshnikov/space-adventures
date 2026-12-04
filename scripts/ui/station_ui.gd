@@ -512,6 +512,9 @@ func _market() -> void:
 func _shipyard() -> void:
 	var ru := Game.lang() == "ru"
 	content.add_child(UiKit.label(Game.t("shipyard") + " — " + Game.name_of(Game.SHIPS[Game.state["ship"]]), 26, UiKit.ORANGE))
+	_ships(ru)
+	content.add_child(UiKit.label("Улучшения" if ru else "Upgrades", 22, UiKit.ORANGE))
+	content.add_child(_note("Улучшения остаются с вами при смене корабля." if ru else "Upgrades move with you to a new ship.", 16, UiKit.DIM))
 	var w := [290, 200, 120, 120]
 	for u in Game.economy.get("upgrades", []):
 		var id := str(u["id"])
@@ -537,6 +540,110 @@ func _shipyard() -> void:
 		_small("+1", func(): _buy_missile(mp), have < slots and int(Game.state["cash"]) >= mp)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
 	if slots == 0:
 		content.add_child(_note("Сначала купите ракетную подвеску." if ru else "Buy a missile rack first.", 16, UiKit.DIM))
+
+
+# ------------------------------------------------------------------ ships for sale
+## The ship market: a card per ship with a picture, its role, the stats it would have with your upgrades, and the price
+## after the part exchange of the current ship. Above the cards: how far the next ship is.
+func _ships(ru: bool) -> void:
+	var cur: String = Game.state.get("ship", "sparrow")
+	var credit := _trade_in(cur)
+	var cash := int(Game.state["cash"])
+	var goal := ""
+	for id in Game.SHOP_ORDER:
+		var net := int(Game.SHOP[id]["price"]) - credit
+		if id != cur and Game.SHOP_ORDER.find(id) > Game.SHOP_ORDER.find(cur) and net > cash:
+			goal = ("До «%s» осталось %s" if ru else "%s: %s to go") % [Game.name_of(Game.SHIPS[id]), UiKit.money(net - cash)]
+			break
+	content.add_child(UiKit.label("Корабли" if ru else "Ships", 22, UiKit.ORANGE))
+	content.add_child(_note((("Ваш корабль возьмут в зачёт за %s. " if ru else "Your ship is taken in part exchange for %s. ") % UiKit.money(credit)) + goal, 16, UiKit.TEAL))
+	for id in Game.SHOP_ORDER:
+		content.add_child(_ship_card(id, cur, credit, ru))
+
+
+func _trade_in(id: String) -> int:
+	return int(float(Game.SHOP.get(id, {}).get("price", 0)) * Game.TRADE_IN)
+
+
+func _ship_card(id: String, cur: String, credit: int, ru: bool) -> Control:
+	var sh: Dictionary = Game.SHOP[id]
+	var mine := id == cur
+	var pc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.09, 0.12, 0.85)
+	sb.border_color = UiKit.ORANGE if mine else Color(UiKit.TEAL, 0.35)
+	sb.set_border_width_all(2 if mine else 1)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(UiKit.px(8))
+	pc.add_theme_stylebox_override("panel", sb)
+	var h := UiKit.hbox(12)
+	pc.add_child(h)
+	var tr := TextureRect.new()
+	var path := "res://assets/ui/ships/%s.png" % id
+	if ResourceLoader.exists(path):
+		tr.texture = load(path)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(UiKit.px(224), UiKit.px(126))
+	h.add_child(tr)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var title := Game.name_of(Game.SHIPS[id]) + ("  —  ваш корабль" if mine and ru else ("  -  your ship" if mine else ""))
+	v.add_child(UiKit.label(title, 22, UiKit.ORANGE if mine else UiKit.TEXT))
+	v.add_child(_note(str(sh["role_ru" if ru else "role_en"]), 16, UiKit.DIM))
+	var guns := int(Game.SHIPS[id].get("lasers", 1))
+	var dps := float(Game.SHIPS[id]["laser_dmg"]) * guns * Game.stat("laser_mult")
+	var line := "%s %d т · %s %d/%d · %s %d · %s %.0f %s · %s %d, %s %.0f" % [
+		"трюм" if ru else "hold", int(Game.stat_for(id, "cargo")),
+		"щит/корпус" if ru else "shield/hull", int(Game.stat_for(id, "shield")), int(Game.stat_for(id, "hull")),
+		"скорость" if ru else "speed", int(Game.stat_for(id, "speed")),
+		"прыжок" if ru else "jump", Game.stat_for(id, "jump"), Game.t("ly"),
+		"пушки" if ru else "guns", guns, "залп" if ru else "volley", dps]
+	v.add_child(_note(line, 16, UiKit.TEAL))
+	var hb := UiKit.hbox(12)
+	v.add_child(hb)
+	if mine:
+		hb.add_child(UiKit.label(("Сдать в зачёт: %s" if ru else "Part exchange: %s") % UiKit.money(credit), 18, UiKit.DIM))
+	else:
+		var net := int(sh["price"]) - credit
+		var txt := UiKit.money(int(sh["price"]))
+		if net >= 0:
+			txt += ("  (−%s в зачёт = %s)" if ru else "  (-%s exchange = %s)") % [UiKit.money(credit), UiKit.money(net)]
+		else:   # a cheaper ship: the yard pays the difference
+			txt += ("  (вам доплатят %s)" if ru else "  (you get %s back)") % UiKit.money(-net)
+		hb.add_child(UiKit.label(txt, 18, UiKit.ORANGE))
+		var why := _ship_blocker(id, net, ru)
+		var b := _small(("Купить" if ru else "Buy") if why == "" else why, func(): _buy_ship(id, net), why == "")
+		hb.add_child(b)
+	return pc
+
+
+func _ship_blocker(id: String, net: int, ru: bool) -> String:
+	if int(Game.state["cash"]) < net:
+		return "Не хватает денег" if ru else "Not enough cash"
+	if Game.cargo_used() > int(Game.stat_for(id, "cargo")):
+		return "Освободите трюм" if ru else "Empty the hold"
+	return ""
+
+
+func _buy_ship(id: String, net: int) -> void:
+	if _ship_blocker(id, net, Game.lang() == "ru") != "":
+		return
+	Game.add_cash(-net)
+	Game.state["ship"] = id
+	var owned: Array = Game.state.get("ships_owned", ["sparrow"])
+	if not id in owned:
+		owned.append(id)
+	Game.state["ships_owned"] = owned
+	Game.state["hull"] = Game.stat("hull")
+	Game.state["fuel_ly"] = minf(float(Game.state["fuel_ly"]), Game.stat("jump"))
+	Game.state["missiles"] = mini(int(Game.state.get("missiles", 0)), int(Game.stat("missile_slots")))
+	World.inst.swap_player_ship()
+	Sfx.play("ui_buy")
+	Game.notify(("Новый корабль: «%s»! Улучшения перенесены." if Game.lang() == "ru" else "New ship: %s! Your upgrades moved over.") %
+		Game.name_of(Game.SHIPS[id]), "reward")
+	Game.save_game()
 
 
 ## 220.0 -> "220", 1.35 -> "1.35"

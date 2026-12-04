@@ -35,9 +35,51 @@ const SHIPS := {
 	"drone": {"name_ru": "Учебный дрон", "name_en": "Training drone", "model": "res://assets/props/training_drone.gltf", "speed": 60.0,
 		"turn": Vector3(40, 40, 40), "shield": 0.0, "hull": 40.0, "energy": 10.0, "regen": 1.0, "cargo": 0, "lasers": 0,
 		"laser_dmg": 0.0, "missiles": 0, "length": 7.0},
+	# ships for sale at the shipyard (0.2.23); the player's stats come from upgrades x SHOP mods, these are for others' view
+	"mule": {"name_ru": "Мул", "name_en": "Mule", "speed": 190.0, "turn": Vector3(70, 45, 110), "shield": 125.0,
+		"hull": 160.0, "energy": 110.0, "regen": 12.0, "cargo": 50, "lasers": 1, "laser_dmg": 8.5, "missiles": 0, "jump": 10.0, "length": 23.0},
+	"wanderer": {"name_ru": "Странник", "name_en": "Wanderer", "speed": 245.0, "turn": Vector3(70, 45, 110), "shield": 120.0,
+		"hull": 115.0, "energy": 120.0, "regen": 13.0, "cargo": 28, "lasers": 1, "laser_dmg": 9.0, "missiles": 0, "jump": 15.0, "length": 21.0},
+	"falcon": {"name_ru": "Сокол", "name_en": "Falcon", "speed": 265.0, "turn": Vector3(70, 45, 110), "shield": 150.0,
+		"hull": 130.0, "energy": 140.0, "regen": 16.0, "cargo": 12, "lasers": 2, "laser_dmg": 7.0, "missiles": 2, "jump": 10.0, "length": 16.0},
+	"corvette": {"name_ru": "Корвет", "name_en": "Corvette", "speed": 230.0, "turn": Vector3(70, 45, 110), "shield": 200.0,
+		"hull": 200.0, "energy": 170.0, "regen": 18.0, "cargo": 36, "lasers": 3, "laser_dmg": 6.5, "missiles": 4, "jump": 13.0, "length": 30.0},
 	"trader": {"name_ru": "Грузовик", "name_en": "Freighter", "speed": 120.0, "turn": Vector3(20, 15, 30), "shield": 200.0,
 		"hull": 500.0, "energy": 120.0, "regen": 10.0, "cargo": 400, "lasers": 0, "laser_dmg": 0.0, "missiles": 0, "length": 60.0},
 }
+
+## Ships the shipyard sells. The installed upgrades move to the new ship; `mods` scale them (x) or add (jump_add ly,
+## missile_add racks). The old ship is taken in part exchange for TRADE_IN of its price.
+const SHOP := {
+	"sparrow": {"price": 15000, "mods": {},
+		"role_ru": "Лёгкий универсал, с него все начинают", "role_en": "Light all-rounder, where everyone starts"},
+	"mule": {"price": 90000, "mods": {"cargo": 2.5, "hull": 1.6, "shield": 1.25, "speed": 0.85, "turn_mult": 0.75, "energy": 1.1},
+		"role_ru": "Грузовоз: трюм ×2.5, толстый корпус, но неповоротлив", "role_en": "Hauler: hold x2.5, thick hull, but sluggish"},
+	"wanderer": {"price": 160000, "mods": {"jump_add": 5.0, "speed": 1.12, "cargo": 1.4, "shield": 1.2, "hull": 1.15, "energy": 1.2},
+		"role_ru": "Разведчик: прыжок +5 св. лет, быстрый, трюм ×1.4", "role_en": "Explorer: jump +5 ly, fast, hold x1.4"},
+	"falcon": {"price": 260000, "mods": {"speed": 1.2, "turn_mult": 1.3, "shield": 1.5, "hull": 1.3, "energy": 1.4, "cooling": 1.3,
+		"cargo": 0.6, "missile_add": 2}, "role_ru": "Истребитель: две пушки, щит ×1.5, самый вёрткий; трюм мал",
+		"role_en": "Fighter: two cannons, shield x1.5, the most agile; small hold"},
+	"corvette": {"price": 650000, "mods": {"speed": 1.05, "turn_mult": 0.9, "shield": 2.0, "hull": 2.0, "energy": 1.7, "cooling": 1.4,
+		"cargo": 1.8, "jump_add": 3.0, "missile_add": 4}, "role_ru": "Корвет: три пушки, щит и корпус ×2, трюм ×1.8, прыжок +3",
+		"role_en": "Corvette: three cannons, shield and hull x2, hold x1.8, jump +3"},
+}
+const SHOP_ORDER := ["sparrow", "mule", "wanderer", "falcon", "corvette"]
+const TRADE_IN := 0.6
+
+
+func ship_mod(key: String, def := 1.0) -> float:
+	return float(SHOP.get(state.get("ship", "sparrow"), {}).get("mods", {}).get(key, def))
+
+
+## Player stat for any ship (`ship_id`) with the current upgrades - the shipyard compares ships with it.
+func stat_for(ship_id: String, key: String) -> float:
+	var keep: String = state.get("ship", "sparrow")
+	state["ship"] = ship_id
+	var v := stat(key)
+	state["ship"] = keep
+	return v
+
 
 # ------------------------------------------------------------------ player state (saved)
 var state: Dictionary = {}
@@ -165,16 +207,16 @@ func upgrade_value(id: String) -> float:
 func stat(key: String) -> float:
 	var base: Dictionary = SHIPS[state.get("ship", "sparrow")]
 	match key:
-		"speed": return upgrade_value("engine")
-		"turn_mult": return upgrade_value("thrusters")
-		"jump": return upgrade_value("hyperdrive") + (2.0 if bool(state.get("odd", {}).get("resonator", false)) else 0.0)
-		"shield": return upgrade_value("shields")
-		"hull": return upgrade_value("hull")
-		"energy": return upgrade_value("energy")
+		"speed": return upgrade_value("engine") * ship_mod("speed")
+		"turn_mult": return upgrade_value("thrusters") * ship_mod("turn_mult")
+		"jump": return upgrade_value("hyperdrive") + ship_mod("jump_add", 0.0) + (2.0 if bool(state.get("odd", {}).get("resonator", false)) else 0.0)
+		"shield": return roundf(upgrade_value("shields") * ship_mod("shield"))
+		"hull": return roundf(upgrade_value("hull") * ship_mod("hull"))
+		"energy": return roundf(upgrade_value("energy") * ship_mod("energy"))
 		"laser_mult": return upgrade_value("laser")
-		"cooling": return upgrade_value("cooling")
-		"missile_slots": return upgrade_value("missiles")
-		"cargo": return upgrade_value("cargo")
+		"cooling": return upgrade_value("cooling") * ship_mod("cooling")
+		"missile_slots": return upgrade_value("missiles") + ship_mod("missile_add", 0.0)
+		"cargo": return floorf(upgrade_value("cargo") * ship_mod("cargo"))
 		"docking_computer": return upgrade_value("docking_computer")
 		"scanner": return upgrade_value("scanner")
 	return float(base.get(key, 0.0))

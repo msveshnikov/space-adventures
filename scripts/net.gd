@@ -17,6 +17,7 @@ signal player_state(id: int, m: Dictionary)
 signal player_fire(id: int, m: Dictionary)
 signal got_hit(from_id: int, dmg: float, from_name: String)
 signal top_changed
+signal where_changed
 signal npc_state(owner: int, list: Array)
 signal npc_fire(owner: int, m: Dictionary)
 signal npc_hit(from_id: int, n: int, dmg: float)
@@ -36,6 +37,9 @@ var wanted_ids: Dictionary = {}
 var top: Dictionary = {}
 var pilots_total := 0
 var players_online := 0
+var where: Dictionary = {}  # galaxy map: system id -> names of the pilots flying there (not us)
+var sos: Dictionary = {}    # the last SOS: {sys, name, ms}
+var latest := ""            # newest released version (from the server); older builds offer an update
 var _state := WebSocketPeer.STATE_CLOSED
 var _retry := 0.0
 var _backoff := 2.0
@@ -168,6 +172,7 @@ func _on_message(m: Dictionary) -> void:
 			key = str(m["key"])
 			_save_account()
 			online = true
+			latest = str(m.get("latest", ""))
 			_set_top(m)
 			var prof = m.get("profile")
 			if prof is Dictionary and not (prof as Dictionary).is_empty() and not upload_local:
@@ -231,16 +236,24 @@ func _on_message(m: Dictionary) -> void:
 			npc_died.emit(int(m["id"]), m)
 		"phit":
 			pirate_hit.emit(int(m["from"]), int(m["n"]), float(m["dmg"]))
+		"where":
+			where.clear()
+			var ws = m.get("sys", {})
+			if ws is Dictionary:
+				for k in ws:
+					where[int(k)] = ws[k]
+			where_changed.emit()
 		"distress":
 			if int(m.get("id", -1)) != my_id:
+				sos = {"sys": int(m.get("sys", -1)), "name": str(m.get("name", "")), "ms": Time.get_ticks_msec()}
 				var here := int(m.get("sys", -1)) == _sys
 				var who := str(m.get("name", ""))
 				if Game.lang() == "ru":
 					Game.notify(("SOS: на %s напали пираты — здесь, в этой системе!" % who) if here else
-						("SOS: на %s напали пираты в системе %s" % [who, Game.sys_name(int(m["sys"]))]), "warn")
+						("SOS: на %s напали пираты в системе %s — она отмечена на карте" % [who, Game.sys_name(int(m["sys"]))]), "warn")
 				else:
 					Game.notify(("SOS: %s is under pirate attack - here, in this system!" % who) if here else
-						("SOS: %s is under pirate attack in %s" % [who, Game.sys_name(int(m["sys"]))]), "warn")
+						("SOS: %s is under pirate attack in %s - marked on the map" % [who, Game.sys_name(int(m["sys"]))]), "warn")
 		"price":
 			Game.market_offsets["%d:%s" % [int(m["sys"]), str(m["good"])]] = float(m["off"])
 		"top":
@@ -333,6 +346,18 @@ func send_npc_die(n: int, by: int, assist: Array, bounty: int, ace: String) -> v
 		_send({"t": "npcdie", "n": n, "by": by, "assist": assist, "bounty": bounty, "ace": ace})
 
 
+func request_where() -> void:
+	if online:
+		_send({"t": "where"})
+
+
+## The last SOS if it is fresh (5 minutes), else {}.
+func recent_sos() -> Dictionary:
+	if sos.is_empty() or Time.get_ticks_msec() - int(sos["ms"]) > 300000:
+		return {}
+	return sos
+
+
 func send_distress(sys: int) -> void:
 	if online:
 		_send({"t": "distress", "sys": sys})
@@ -353,6 +378,32 @@ func save_progress() -> void:
 func request_top() -> void:
 	if online:
 		_send({"t": "top"})
+
+
+## A newer version is out than this build (APK and exe don't update themselves; a web page may be cached).
+func update_available() -> bool:
+	if latest == "":
+		return false
+	var a := latest.split(".")
+	var b := str(ProjectSettings.get_setting("application/config/version", "")).split(".")
+	for i in maxi(a.size(), b.size()):
+		var x := int(a[i]) if i < a.size() else 0
+		var y := int(b[i]) if i < b.size() else 0
+		if x != y:
+			return x > y
+	return false
+
+
+## Where to get it: the APK on Android, the exe on Windows; the web build just reloads the page.
+func open_update() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.location.reload()")
+	elif OS.get_name() == "Android":
+		OS.shell_open("https://maxims.top/space/SpaceAdventures.apk")
+	elif OS.get_name() == "Windows":
+		OS.shell_open("https://github.com/msveshnikov/space-adventures/releases/latest/download/SpaceAdventures.exe")
+	else:
+		OS.shell_open("https://github.com/msveshnikov/space-adventures/releases/latest")
 
 
 func is_wanted(id: int) -> bool:

@@ -286,6 +286,20 @@ func _place_docked(st: Station) -> void:
 	player.dock_lock(st)
 
 
+## A new ship bought at the shipyard: the player's ship node is rebuilt (model, hardpoints, cockpit eye) on the pad.
+func swap_player_ship() -> void:
+	var st := docked_at
+	var old := player
+	player = PlayerShip.new()
+	player.name = "Player"
+	old.name = "PlayerOld"
+	universe.add_child(player)
+	player.setup_player()
+	old.queue_free()
+	if st:
+		player.dock_lock(st)
+
+
 # ------------------------------------------------------------------ coordinates
 func true_pos(n: Node3D) -> Vector3:
 	return n.global_position - universe.global_position

@@ -439,6 +439,7 @@ func _jobs_and_deep() -> void:
 	await _marta_errand()
 	await _autodock_planet()
 	await _oddities()
+	await _ship_shop()
 	w().load_system(1, "docked")
 	main._on_docked(w().docked_at)
 	await wait(1.0)
@@ -960,6 +961,79 @@ func _marta_errand() -> void:
 	check(Contracts.errand().is_empty(), "errand fails when you leave the system")
 	Game.state["cargo"] = {}
 	Game.cargo_changed.emit()
+
+
+## The ship market: buy the Falcon and the Corvette (the player's ship node is rebuilt with their guns), the hold
+## blocks a smaller ship, other pilots see the new model, then back to the Sparrow for the rest of the test.
+func _ship_shop() -> void:
+	say("ship shop")
+	w().load_system(0, "docked")
+	main._on_docked(w().docked_at)
+	await wait(0.8)
+	Game.state["cargo"] = {}
+	Game.add_cash(1500000)
+	main.station_ui.show_tab("shipyard")
+	await wait(0.4)
+	await shot("18a_ship_shop")
+	var su = main.station_ui
+	var net := int(Game.SHOP["falcon"]["price"]) - su._trade_in("sparrow")
+	var cash0 := int(Game.state["cash"])
+	su._buy_ship("falcon", net)
+	await wait(0.3)
+	check(str(Game.state["ship"]) == "falcon" and int(Game.state["cash"]) == cash0 - net, "buy the Falcon (part exchange)")
+	check(p().ship_id == "falcon" and p().lasers.size() == 2 and p().cam.current, "the player flies the Falcon: two cannons, own camera")
+	check(is_equal_approx(p().max_shield, roundf(Game.upgrade_value("shields") * 1.5)), "Falcon shield x1.5")
+	main.launch()
+	await wait(2.5)
+	var bolts0: int = w().proj._bolts.size()
+	p().fire_lasers(p().forward())
+	check(w().proj._bolts.size() - bolts0 == 2, "Falcon fires two bolts")
+	await shot("18b_falcon_flight")
+	w().dock(w().stations[0])
+	main._on_docked(w().docked_at)
+	await wait(0.5)
+	net = int(Game.SHOP["corvette"]["price"]) - su._trade_in("falcon")
+	su._buy_ship("corvette", net)
+	await wait(0.3)
+	check(p().ship_id == "corvette" and p().lasers.size() == 3, "Corvette: three cannons")
+	check(int(Game.stat("missile_slots")) == int(Game.upgrade_value("missiles")) + 4, "Corvette: four more missile racks")
+	Game.state["cargo"] = {"iron": int(Game.stat("cargo"))}
+	check(su._ship_blocker("falcon", 0, true) != "", "a full hold blocks a smaller ship")
+	Game.state["cargo"] = {}
+	var rs := RemoteShip.new()
+	w().universe.add_child(rs)
+	rs.setup_remote(9999, "Test", "corvette")
+	check(rs.ship_id == "corvette" and rs.lasers.size() == 3, "other pilots see the Corvette model")
+	rs.queue_free()
+	main.station_ui.show_tab("shipyard")
+	await wait(0.4)
+	await shot("18c_corvette_owned")
+	net = int(Game.SHOP["sparrow"]["price"]) - su._trade_in("corvette")
+	cash0 = int(Game.state["cash"])
+	su._buy_ship("sparrow", net)
+	await wait(0.3)
+	check(p().ship_id == "sparrow" and int(Game.state["cash"]) == cash0 - net and net < 0, "back to the Sparrow: the yard pays the difference")
+	# a newer version on the server: the update offer
+	Net.latest = "9.9.9"
+	check(Net.update_available(), "a newer version is offered")
+	Net.latest = "0.0.1"
+	check(not Net.update_available(), "an older version is not")
+	Net.latest = ""
+	main._set_overlay(Screens.update("9.9.9", func(): pass, main._clear_overlay))
+	await wait(0.4)
+	await shot("18d_update_offer")
+	main._clear_overlay()
+	# other pilots and a fresh SOS on the galaxy map (the map opens on the SOS system)
+	Net.where = {3: ["Julka", "Max"], 1: ["SpaceCow"]}
+	Net.sos = {"sys": 3, "name": "Julka", "ms": Time.get_ticks_msec()}
+	Game.state["jump_target"] = -1
+	main.open_map(false)
+	await wait(0.6)
+	check(main.gmap.selected == 3, "the map opens on the SOS system")
+	await shot("18e_map_pilots_sos")
+	main.close_map()
+	Net.where = {}
+	Net.sos = {}
 
 
 func _run() -> void:

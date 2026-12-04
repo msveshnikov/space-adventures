@@ -72,6 +72,15 @@ shoot the training drone, jump to Kordit, sell the machinery. After that the gal
 (ore from mining systems to industrial ones, machinery back), hunt pirates for bounties paid at any station, and
 buy upgrades at the shipyard.
 
+The shipyard also sells ships. Your upgrades move with you, and each ship scales them its own way:
+
+- Mule (90,000 cr): a hauler with a 2.5x hold.
+- Wanderer (160,000): an explorer with +5 ly jump range.
+- Falcon (260,000): a fighter with two cannons.
+- Corvette (650,000): three cannons, with shield and hull doubled.
+
+Your current ship counts for 60% of its price. Other pilots see the ship you fly.
+
 | Action | PC | Gamepad | Phone |
 |---|---|---|---|
 | Steer | mouse (virtual stick from the centre) or arrows | left stick (pitch / yaw, stick up = nose up) | left stick (+ phone tilt for fine aim) |
@@ -202,7 +211,8 @@ Ships and cockpit (task2):
 ```
 python blender/scripts/make_textures.py --only damage   # damage mask + scorch marks
 python blender/scripts/make_textures.py --only cockpit  # worn cockpit metal, orange and grey paint
-blender -b --factory-startup -P blender/scripts/build_ships.py -- [--only sparrow,police,pirate_hulk,pirate_raider,pirate_interceptor,trader] [--no-render]
+blender -b --factory-startup -P blender/scripts/build_ships.py -- [--only sparrow,police,pirate_hulk,pirate_raider,pirate_interceptor,trader,mule,wanderer,falcon,corvette] [--no-render]
+blender -b --factory-startup -P blender/scripts/ship_shop_images.py   # assets/ui/ships/<id>.png, the shipyard pictures
 blender -b --factory-startup -P blender/scripts/build_cockpit.py -- [--no-render]
 python blender/scripts/ship_sheets.py                   # ship_<id>_sheet.jpg (4 views + concept), ships_lineup.jpg
 ```

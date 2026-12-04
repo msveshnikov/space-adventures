@@ -332,6 +332,38 @@ static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable,
 	return root
 
 
+## A newer version is out: what is new is on the site; the button gets it (or reloads the web page).
+static func update(ver: String, on_get: Callable, on_later: Callable) -> Control:
+	var root := _modal()
+	var v := root.get_meta("box") as VBoxContainer
+	var ru := Game.lang() == "ru"
+	v.add_child(UiKit.label(("Вышла версия %s" if ru else "Version %s is out") % ver, 30, UiKit.ORANGE))
+	var cur := str(ProjectSettings.get_setting("application/config/version", ""))
+	var what := ""
+	if OS.has_feature("web"):
+		what = "Обновите страницу, чтобы играть в новой версии." if ru else "Reload the page to play the new version."
+	elif OS.get_name() == "Android":
+		what = "Скачайте новый APK и установите его поверх — прогресс сохранится." if ru else "Download the new APK and install it over this one - your progress stays."
+	else:
+		what = "Скачайте новую версию — прогресс хранится на сервере." if ru else "Download the new version - your progress lives on the server."
+	var l := UiKit.label((("У вас %s. " if ru else "You have %s. ") % cur) + what +
+		("
+Без обновления не будет новых кораблей, общих пиратов и всего нового." if ru else
+		"
+Without it you miss the new ships, shared pirates and everything new."), 20, UiKit.TEXT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = UiKit.px(520)
+	v.add_child(l)
+	var h := UiKit.hbox(14)
+	var dl := UiKit.accent_button(("Обновить страницу" if ru else "Reload") if OS.has_feature("web") else ("Скачать" if ru else "Download"), on_get, 24)
+	h.add_child(dl)
+	h.add_child(UiKit.button("Позже" if ru else "Later", on_later, 22))
+	v.add_child(h)
+	root.set_meta("focus", dl)
+	root.set_meta("on_cancel", on_later)
+	return root
+
+
 static func connecting() -> Control:
 	var root := _modal()
 	var v := root.get_meta("box") as VBoxContainer

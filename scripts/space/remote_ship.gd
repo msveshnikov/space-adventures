@@ -79,6 +79,11 @@ func _physics_process(dt: float) -> void:
 
 func take_damage(amount: float, by: Node, at: Vector3, collision := false) -> void:
 	if by is PlayerShip:
+		if not Net.is_wanted(net_id) and _pirates_close():
+			# a stray shot in a fight with pirates around: friendly fire is off, no damage and no crime
+			if World.inst:
+				World.inst.fx.shield_flash(at, radius * 1.4)
+			return
 		Net.send_hit(net_id, amount)
 		World.inst.mark_combat()
 	elif by is AiShip and not (by is NetPirate) and (by as AiShip).faction == "pirate" and amount > 0.0:
@@ -94,3 +99,11 @@ func show_fire(true_from: Vector3, dir: Vector3) -> void:
 	var from := World.inst.to_global_from_true(true_from)
 	World.inst.proj.bolt(from, dir * 1700.0 + velocity, self, 0.0, Color(0.3, 1.0, 0.9))
 	Sfx.play_at("laser_enemy", from, -4.0)
+
+
+## Pirates within 3 km of this pilot: we are fighting them together.
+func _pirates_close() -> bool:
+	for sh in World.inst.ships:
+		if is_instance_valid(sh) and (sh as AiShip).faction == "pirate" and not (sh as Ship).dead and (sh as Node3D).global_position.distance_to(global_position) < 3000.0:
+			return true
+	return false
