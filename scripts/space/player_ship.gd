@@ -24,6 +24,9 @@ var lead_pos := Vector3.ZERO
 var has_lead := false
 var _was_overheated := false
 var auto_input := false                  # autotest drives input directly
+var third_person := false               # the chase camera behind the ship (Game.settings "third_person")
+var _cam_eye := Transform3D()           # the cockpit camera's place
+var _tp_swing := Vector2.ZERO           # the chase camera lags into turns (smoothed yaw, pitch)
 ## The cockpit (and the camera with it) is pitched down a little, so the ship's nose - the reticle, where the lasers
 ## go and where the ship flies - sits higher on the canopy glass instead of on the dashboard edge.
 const AIM_PITCH_DEG := 10.0
@@ -50,7 +53,8 @@ func setup_player() -> void:
 	cam.near = 0.35   # nothing of the cockpit in view is closer than 0.4 m; a larger near = finer depth
 	cam.far = 120000.0
 	cam.fov = 75.0
-	cam.transform = eye_t * Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(AIM_PITCH_DEG)), Vector3.ZERO)
+	_cam_eye = eye_t * Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(AIM_PITCH_DEG)), Vector3.ZERO)
+	cam.transform = _cam_eye
 	add_child(cam)
 	cam.current = true
 	cockpit = (load("res://assets/ships/cockpit_sparrow.gltf") as PackedScene).instantiate()
@@ -165,6 +169,7 @@ func _physics_process(dt: float) -> void:
 	Game.state["hull"] = hull
 	Sfx.set_engine(throttle, cruise > 0.5, true)
 	_tick_shake(dt)
+	_tick_view(dt)
 	if overheated and not _was_overheated:
 		Sfx.play("warning")
 	_was_overheated = overheated
@@ -234,7 +239,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion or e is InputEventScreenDrag:
 		return
-	for a in ["cruise", "target", "missile", "dock", "jump", "pip_shields", "pip_engines", "pip_weapons", "pip_reset"]:
+	for a in ["cruise", "target", "missile", "dock", "jump", "pip_shields", "pip_engines", "pip_weapons", "pip_reset", "view"]:
 		if e.is_action_pressed(a) and Input.is_action_just_pressed(a):
 			match a:
 				"cruise": toggle_cruise()
@@ -245,7 +250,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				"pip_shields": add_pip(0)
 				"pip_engines": add_pip(1)
 				"pip_weapons": add_pip(2)
-				"pip_reset": pips = Vector3(2, 2, 2)
+				"pip_reset": reset_pips()
+				"view": toggle_view()
 
 
 ## Where the ship's nose is on the screen (the reticle).
@@ -253,6 +259,11 @@ func reticle_screen() -> Vector2:
 	if cam == null or not cam.is_inside_tree():
 		return get_viewport().get_visible_rect().size * 0.5
 	return cam.unproject_position(cam.global_position + forward() * 1000.0)
+
+
+func reset_pips() -> void:
+	pips = Vector3(2, 2, 2)
+	Sfx.play("ui_click")
 
 
 func add_pip(i: int) -> void:
@@ -459,6 +470,32 @@ func _tick_shake(dt: float) -> void:
 	cam.h_offset = randf_range(-s, s)
 	cam.v_offset = randf_range(-s, s)
 	set_cockpit_alarm(World.inst.in_combat() or hull < max_hull * 0.3)
+
+
+## Cockpit <-> camera behind the ship. The choice is a setting, so it stays across jumps and restarts.
+func toggle_view() -> void:
+	Game.settings["third_person"] = not bool(Game.settings.get("third_person", false))
+	Game.save_settings()
+	Sfx.play("ui_click")
+
+
+## Outside: the ship's own model is shown and the camera rides behind and above it, swinging a little into turns
+## and pulling back on the cruise drive. It aims at a point far ahead, so the reticle stays near the centre.
+func _tick_view(dt: float) -> void:
+	var want := bool(Game.settings.get("third_person", false))
+	if want != third_person:
+		third_person = want
+		model.visible = want
+		cockpit.visible = not want
+		_tp_swing = Vector2.ZERO
+	if not third_person:
+		cam.transform = _cam_eye
+		return
+	var L := float(Game.SHIPS.get(ship_id, {}).get("length", 14.0))
+	_tp_swing = _tp_swing.lerp(Vector2(input_vec.y, input_vec.x), 1.0 - exp(-3.0 * dt))
+	var pos := Vector3(-_tp_swing.x * L * 0.22, L * 0.38 - _tp_swing.y * L * 0.1, L * (1.35 + 0.35 * cruise))
+	var look := Vector3(0.0, L * 0.12, -L * 6.0)
+	cam.transform = Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
 
 
 # ------------------------------------------------------------------ docking computer, spin assist, launch

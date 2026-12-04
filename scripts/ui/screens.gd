@@ -118,9 +118,9 @@ static func settings(on_back: Callable) -> Control:
 		left.add_child(h)
 		if first == null:
 			first = s
-	for k in (["invert_y", "aim_assist"] if Game.is_tv else ["invert_y", "gyro", "aim_assist"]):
+	for k in (["invert_y", "aim_assist", "third_person"] if Game.is_tv else ["invert_y", "gyro", "aim_assist", "third_person"]):
 		var cb := CheckButton.new()
-		cb.text = Game.t({"invert_y": "invert", "gyro": "gyro", "aim_assist": "aim_assist"}[k])
+		cb.text = Game.t({"invert_y": "invert", "gyro": "gyro", "aim_assist": "aim_assist", "third_person": "third_person"}[k])
 		cb.button_pressed = bool(Game.settings.get(k, false))
 		cb.add_theme_font_size_override("font_size", UiKit.px(20))
 		var key2: String = k
@@ -165,9 +165,9 @@ static func settings(on_back: Callable) -> Control:
 		v.add_child(ph)
 	elif not (Game.is_mobile() or Game.use_touch()):
 		var help := UiKit.label(("Управление: мышь — поворот (виртуальный джойстик от центра), W/S — газ, A/D — крен, стрелки — тангаж/рыскание, " +
-			"ЛКМ/Пробел — огонь, ПКМ/R — ракета, T — цель, J — маршевый, H — прыжок, M — карта, F — стыковка, 1/2/3 — энергия в щиты/двигатели/оружие, Esc — пауза.") if ru else
+			"ЛКМ/Пробел — огонь, ПКМ/R — ракета, T — цель, J — маршевый, H — прыжок, M — карта, F — стыковка, 1/2/3 — энергия в щиты/двигатели/оружие, 4 — поровну, V — вид из кабины / сзади, Esc — пауза.") if ru else
 			("Controls: mouse steers (virtual stick from the centre), W/S throttle, A/D roll, arrows pitch/yaw, LMB/Space fire, RMB/R missile, " +
-			"T target, J cruise, H jump, M map, F dock, 1/2/3 power to shields/engines/weapons, Esc pause."), 15, UiKit.DIM)
+			"T target, J cruise, H jump, M map, F dock, 1/2/3 power to shields/engines/weapons, 4 even, V cockpit / outside view, Esc pause."), 15, UiKit.DIM)
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		help.custom_minimum_size.x = UiKit.px(620)
 		v.add_child(help)

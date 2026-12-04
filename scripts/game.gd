@@ -620,6 +620,7 @@ func _build_input_map() -> void:
 	_key("pip_weapons", [KEY_3], [JOY_BUTTON_DPAD_RIGHT])
 	_key("pip_reset", [KEY_4], [JOY_BUTTON_RIGHT_STICK])
 	_key("free_look", [KEY_C], [])
+	_key("view", [KEY_V], [])
 	# Godot's own ui_accept / ui_cancel know only keys: A presses the focused button, B goes back
 	_key("ui_accept", [], [JOY_BUTTON_A])
 	_key("ui_cancel", [], [JOY_BUTTON_B])
@@ -690,7 +691,7 @@ const STR := {
 	"music": ["Музыка", "Music"], "sfx": ["Звуки", "Sound"], "sensitivity": ["Чувствительность", "Sensitivity"],
 	"invert": ["Инверсия по вертикали", "Invert vertical"], "gyro": ["Доводка наклоном (гироскоп)", "Gyro fine aim"],
 	"quality": ["Графика", "Graphics"], "language": ["Язык", "Language"], "touch": ["Экранное управление", "Touch controls"],
-	"aim_assist": ["Помощь в прицеливании", "Aim assist"], "skip_tutorial": ["Пропустить обучение", "Skip tutorial"],
+	"aim_assist": ["Помощь в прицеливании", "Aim assist"], "third_person": ["Камера за кораблём (V)", "Camera behind the ship (V)"], "skip_tutorial": ["Пропустить обучение", "Skip tutorial"],
 	"economy": ["Экономика", "Economy"], "security": ["Безопасность", "Security"], "last_prices": ["Последние известные цены", "Last known prices"],
 	"no_prices": ["Цены неизвестны — побывайте там или купите сводку", "Prices unknown - visit or buy a digest"],
 	"distance": ["Расстояние", "Distance"], "ly": ["св. лет", "ly"], "rank_combat": ["Боевой рейтинг", "Combat rank"],

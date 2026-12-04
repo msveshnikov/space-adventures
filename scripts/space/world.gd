@@ -13,7 +13,8 @@ signal jump_state(state: String, t: float)   # "charging"/"tunnel"/"cancel"
 
 const RECENTER := 3000.0
 const FAR_LIMIT := 70000.0
-const MASS_STATION := 9000.0
+const MASS_STATION := 9000.0     # the cruise drive drops inside this (that is how you arrive at a station)
+const MASS_STATION_JUMP := 5000.0   # the hyperdrive only needs you clear of the station's traffic
 const ENEMY_LOCK := 4000.0
 
 static var inst: World
@@ -399,10 +400,10 @@ func mark_combat() -> void:
 	_combat = 12.0
 
 
-func mass_lock() -> String:
+func mass_lock(for_jump := false) -> String:
 	for st in stations:
-		if st.global_position.distance_to(player.global_position) < MASS_STATION:
-			return "station"
+		if st.global_position.distance_to(player.global_position) < (MASS_STATION_JUMP if for_jump else MASS_STATION):
+			return "station_jump" if for_jump else "station"
 	var pt := true_pos(player)
 	for p in planets:
 		if p.true_pos.distance_to(pt) < p.radius * 1.6:
@@ -795,7 +796,7 @@ func can_jump(target: int) -> String:
 		return Game.t("out_of_range")
 	if float(Game.state.get("fuel_ly", 0.0)) < d - 0.01:
 		return _t("no_fuel")
-	var ml := mass_lock()
+	var ml := mass_lock(true)
 	if ml != "":
 		return _t("mass_" + ml)
 	return ""
@@ -817,7 +818,7 @@ func start_jump(target: int) -> bool:
 func _tick_jump(dt: float) -> void:
 	if jump_charge < 0.0:
 		return
-	var ml := mass_lock()
+	var ml := mass_lock(true)
 	if ml != "":
 		jump_charge = -1.0
 		Game.notify(_t("mass_" + ml), "warn")
@@ -1339,6 +1340,7 @@ const TXT := {
 	"interdict": ["Вас выдернули из маршевого режима!", "Interdicted - cruise dropped!"],
 	"no_target": ["Выберите систему на карте", "Pick a system on the map"], "no_fuel": ["Не хватает топлива", "Not enough fuel"],
 	"mass_station": ["Слишком близко к станции — отлетите на 9 км", "Too close to the station - move 9 km away"],
+	"mass_station_jump": ["Слишком близко к станции для прыжка — отлетите на 5 км", "Too close to the station to jump - move 5 km away"],
 	"mass_planet": ["Гравитация планеты мешает прыжку", "Planet gravity blocks the jump"],
 	"mass_enemy": ["Рядом враги — сначала оторвитесь", "Enemies nearby - get clear first"],
 	"charging": ["Зарядка гипердвигателя: %s", "Charging hyperdrive: %s"], "arrived": ["Прибытие: %s", "Arrived: %s"],

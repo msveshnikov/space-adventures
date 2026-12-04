@@ -309,6 +309,26 @@ func _fit_screens(cam: Camera3D) -> void:
 		sv.render_target_update_mode = SubViewport.UPDATE_ONCE   # only while the HUD is drawn (not docked)
 
 
+## The camera behind the ship: shields/hull/energy + power, radar, speed/heat/missiles in three dark panels at the
+## bottom centre (between the touch stick and the fire button on phones).
+func _draw_flat_gauges(vp: Vector2, p: PlayerShip) -> void:
+	var h := clampf(vp.y * 0.17, 90.0, 190.0)
+	var ws: Array[float] = [h * 2.3, h * 1.7, h * 2.3]
+	var gap := h * 0.08
+	var x: float = (vp.x - (ws[0] + ws[1] + ws[2] + gap * 2.0)) * 0.5
+	var y := vp.y - h - maxf(10.0, UiKit.safe_insets(self).w)
+	var names := ["SCREEN_left", "SCREEN_radar", "SCREEN_right"]
+	for i in 3:
+		var r := Rect2(x, y, ws[i], h)
+		draw.draw_rect(r, Color(0.01, 0.045, 0.06, 0.72))
+		draw.draw_rect(r, Color(UiKit.TEAL, 0.35), false, 1.5)
+		match names[i]:
+			"SCREEN_left": _draw_left(r.grow(-6.0), p)
+			"SCREEN_radar": _draw_radar(r.grow(-4.0), p)
+			"SCREEN_right": _draw_right(r.grow(-6.0), p)
+		x += ws[i] + gap
+
+
 func _draw_screen(nm: String, cv: Control) -> void:
 	var r := Rect2(Vector2.ZERO, cv.size)
 	cv.draw_rect(r, Color(0.01, 0.045, 0.06))
@@ -529,8 +549,12 @@ func _draw_hud() -> void:
 			var br := Rect2(c.x - 150, c.y + 92, 300, 12)
 			UiKit.bar(draw, br, float(sc["frac"]), Oddities.COL, 20)
 			_text(Vector2(c.x - 150, c.y + 84), ("Сканирование: %s  %d%%" if Game.lang() == "ru" else "Scanning: %s  %d%%") % [sc["name"], int(float(sc["frac"]) * 100.0)], 16, Oddities.COL)
-	# --- cockpit screens (drawn into their own viewports, shown on the console meshes)
-	_fit_screens(cam)
+	# --- cockpit screens (drawn into their own viewports, shown on the console meshes); outside there is no
+	# cockpit, so the same three gauges are drawn flat along the bottom of the screen
+	if p.third_person:
+		_draw_flat_gauges(vp, p)
+	else:
+		_fit_screens(cam)
 	# --- jump charge
 	if _jump_frac >= 0.0:
 		var r := Rect2(vp.x * 0.35, vp.y * 0.55, vp.x * 0.3, 14)
