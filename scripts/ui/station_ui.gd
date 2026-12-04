@@ -536,8 +536,11 @@ func _shipyard() -> void:
 	var slots := int(Game.stat("missile_slots"))
 	var have := int(Game.state.get("missiles", 0))
 	var mp := int(Game.economy["services"]["missile_cr"])
-	content.add_child(_row([Game.t("missiles"), "%d / %d" % [have, slots], UiKit.money(mp),
-		_small("+1", func(): _buy_missile(mp), have < slots and int(Game.state["cash"]) >= mp)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+	var fill := mini(slots - have, int(Game.state["cash"]) / maxi(mp, 1))
+	var mb := UiKit.hbox(8)
+	mb.add_child(_small("+1", func(): _buy_missile(mp), have < slots and int(Game.state["cash"]) >= mp))
+	mb.add_child(_small(("Все (+%d)" if ru else "Fill (+%d)") % maxi(fill, 0), func(): _buy_missile(mp, fill), fill > 1))
+	content.add_child(_row([Game.t("missiles"), "%d / %d" % [have, slots], UiKit.money(mp), mb], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
 	if slots == 0:
 		content.add_child(_note("Сначала купите ракетную подвеску." if ru else "Buy a missile rack first.", 16, UiKit.DIM))
 
@@ -557,8 +560,40 @@ func _ships(ru: bool) -> void:
 			break
 	content.add_child(UiKit.label("Корабли" if ru else "Ships", 22, UiKit.ORANGE))
 	content.add_child(_note((("Ваш корабль возьмут в зачёт за %s. " if ru else "Your ship is taken in part exchange for %s. ") % UiKit.money(credit)) + goal, 16, UiKit.TEAL))
-	for id in Game.SHOP_ORDER:
+	for id in _ship_ids():
 		content.add_child(_ship_card(id, cur, credit, ru))
+
+
+## The ships on sale, plus the player's own if the yard no longer sells it (Mule, Wanderer from 0.2.23).
+func _ship_ids() -> Array:
+	var ids: Array = Game.SHOP_ORDER.duplicate()
+	var cur: String = Game.state.get("ship", "sparrow")
+	if not cur in ids:
+		ids.push_front(cur)
+	return ids
+
+
+## "hold 32 t · shield/hull 182/182 · ..." for a ship with the player's upgrades.
+func _ship_line(id: String, ru: bool) -> String:
+	var guns := int(Game.SHIPS[id].get("lasers", 1))
+	var dps := float(Game.SHIPS[id]["laser_dmg"]) * guns * Game.stat("laser_mult")
+	return "%s %d т · %s %d/%d · %s %d · %s %.0f %s · %s %d, %s %.0f · %s %d" % [
+		"трюм" if ru else "hold", int(Game.stat_for(id, "cargo")),
+		"щит/корпус" if ru else "shield/hull", int(Game.stat_for(id, "shield")), int(Game.stat_for(id, "hull")),
+		"скорость" if ru else "speed", int(Game.stat_for(id, "speed")),
+		"прыжок" if ru else "jump", Game.stat_for(id, "jump"), Game.t("ly"),
+		"пушки" if ru else "guns", guns, "залп" if ru else "volley", dps,
+		"ракет" if ru else "missiles", int(Game.stat_for(id, "missile_slots"))]
+
+
+func _price_text(id: String, credit: int, ru: bool) -> String:
+	var net := int(Game.SHOP[id]["price"]) - credit
+	var txt := UiKit.money(int(Game.SHOP[id]["price"]))
+	if net >= 0:
+		txt += ("  (−%s в зачёт = %s)" if ru else "  (-%s exchange = %s)") % [UiKit.money(credit), UiKit.money(net)]
+	else:   # a cheaper ship: the yard pays the difference
+		txt += ("  (вам доплатят %s)" if ru else "  (you get %s back)") % UiKit.money(-net)
+	return txt
 
 
 func _trade_in(id: String) -> int:
@@ -592,31 +627,149 @@ func _ship_card(id: String, cur: String, credit: int, ru: bool) -> Control:
 	var title := Game.name_of(Game.SHIPS[id]) + ("  —  ваш корабль" if mine and ru else ("  -  your ship" if mine else ""))
 	v.add_child(UiKit.label(title, 22, UiKit.ORANGE if mine else UiKit.TEXT))
 	v.add_child(_note(str(sh["role_ru" if ru else "role_en"]), 16, UiKit.DIM))
-	var guns := int(Game.SHIPS[id].get("lasers", 1))
-	var dps := float(Game.SHIPS[id]["laser_dmg"]) * guns * Game.stat("laser_mult")
-	var line := "%s %d т · %s %d/%d · %s %d · %s %.0f %s · %s %d, %s %.0f" % [
-		"трюм" if ru else "hold", int(Game.stat_for(id, "cargo")),
-		"щит/корпус" if ru else "shield/hull", int(Game.stat_for(id, "shield")), int(Game.stat_for(id, "hull")),
-		"скорость" if ru else "speed", int(Game.stat_for(id, "speed")),
-		"прыжок" if ru else "jump", Game.stat_for(id, "jump"), Game.t("ly"),
-		"пушки" if ru else "guns", guns, "залп" if ru else "volley", dps]
+	var line := _ship_line(id, ru)
 	v.add_child(_note(line, 16, UiKit.TEAL))
 	var hb := UiKit.hbox(12)
 	v.add_child(hb)
+	hb.add_child(UiKit.button("Осмотреть 3D" if ru else "Look in 3D", func(): open_ship_look(id), 18, 64))
 	if mine:
 		hb.add_child(UiKit.label(("Сдать в зачёт: %s" if ru else "Part exchange: %s") % UiKit.money(credit), 18, UiKit.DIM))
 	else:
 		var net := int(sh["price"]) - credit
-		var txt := UiKit.money(int(sh["price"]))
-		if net >= 0:
-			txt += ("  (−%s в зачёт = %s)" if ru else "  (-%s exchange = %s)") % [UiKit.money(credit), UiKit.money(net)]
-		else:   # a cheaper ship: the yard pays the difference
-			txt += ("  (вам доплатят %s)" if ru else "  (you get %s back)") % UiKit.money(-net)
-		hb.add_child(UiKit.label(txt, 18, UiKit.ORANGE))
+		hb.add_child(UiKit.label(_price_text(id, credit, ru), 18, UiKit.ORANGE))
 		var why := _ship_blocker(id, net, ru)
 		var b := _small(("Купить" if ru else "Buy") if why == "" else why, func(): _buy_ship(id, net), why == "")
 		hb.add_child(b)
+	# the picture opens the 3D look too
+	tr.mouse_filter = Control.MOUSE_FILTER_STOP
+	tr.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tr.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not _fdrag:
+			open_ship_look.call_deferred(id))
 	return pc
+
+
+# ------------------------------------------------------------------ 3D look at a ship
+var look: Control           # the overlay, while open
+var look_view: ShipViewer
+var _look_id := ""
+var _look_title: Label
+var _look_role: Label
+var _look_line: Label
+var _look_price: Label
+var _look_buy: Button
+
+
+## A full-screen look at a ship from the yard: the real model turning under a nebula sky, drag to turn, wheel / pinch /
+## +- to zoom, ‹ › for the next ship, Buy right there. Esc / B / Back closes it.
+func open_ship_look(id: String) -> void:
+	var ru := Game.lang() == "ru"
+	if look == null or not is_instance_valid(look):
+		look = Control.new()
+		look.name = "ShipLook"
+		look.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(look)
+		look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var bg := ColorRect.new()
+		bg.color = Color(0.0, 0.01, 0.02, 1.0)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		look.add_child(bg)
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var m := MarginContainer.new()
+		var ins := UiKit.safe_insets(self)
+		for side in ["left", "top", "right", "bottom"]:
+			m.add_theme_constant_override("margin_" + side, UiKit.px(14))
+		m.add_theme_constant_override("margin_left", UiKit.px(14) + int(ins.x))
+		m.add_theme_constant_override("margin_right", UiKit.px(14) + int(ins.z))
+		look.add_child(m)
+		m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var v := UiKit.vbox(6)
+		m.add_child(v)
+		var top := UiKit.hbox(12)
+		v.add_child(top)
+		_look_title = UiKit.label("", 28, UiKit.ORANGE)
+		_look_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(_look_title)
+		top.add_child(UiKit.button("✕  " + ("Закрыть" if ru else "Close"), close_ship_look, 20, 120))
+		_look_role = UiKit.label("", 18, UiKit.DIM)
+		v.add_child(_look_role)
+		look_view = ShipViewer.new()
+		look_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		look_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(look_view)
+		_look_line = UiKit.label("", 17, UiKit.TEAL)
+		_look_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(_look_line)
+		var bot := UiKit.hbox(10)
+		v.add_child(bot)
+		bot.add_child(UiKit.button("‹", func(): _look_step(-1), 26, 64))
+		bot.add_child(UiKit.button("−", func(): look_view.zoom(1.15), 26, 56))
+		bot.add_child(UiKit.button("+", func(): look_view.zoom(1.0 / 1.15), 26, 56))
+		_look_price = UiKit.label("", 19, UiKit.ORANGE)
+		_look_price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_look_price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bot.add_child(_look_price)
+		_look_buy = UiKit.accent_button("Купить" if ru else "Buy", _look_buy_pressed, 22)
+		bot.add_child(_look_buy)
+		bot.add_child(UiKit.button("›", func(): _look_step(1), 26, 64))
+		v.add_child(UiKit.label("Тяните, чтобы повернуть · колесо или щипок — приближение" if ru else
+			"Drag to turn · wheel or pinch to zoom", 14, UiKit.DIM))
+	look.visible = true
+	_look_show(id)
+	if _look_buy.visible and not _look_buy.disabled:
+		_look_buy.grab_focus()
+	else:
+		(look.find_children("*", "Button", true, false)[0] as Button).grab_focus()
+
+
+func _look_show(id: String) -> void:
+	var ru := Game.lang() == "ru"
+	_look_id = id
+	var cur: String = Game.state.get("ship", "sparrow")
+	var credit := _trade_in(cur)
+	_look_title.text = Game.name_of(Game.SHIPS[id]) + ("  —  ваш корабль" if id == cur and ru else ("  -  your ship" if id == cur else ""))
+	_look_role.text = str(Game.SHOP[id]["role_ru" if ru else "role_en"])
+	_look_line.text = _ship_line(id, ru)
+	look_view.show_ship(id)
+	if id == cur:
+		_look_price.text = ("Сдать в зачёт: %s" if ru else "Part exchange: %s") % UiKit.money(credit)
+		_look_buy.visible = false
+	else:
+		var net := int(Game.SHOP[id]["price"]) - credit
+		_look_price.text = _price_text(id, credit, ru)
+		var why := _ship_blocker(id, net, ru)
+		_look_buy.visible = true
+		_look_buy.text = ("Купить" if ru else "Buy") if why == "" else why
+		_look_buy.disabled = why != ""
+
+
+func _look_step(d: int) -> void:
+	var ids := _ship_ids()
+	_look_show(ids[posmod(ids.find(_look_id) + d, ids.size())])
+
+
+func _look_buy_pressed() -> void:
+	var net := int(Game.SHOP[_look_id]["price"]) - _trade_in(Game.state.get("ship", "sparrow"))
+	if _ship_blocker(_look_id, net, Game.lang() == "ru") != "":
+		return
+	_buy_ship(_look_id, net)
+	_look_show(_look_id)
+	show_tab(tab)
+
+
+func close_ship_look() -> void:
+	if look and is_instance_valid(look):
+		look.queue_free()
+	look = null
+	look_view = null
+	show_tab(tab)
+	focus_default()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if look and is_instance_valid(look) and visible and (e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or e.is_action_pressed("back")):
+		get_viewport().set_input_as_handled()
+		close_ship_look()
 
 
 func _ship_blocker(id: String, net: int, ru: bool) -> String:
@@ -666,9 +819,12 @@ func _buy_upgrade(id: String, price: int) -> void:
 	Game.save_game()
 
 
-func _buy_missile(price: int) -> void:
-	Game.add_cash(-price)
-	Game.state["missiles"] = int(Game.state.get("missiles", 0)) + 1
+func _buy_missile(price: int, n := 1) -> void:
+	n = mini(n, int(Game.stat("missile_slots")) - int(Game.state.get("missiles", 0)))
+	if n <= 0 or int(Game.state["cash"]) < price * n:
+		return
+	Game.add_cash(-price * n)
+	Game.state["missiles"] = int(Game.state.get("missiles", 0)) + n
 	World.inst.player.missiles = int(Game.state["missiles"])
 	Sfx.play("ui_buy")
 
@@ -719,30 +875,139 @@ func _digest(c: int) -> void:
 
 
 # ------------------------------------------------------------------ bank
+## Two balance cards (cash on board / in the bank), what a capture would cost right now, and two panels to move money.
 func _bank() -> void:
 	var ru := Game.lang() == "ru"
-	content.add_child(UiKit.label(Game.t("bank"), 26, UiKit.ORANGE))
-	content.add_child(_note(("Галактический банк: деньги на счёте не теряются в плену (выкуп — 30% всех денег, минимум 500 кр).") if ru else
-		"Galactic bank: money in the bank is safe if you are captured (ransom is 30% of all money, at least 500 cr).", 17, UiKit.DIM))
-	var w := [300, 280]
-	content.add_child(_row([Game.t("cash"), UiKit.money(int(Game.state["cash"]))], w, [UiKit.TEXT, UiKit.TEAL]))
-	content.add_child(_row([Game.t("bank"), UiKit.money(int(Game.state["bank"]))], w, [UiKit.TEXT, UiKit.TEAL]))
-	var h := UiKit.hbox(8)
-	for amt in [1000, 10000]:
-		h.add_child(_small("%s %d" % [Game.t("deposit"), amt], func(): _move(amt), int(Game.state["cash"]) >= amt))
-	h.add_child(_small(Game.t("deposit") + " " + Game.t("all"), func(): _move(int(Game.state["cash"])), int(Game.state["cash"]) > 0))
+	var cash := int(Game.state["cash"])
+	var bank := int(Game.state["bank"])
+	content.add_child(_tab_title("Галактический банк" if ru else "Galactic bank",
+		"Пираты забирают выкуп с наличных на борту. Деньги на счёте в сохранности, снять их можно на любой станции." if ru else
+		"Pirates take their ransom from the cash on board. Money in the bank is safe and can be drawn at any station."))
+	var h := UiKit.hbox(12)
+	h.add_child(_big_card("Наличные на борту" if ru else "Cash on board", UiKit.money(cash), UiKit.TEAL,
+		"в плену заберут 30 %" if ru else "30% goes to pirates if captured"))
+	h.add_child(_big_card("На счёте" if ru else "In the bank", UiKit.money(bank), UiKit.GREEN,
+		"в сохранности" if ru else "safe"))
 	content.add_child(h)
-	var h2 := UiKit.hbox(8)
-	for amt in [1000, 10000]:
-		h2.add_child(_small("%s %d" % [Game.t("withdraw"), amt], func(): _move(-amt), int(Game.state["bank"]) >= amt))
-	h2.add_child(_small(Game.t("withdraw") + " " + Game.t("all"), func(): _move(-int(Game.state["bank"])), int(Game.state["bank"]) > 0))
-	content.add_child(h2)
+	var total := cash + bank
+	var share := Control.new()
+	share.custom_minimum_size = Vector2(0, UiKit.px(10))
+	var frac := float(bank) / float(total) if total > 0 else 0.0
+	share.draw.connect(func():
+		share.draw_rect(Rect2(Vector2.ZERO, share.size), Color(UiKit.TEAL, 0.55))
+		share.draw_rect(Rect2(Vector2(share.size.x * (1.0 - frac), 0), Vector2(share.size.x * frac, share.size.y)), Color(UiKit.GREEN, 0.8)))
+	content.add_child(share)
+	var r := Game.ransom_now()
+	var risk := ("Всего %s. Если пираты возьмут вас в плен сейчас, выкуп составит %s." if ru else
+		"Total %s. If pirates captured you now, the ransom would be %s.") % [UiKit.money(total), UiKit.money(r)]
+	content.add_child(_note(risk, 17, UiKit.RED if r > 2000 else UiKit.DIM))
+	var acts := UiKit.hbox(12)
+	acts.add_child(_money_panel("Положить на счёт" if ru else "Deposit", cash, 1, ru))
+	acts.add_child(_money_panel("Снять со счёта" if ru else "Withdraw", bank, -1, ru))
+	content.add_child(acts)
+	content.add_child(_note("Совет: перед вылетом в дикий космос положите деньги на счёт, на покупки снимайте сколько нужно." if ru else
+		"Tip: bank your money before a trip into wild space, draw what you need for shopping.", 15, UiKit.DIM))
+
+
+func _money_panel(title: String, have: int, dir: int, ru: bool) -> Control:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(UiKit.GREEN if dir > 0 else UiKit.TEAL, 0.45), 1))
+	var v := UiKit.vbox(8)
+	pc.add_child(v)
+	v.add_child(UiKit.label(title, 20, UiKit.GREEN if dir > 0 else UiKit.TEAL))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", UiKit.px(8))
+	g.add_theme_constant_override("v_separation", UiKit.px(8))
+	v.add_child(g)
+	for amt in [1000, 10000, 100000]:
+		var b := _small(UiKit.money(amt), func(): _move(amt * dir), have >= amt)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(b)
+	var all := _small(("Всё (%s)" if ru else "All (%s)") % UiKit.money(have), func(): _move(have * dir), have > 0)
+	all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_child(all)
+	return pc
 
 
 func _move(v: int) -> void:
 	Game.state["cash"] = int(Game.state["cash"]) - v
 	Game.state["bank"] = int(Game.state["bank"]) + v
 	Game.money_changed.emit()
+	Sfx.play("ui_buy")
+
+
+## A tab heading with a one-line explanation under it.
+func _tab_title(title: String, sub: String) -> Control:
+	var v := UiKit.vbox(2)
+	v.add_child(UiKit.label(title, 26, UiKit.ORANGE))
+	if sub != "":
+		v.add_child(_note(sub, 16, UiKit.DIM))
+	return v
+
+
+## A card with a caption, one big value and a small line under it.
+func _big_card(caption: String, value: String, col: Color, sub := "") -> Control:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(col, 0.45), 1))
+	var v := UiKit.vbox(0)
+	pc.add_child(v)
+	v.add_child(UiKit.label(caption, 15, UiKit.DIM))
+	v.add_child(UiKit.label(value, 30, col))
+	if sub != "":
+		v.add_child(UiKit.label(sub, 14, UiKit.DIM))
+	return pc
+
+
+## A small stat tile for the flow of numbers: value on top, caption under it.
+func _stat_tile(value: String, caption: String, col: Color = UiKit.TEAL) -> Control:
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size = Vector2(UiKit.px(140), 0)
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.07, 0.1, 0.8), Color(UiKit.TEAL, 0.2), 1))
+	var v := UiKit.vbox(0)
+	pc.add_child(v)
+	v.add_child(UiKit.label(value, 24, col))
+	v.add_child(UiKit.label(caption, 14, UiKit.DIM))
+	return pc
+
+
+## Combat or trade rank: its name, a bar to the next rank and how much is left.
+func _rank_card(kind: String, ru: bool) -> Control:
+	var rp := Game.rank_progress(kind)
+	var combat := kind == "combat"
+	var col := UiKit.ORANGE if combat else UiKit.TEAL
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(col, 0.5), 1))
+	var v := UiKit.vbox(4)
+	pc.add_child(v)
+	v.add_child(UiKit.label(Game.t("rank_combat" if combat else "rank_trade"), 15, UiKit.DIM))
+	v.add_child(UiKit.label(Game.combat_rank() if combat else Game.trade_rank(), 26, col))
+	var nxt := int(rp[3])
+	var frac := 1.0 if nxt < 0 else clampf(float(int(rp[1]) - int(rp[2])) / float(maxi(1, nxt - int(rp[2]))), 0.0, 1.0)
+	var bar := Control.new()
+	bar.custom_minimum_size = Vector2(0, UiKit.px(12))
+	bar.draw.connect(func(): UiKit.bar(bar, Rect2(Vector2.ZERO, bar.size), frac, col, 16))
+	v.add_child(bar)
+	var left := nxt - int(rp[1])
+	var txt := ""
+	if nxt < 0:
+		txt = "Высший ранг" if ru else "Top rank"
+	elif combat:
+		var word := "пиратов"
+		if left % 100 < 11 or left % 100 > 14:
+			if left % 10 == 1:
+				word = "пират"
+			elif left % 10 in [2, 3, 4]:
+				word = "пирата"
+		txt = ("Ещё %d %s до «%s»" % [left, word, str(rp[4])]) if ru else ("%d more pirate%s to %s" % [left, "" if left == 1 else "s", str(rp[4])])
+	else:
+		txt = ("Ещё %s прибыли до «%s»" if ru else "%s more profit to %s") % [UiKit.money(left), str(rp[4])]
+	v.add_child(UiKit.label(txt, 15, UiKit.TEXT))
+	return pc
+
 
 
 # ------------------------------------------------------------------ jobs (Contracts)
@@ -838,47 +1103,109 @@ func _note(text: String, size: int = 16, col: Color = UiKit.DIM) -> Label:
 
 
 # ------------------------------------------------------------------ bounties & ranks
+## Police portrait and heading, the two ranks with progress, the pilot's numbers as tiles, the price on pirates' heads
+## by zone, and the galaxy leaderboard.
 func _bounties() -> void:
 	var ru := Game.lang() == "ru"
-	content.add_child(UiKit.label(Game.t("bounties"), 26, UiKit.ORANGE))
-	var w := [300, 280]
-	content.add_child(_row([Game.t("rank_combat"), Game.combat_rank()], w, [UiKit.TEXT, UiKit.TEAL]))
-	content.add_child(_row([Game.t("rank_trade"), Game.trade_rank()], w, [UiKit.TEXT, UiKit.TEAL]))
-	content.add_child(_row(["Сбито пиратов" if ru else "Pirates destroyed", str(Game.state.get("kills", 0))], w, [UiKit.TEXT, UiKit.TEAL]))
-	content.add_child(_row(["Заданий выполнено" if ru else "Jobs done", str(Game.state.get("jobs_done", 0))], w, [UiKit.TEXT, UiKit.TEAL]))
-	content.add_child(_row(["Награды получено" if ru else "Bounties collected", UiKit.money(int(Game.state.get("bounty_total", 0)))], w, [UiKit.TEXT, UiKit.GREEN]))
-	if int(Game.state.get("pending_bounty", 0)) > 0:
-		content.add_child(_row(["Награды к получению" if ru else "Bounties to collect", UiKit.money(int(Game.state["pending_bounty"]))], w, [UiKit.TEXT, UiKit.ORANGE]))
-	content.add_child(_row(["Прибыль от торговли" if ru else "Trade profit", UiKit.money(int(Game.state.get("trade_profit", 0)))], w, [UiKit.TEXT, UiKit.TEAL]))
-	content.add_child(_row(["Посещено систем" if ru else "Systems visited", "%d / %d" % [Game.state["visited"].size(), Game.galaxy["systems"].size()]], w, [UiKit.TEXT, UiKit.TEAL]))
-	content.add_child(_row(["Попаданий в плен" if ru else "Times captured", str(Game.state.get("deaths", 0))], w, [UiKit.TEXT, UiKit.TEAL]))
-	content.add_child(_note(("Награды за пиратов: «Корыто» 900, «Рейдер» 2200, «Перехватчик» 4500 кр (на окраинах ×1.2, в диком космосе ×1.5). Выплачиваются при стыковке." if ru else
-		"Pirate bounties: Hulk 900, Raider 2200, Interceptor 4500 cr (frontier x1.2, wild x1.5). Paid when you dock."), 16, UiKit.DIM))
-	content.add_child(UiKit.label("Галактические рейтинги" if ru else "Galaxy leaderboard", 26, UiKit.ORANGE))
-	if not Net.online:
-		content.add_child(_note("Нет связи с сервером — рейтинги недоступны." if ru else "Offline - the leaderboard is unavailable.", 18, UiKit.DIM))
-	else:
-		var now := Time.get_ticks_msec() / 1000.0
-		if now - _top_asked > 10.0:
-			_top_asked = now
-			Net.request_top()
-		var h := UiKit.hbox(30)
-		for col in [["kills", "Сбито пиратов" if ru else "Pirates destroyed"], ["profit", "Прибыль от торговли" if ru else "Trade profit"]]:
-			var v := UiKit.vbox(2)
-			v.add_child(UiKit.label(col[1], 20, UiKit.TEAL))
-			var rows: Array = Net.top.get(col[0], [])
-			if rows.is_empty():
-				v.add_child(UiKit.label("—", 18, UiKit.DIM))
-			for i in rows.size():
-				var me: bool = str(rows[i]["name"]) == Net.pilot
-				v.add_child(UiKit.label("%d. %s — %s" % [i + 1, str(rows[i]["name"]), str(rows[i]["v"]) if col[0] == "kills" else UiKit.money(int(rows[i]["v"]))],
-					18, UiKit.ORANGE if me else UiKit.TEXT))
-			h.add_child(v)
-		content.add_child(h)
-		content.add_child(_note(("Пилот: %s · пилотов в галактике: %d · сейчас в игре: %d" if ru else "Pilot: %s · pilots: %d · online now: %d") % [Net.pilot, Net.pilots_total, Net.players_online], 16, UiKit.DIM))
+	var head := UiKit.hbox(14)
 	var tp := TextureRect.new()
 	tp.texture = load("res://assets/ui/portraits/police.jpg")
-	tp.custom_minimum_size = Vector2(UiKit.px(150), UiKit.px(150))
+	tp.custom_minimum_size = Vector2(UiKit.px(96), UiKit.px(96))
 	tp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	content.add_child(tp)
+	tp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	head.add_child(tp)
+	var t := _tab_title(Game.t("bounties"), "Полиция платит за каждого сбитого пирата на любой станции при стыковке. Помощь другому пилоту — половина награды." if ru else
+		"The police pay for every pirate you shoot down, at any station when you dock. Helping another pilot pays half.")
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	content.add_child(head)
+	var pend := int(Game.state.get("pending_bounty", 0))
+	if pend > 0:
+		content.add_child(_big_card("Награды к получению" if ru else "Bounties to collect", UiKit.money(pend), UiKit.ORANGE,
+			"выплатят при следующей стыковке" if ru else "paid at your next docking"))
+	var ranks := UiKit.hbox(12)
+	ranks.add_child(_rank_card("combat", ru))
+	ranks.add_child(_rank_card("trade", ru))
+	content.add_child(ranks)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", UiKit.px(8))
+	flow.add_theme_constant_override("v_separation", UiKit.px(8))
+	flow.add_child(_stat_tile(str(Game.state.get("kills", 0)), "сбито пиратов" if ru else "pirates destroyed", UiKit.ORANGE))
+	flow.add_child(_stat_tile(UiKit.money(int(Game.state.get("bounty_total", 0))), "получено наград" if ru else "bounties collected", UiKit.GREEN))
+	flow.add_child(_stat_tile(str(Game.state.get("jobs_done", 0)), "заданий выполнено" if ru else "jobs done"))
+	flow.add_child(_stat_tile(UiKit.money(int(Game.state.get("trade_profit", 0))), "прибыль от торговли" if ru else "trade profit"))
+	flow.add_child(_stat_tile("%d / %d" % [Game.state["visited"].size(), Game.galaxy["systems"].size()], "систем посещено" if ru else "systems visited"))
+	flow.add_child(_stat_tile(str(Game.state.get("deaths", 0)), "раз в плену" if ru else "times captured", UiKit.DIM))
+	content.add_child(flow)
+	# the price on a pirate's head, by zone
+	content.add_child(UiKit.label("Цена за голову" if ru else "Price on their heads", 22, UiKit.ORANGE))
+	var bt: Dictionary = Game.economy.get("bounty", {})
+	var mult: Dictionary = bt.get("security_mult", {"0": 1.0, "1": 1.2, "2": 1.5})
+	var tbl := PanelContainer.new()
+	tbl.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.07, 0.1, 0.8), Color(UiKit.TEAL, 0.25), 1))
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", UiKit.px(18))
+	g.add_theme_constant_override("v_separation", UiKit.px(4))
+	tbl.add_child(g)
+	var heads := ["Пират" if ru else "Pirate", "Центр" if ru else "Core", ("Окраины ×%s" if ru else "Frontier x%s") % str(mult.get("1", 1.2)),
+		("Дикий космос ×%s" if ru else "Wild space x%s") % str(mult.get("2", 1.5))]
+	for k in heads.size():
+		var l := UiKit.label(heads[k], 15, UiKit.DIM)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if k == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+		g.add_child(l)
+	for id in ["pirate_hulk", "pirate_raider", "pirate_interceptor"]:
+		g.add_child(UiKit.label(Game.name_of(Game.SHIPS[id]), 18, UiKit.TEXT))
+		for z in ["0", "1", "2"]:
+			var l := UiKit.label(UiKit.money(int(float(bt.get(id, 0)) * float(mult.get(z, 1.0)))), 18, UiKit.GREEN if z == "2" else UiKit.TEAL)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			g.add_child(l)
+	content.add_child(tbl)
+	content.add_child(_note("Асы из заданий и пираты-главари стоят дороже." if ru else "Aces from jobs and pirate leaders are worth more.", 15, UiKit.DIM))
+	# galaxy leaderboard
+	content.add_child(UiKit.label("Галактические рейтинги" if ru else "Galaxy leaderboard", 22, UiKit.ORANGE))
+	if not Net.online:
+		content.add_child(_note("Нет связи с сервером — рейтинги недоступны." if ru else "Offline - the leaderboard is unavailable.", 17, UiKit.DIM))
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _top_asked > 10.0:
+		_top_asked = now
+		Net.request_top()
+	var lb := UiKit.hbox(12)
+	lb.add_child(_board("kills", "Сбито пиратов" if ru else "Pirates destroyed", ru))
+	lb.add_child(_board("profit", "Прибыль от торговли" if ru else "Trade profit", ru))
+	content.add_child(lb)
+	content.add_child(_note(("Вы — %s · пилотов в галактике: %d · сейчас в игре: %d" if ru else "You are %s · pilots: %d · online now: %d") %
+		[Net.pilot, Net.pilots_total, Net.players_online], 15, UiKit.DIM))
+
+
+const MEDALS := [Color(1.0, 0.8, 0.25), Color(0.8, 0.85, 0.9), Color(0.85, 0.55, 0.3)]
+
+
+## One leaderboard column: place, pilot, value (right-aligned); the player's own line in orange.
+func _board(key: String, title: String, ru: bool) -> Control:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.07, 0.1, 0.8), Color(UiKit.TEAL, 0.3), 1))
+	var v := UiKit.vbox(3)
+	pc.add_child(v)
+	v.add_child(UiKit.label(title, 18, UiKit.TEAL))
+	var rows: Array = Net.top.get(key, [])
+	if rows.is_empty():
+		v.add_child(UiKit.label("—", 17, UiKit.DIM))
+	for i in rows.size():
+		var me: bool = str(rows[i]["name"]) == Net.pilot
+		var h := UiKit.hbox(8)
+		var n := UiKit.label("%d" % (i + 1), 17, MEDALS[i] if i < 3 else UiKit.DIM)
+		n.custom_minimum_size.x = UiKit.px(26)
+		h.add_child(n)
+		var nm := UiKit.label(str(rows[i]["name"]) + (("  (вы)" if ru else "  (you)") if me else ""), 17, UiKit.ORANGE if me else UiKit.TEXT)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.clip_text = true
+		h.add_child(nm)
+		var val := UiKit.label(str(rows[i]["v"]) if key == "kills" else UiKit.money(int(rows[i]["v"])), 17, UiKit.ORANGE if me else UiKit.GREEN)
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		h.add_child(val)
+		v.add_child(h)
+	return pc

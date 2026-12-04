@@ -963,8 +963,9 @@ func _marta_errand() -> void:
 	Game.cargo_changed.emit()
 
 
-## The ship market: buy the Falcon and the Corvette (the player's ship node is rebuilt with their guns), the hold
-## blocks a smaller ship, other pilots see the new model, then back to the Sparrow for the rest of the test.
+## The ship market: buy the Falcon and the Titan (the player's ship node is rebuilt with their guns), the 3D look,
+## the missile fabricator, slower pirate shields, the hold blocks a smaller ship, other pilots see the new model,
+## then back to the Sparrow for the rest of the test.
 func _ship_shop() -> void:
 	say("ship shop")
 	w().load_system(0, "docked")
@@ -981,34 +982,71 @@ func _ship_shop() -> void:
 	su._buy_ship("falcon", net)
 	await wait(0.3)
 	check(str(Game.state["ship"]) == "falcon" and int(Game.state["cash"]) == cash0 - net, "buy the Falcon (part exchange)")
-	check(p().ship_id == "falcon" and p().lasers.size() == 2 and p().cam.current, "the player flies the Falcon: two cannons, own camera")
-	check(is_equal_approx(p().max_shield, roundf(Game.upgrade_value("shields") * 1.5)), "Falcon shield x1.5")
+	check(p().ship_id == "falcon" and p().lasers.size() == 4 and p().cam.current, "the player flies the Falcon: four cannons, own camera")
+	check(is_equal_approx(p().max_shield, roundf(Game.upgrade_value("shields") * 1.6)), "Falcon shield x1.6")
 	main.launch()
 	await wait(2.5)
 	var bolts0: int = w().proj._bolts.size()
 	p().fire_lasers(p().forward())
-	check(w().proj._bolts.size() - bolts0 == 2, "Falcon fires two bolts")
+	check(w().proj._bolts.size() - bolts0 == 4, "Falcon fires four bolts")
 	await shot("18b_falcon_flight")
 	w().dock(w().stations[0])
 	main._on_docked(w().docked_at)
 	await wait(0.5)
-	net = int(Game.SHOP["corvette"]["price"]) - su._trade_in("falcon")
-	su._buy_ship("corvette", net)
+	# the 3D look at a ship in the yard
+	su.open_ship_look("titan")
+	await wait(1.0)
+	check(su.look != null and su.look_view.ship != null and su.look_view.ship.ship_id == "titan" and su.look_view.ship.lasers.size() == 6,
+		"the yard shows the Titan in 3D (six guns)")
+	await shot("18f_look_titan")
+	su._look_step(-1)
+	await wait(0.6)
+	check(su._look_id == "corvette" and su.look_view.ship.ship_id == "corvette", "the 3D look steps to the Corvette")
+	await shot("18g_look_corvette")
+	su.close_ship_look()
+	await wait(0.2)
+	check(su.look == null, "the 3D look closes")
+	net = int(Game.SHOP["titan"]["price"]) - su._trade_in("falcon")
+	su._buy_ship("titan", net)
 	await wait(0.3)
-	check(p().ship_id == "corvette" and p().lasers.size() == 3, "Corvette: three cannons")
-	check(int(Game.stat("missile_slots")) == int(Game.upgrade_value("missiles")) + 4, "Corvette: four more missile racks")
+	check(p().ship_id == "titan" and p().lasers.size() == 6, "Titan: six cannons")
+	check(int(Game.stat("missile_slots")) == int(Game.upgrade_value("missiles")) + 18, "Titan: eighteen more missile racks")
+	main.launch()
+	await wait(2.5)
+	p().missiles = 0
+	p().fab_t = Game.ship_mod("missile_fab", 0.0) - 0.3
+	await wait(0.8)
+	check(p().missiles == 1, "the Titan's fabricator builds a missile in flight")
+	w().dock(w().stations[0])
+	main._on_docked(w().docked_at)
+	await wait(0.5)
 	Game.state["cargo"] = {"iron": int(Game.stat("cargo"))}
 	check(su._ship_blocker("falcon", 0, true) != "", "a full hold blocks a smaller ship")
 	Game.state["cargo"] = {}
 	var rs := RemoteShip.new()
 	w().universe.add_child(rs)
-	rs.setup_remote(9999, "Test", "corvette")
-	check(rs.ship_id == "corvette" and rs.lasers.size() == 3, "other pilots see the Corvette model")
+	rs.setup_remote(9999, "Test", "barracuda")
+	check(rs.ship_id == "barracuda" and rs.lasers.size() == 4, "other pilots see the Barracuda model")
 	rs.queue_free()
+	var pir := AiShip.new()
+	pir.process_mode = Node.PROCESS_MODE_DISABLED   # only its systems are ticked here, by hand
+	w().universe.add_child(pir)
+	pir.setup_ship("pirate_raider", "pirate")
+	pir.take_damage(pir.max_shield * 0.5, null, pir.global_position)
+	pir.tick_systems(4.0)
+	check(pir.shield < pir.max_shield * 0.51, "a hit pirate waits 5 s before its shield recharges")
+	pir.tick_systems(1.5)
+	var sh0: float = pir.shield
+	pir.tick_systems(1.0)
+	check(pir.shield - sh0 < pir.max_shield * 0.04, "and then recharges at half the player's rate")
+	pir.queue_free()
+	Game.state["ship"] = "mule"
+	check(su._ship_ids()[0] == "mule" and not "mule" in Game.SHOP_ORDER, "an owner of a retired ship still sees it in the yard")
+	Game.state["ship"] = "titan"
 	main.station_ui.show_tab("shipyard")
 	await wait(0.4)
-	await shot("18c_corvette_owned")
-	net = int(Game.SHOP["sparrow"]["price"]) - su._trade_in("corvette")
+	await shot("18c_titan_owned")
+	net = int(Game.SHOP["sparrow"]["price"]) - su._trade_in("titan")
 	cash0 = int(Game.state["cash"])
 	su._buy_ship("sparrow", net)
 	await wait(0.3)
@@ -1247,6 +1285,27 @@ func _run() -> void:
 	await wait(0.3)
 	await shot("14_ranks")
 	check(_fits_width(main.station_ui.content), "bounties tab: no sideways scrolling")
+	var rp := Game.rank_progress("combat")
+	check(int(rp[3]) > int(rp[1]) and str(rp[4]) != "", "combat rank shows the next rank")
+	# the bank: savings are safe from the ransom
+	var cash_b := int(Game.state["cash"])
+	var bank_b := int(Game.state["bank"])
+	Game.state["cash"] = 20000
+	Game.state["bank"] = 80000
+	check(Game.ransom_now() == 6000, "ransom is 30% of the cash on board, the bank is safe")
+	Game.state["cash"] = 0
+	check(Game.ransom_now() == 500, "empty pockets: the 500 cr minimum comes from the bank")
+	Game.state["cash"] = 20000
+	main.station_ui.show_tab("bank")
+	await wait(0.3)
+	main.station_ui._move(10000)
+	check(int(Game.state["cash"]) == 10000 and int(Game.state["bank"]) == 90000, "deposit moves money to the bank")
+	main.station_ui.show_tab("bank")
+	await wait(0.3)
+	await shot("14b_bank")
+	check(_fits_width(main.station_ui.content), "bank tab: no sideways scrolling")
+	Game.state["cash"] = cash_b
+	Game.state["bank"] = bank_b
 	await _jobs_and_deep()
 	# ---- 9. save / load
 	var cash_s := int(Game.state["cash"])

@@ -70,16 +70,18 @@
 You start docked at Helios Gate. Instructor Marta Kell takes you through five steps: undock, fly to the beacon,
 shoot the training drone, jump to Kordit, sell the machinery. After that the galaxy is yours. You can trade
 (ore from mining systems to industrial ones, machinery back), hunt pirates for bounties paid at any station, and
-buy upgrades at the shipyard.
+buy upgrades at the shipyard. If pirates capture you, they take 30% of the cash on board; money in the bank is safe.
 
 The shipyard also sells ships. Your upgrades move with you, and each ship scales them its own way:
 
-- Mule (90,000 cr): a hauler with a 2.5x hold.
-- Wanderer (160,000): an explorer with +5 ly jump range.
-- Falcon (260,000): a fighter with two cannons.
-- Corvette (650,000): three cannons, with shield and hull doubled.
+- Cobra (60,000 cr): multirole, two cannons, +4 missiles, hold x1.6.
+- Falcon (150,000): heavy fighter, four cannons, +6 missiles, fast.
+- Barracuda (320,000): gunship, a turret and two chin cannons, +10 missiles, armour x2.2.
+- Corvette (600,000): five cannons, +12 missiles and a missile fabricator (one a minute).
+- Titan (1,200,000): flagship, six cannons, +18 missiles, the fabricator makes one every 30 s.
 
-Your current ship counts for 60% of its price. Other pilots see the ship you fly.
+Your current ship counts for 60% of its price. "Look in 3D" (or a tap on the picture) shows any ship turning under
+the stars: drag to turn it, wheel or pinch to zoom. Other pilots see the ship you fly.
 
 | Action | PC | Gamepad | Phone |
 |---|---|---|---|
@@ -211,7 +213,7 @@ Ships and cockpit (task2):
 ```
 python blender/scripts/make_textures.py --only damage   # damage mask + scorch marks
 python blender/scripts/make_textures.py --only cockpit  # worn cockpit metal, orange and grey paint
-blender -b --factory-startup -P blender/scripts/build_ships.py -- [--only sparrow,police,pirate_hulk,pirate_raider,pirate_interceptor,trader,mule,wanderer,falcon,corvette] [--no-render]
+blender -b --factory-startup -P blender/scripts/build_ships.py -- [--only sparrow,police,pirate_hulk,pirate_raider,pirate_interceptor,trader,mule,wanderer,cobra,falcon,barracuda,corvette,titan] [--no-render]
 blender -b --factory-startup -P blender/scripts/ship_shop_images.py   # assets/ui/ships/<id>.png, the shipyard pictures
 blender -b --factory-startup -P blender/scripts/build_cockpit.py -- [--no-render]
 python blender/scripts/ship_sheets.py                   # ship_<id>_sheet.jpg (4 views + concept), ships_lineup.jpg

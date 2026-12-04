@@ -40,10 +40,17 @@ const SHIPS := {
 		"hull": 160.0, "energy": 110.0, "regen": 12.0, "cargo": 50, "lasers": 1, "laser_dmg": 8.5, "missiles": 0, "jump": 10.0, "length": 23.0},
 	"wanderer": {"name_ru": "Странник", "name_en": "Wanderer", "speed": 245.0, "turn": Vector3(70, 45, 110), "shield": 120.0,
 		"hull": 115.0, "energy": 120.0, "regen": 13.0, "cargo": 28, "lasers": 1, "laser_dmg": 9.0, "missiles": 0, "jump": 15.0, "length": 21.0},
-	"falcon": {"name_ru": "Сокол", "name_en": "Falcon", "speed": 265.0, "turn": Vector3(70, 45, 110), "shield": 150.0,
-		"hull": 130.0, "energy": 140.0, "regen": 16.0, "cargo": 12, "lasers": 2, "laser_dmg": 7.0, "missiles": 2, "jump": 10.0, "length": 16.0},
-	"corvette": {"name_ru": "Корвет", "name_en": "Corvette", "speed": 230.0, "turn": Vector3(70, 45, 110), "shield": 200.0,
-		"hull": 200.0, "energy": 170.0, "regen": 18.0, "cargo": 36, "lasers": 3, "laser_dmg": 6.5, "missiles": 4, "jump": 13.0, "length": 30.0},
+	"falcon": {"name_ru": "Сокол", "name_en": "Falcon", "speed": 260.0, "turn": Vector3(70, 45, 110), "shield": 190.0,
+		"hull": 160.0, "energy": 150.0, "regen": 17.0, "cargo": 22, "lasers": 4, "laser_dmg": 5.5, "missiles": 6, "jump": 12.0, "length": 23.0},
+	"corvette": {"name_ru": "Корвет", "name_en": "Corvette", "speed": 230.0, "turn": Vector3(70, 45, 110), "shield": 300.0,
+		"hull": 300.0, "energy": 220.0, "regen": 22.0, "cargo": 48, "lasers": 5, "laser_dmg": 7.0, "missiles": 12, "jump": 15.0, "length": 40.0},
+	# the 0.2.24 ladder: each ship bigger, better armed and with more missile racks than the one before
+	"cobra": {"name_ru": "Кобра", "name_en": "Cobra", "speed": 225.0, "turn": Vector3(70, 45, 110), "shield": 130.0,
+		"hull": 130.0, "energy": 120.0, "regen": 14.0, "cargo": 32, "lasers": 2, "laser_dmg": 7.5, "missiles": 4, "jump": 11.0, "length": 19.0},
+	"barracuda": {"name_ru": "Барракуда", "name_en": "Barracuda", "speed": 220.0, "turn": Vector3(70, 45, 110), "shield": 240.0,
+		"hull": 250.0, "energy": 190.0, "regen": 20.0, "cargo": 36, "lasers": 4, "laser_dmg": 7.0, "missiles": 10, "jump": 13.0, "length": 30.0},
+	"titan": {"name_ru": "Титан", "name_en": "Titan", "speed": 220.0, "turn": Vector3(70, 45, 110), "shield": 400.0,
+		"hull": 400.0, "energy": 280.0, "regen": 26.0, "cargo": 64, "lasers": 6, "laser_dmg": 7.5, "missiles": 18, "jump": 18.0, "length": 46.0},
 	"trader": {"name_ru": "Грузовик", "name_en": "Freighter", "speed": 120.0, "turn": Vector3(20, 15, 30), "shield": 200.0,
 		"hull": 500.0, "energy": 120.0, "regen": 10.0, "cargo": 400, "lasers": 0, "laser_dmg": 0.0, "missiles": 0, "length": 60.0},
 }
@@ -53,18 +60,30 @@ const SHIPS := {
 const SHOP := {
 	"sparrow": {"price": 15000, "mods": {},
 		"role_ru": "Лёгкий универсал, с него все начинают", "role_en": "Light all-rounder, where everyone starts"},
+	"cobra": {"price": 60000, "mods": {"shield": 1.3, "hull": 1.3, "energy": 1.2, "cooling": 1.15, "cargo": 1.6, "turn_mult": 0.95,
+		"jump_add": 1.0, "missile_add": 4}, "role_ru": "Многоцелевой: две пушки, +4 ракеты, трюм ×1.6",
+		"role_en": "Multirole: two cannons, +4 missiles, hold x1.6"},
+	"falcon": {"price": 150000, "mods": {"speed": 1.15, "turn_mult": 1.15, "shield": 1.6, "hull": 1.4, "energy": 1.5, "cooling": 1.35,
+		"cargo": 1.1, "jump_add": 2.0, "missile_add": 6}, "role_ru": "Тяжёлый истребитель: четыре пушки, +6 ракет, быстрый и вёрткий",
+		"role_en": "Heavy fighter: four cannons, +6 missiles, fast and agile"},
+	"barracuda": {"price": 320000, "mods": {"turn_mult": 0.85, "shield": 2.1, "hull": 2.2, "energy": 1.8, "cooling": 1.5,
+		"cargo": 1.8, "jump_add": 3.0, "missile_add": 10}, "role_ru": "Канонерка: турель и четыре пушки, +10 ракет, броня ×2.2",
+		"role_en": "Gunship: a turret and four cannons, +10 missiles, armour x2.2"},
+	"corvette": {"price": 600000, "mods": {"speed": 1.05, "turn_mult": 0.8, "shield": 2.7, "hull": 2.7, "energy": 2.2, "cooling": 1.7,
+		"cargo": 2.4, "jump_add": 5.0, "missile_add": 12, "missile_fab": 60.0},
+		"role_ru": "Корвет: пять пушек, +12 ракет и ракетный завод (1 ракета в минуту)",
+		"role_en": "Corvette: five cannons, +12 missiles and a missile fabricator (1 a minute)"},
+	"titan": {"price": 1200000, "mods": {"turn_mult": 0.7, "shield": 3.5, "hull": 3.5, "energy": 2.8, "cooling": 2.0,
+		"cargo": 3.2, "jump_add": 8.0, "missile_add": 18, "missile_fab": 30.0},
+		"role_ru": "Флагман: шесть пушек, +18 ракет, завод даёт ракету каждые 30 с",
+		"role_en": "Flagship: six cannons, +18 missiles, the fabricator makes one every 30 s"},
+	# sold until 0.2.23: whoever owns one keeps flying it (and can sell it), the yard no longer offers them
 	"mule": {"price": 90000, "mods": {"cargo": 2.5, "hull": 1.6, "shield": 1.25, "speed": 0.85, "turn_mult": 0.75, "energy": 1.1},
 		"role_ru": "Грузовоз: трюм ×2.5, толстый корпус, но неповоротлив", "role_en": "Hauler: hold x2.5, thick hull, but sluggish"},
 	"wanderer": {"price": 160000, "mods": {"jump_add": 5.0, "speed": 1.12, "cargo": 1.4, "shield": 1.2, "hull": 1.15, "energy": 1.2},
 		"role_ru": "Разведчик: прыжок +5 св. лет, быстрый, трюм ×1.4", "role_en": "Explorer: jump +5 ly, fast, hold x1.4"},
-	"falcon": {"price": 260000, "mods": {"speed": 1.2, "turn_mult": 1.3, "shield": 1.5, "hull": 1.3, "energy": 1.4, "cooling": 1.3,
-		"cargo": 0.6, "missile_add": 2}, "role_ru": "Истребитель: две пушки, щит ×1.5, самый вёрткий; трюм мал",
-		"role_en": "Fighter: two cannons, shield x1.5, the most agile; small hold"},
-	"corvette": {"price": 650000, "mods": {"speed": 1.05, "turn_mult": 0.9, "shield": 2.0, "hull": 2.0, "energy": 1.7, "cooling": 1.4,
-		"cargo": 1.8, "jump_add": 3.0, "missile_add": 4}, "role_ru": "Корвет: три пушки, щит и корпус ×2, трюм ×1.8, прыжок +3",
-		"role_en": "Corvette: three cannons, shield and hull x2, hold x1.8, jump +3"},
 }
-const SHOP_ORDER := ["sparrow", "mule", "wanderer", "falcon", "corvette"]
+const SHOP_ORDER := ["sparrow", "cobra", "falcon", "barracuda", "corvette", "titan"]
 const TRADE_IN := 0.6
 
 
@@ -371,24 +390,41 @@ const TRADE_RANKS_RU := ["Нищий", "Торговец-новичок", "Ла�
 const TRADE_RANKS_EN := ["Penniless", "Peddler", "Dealer", "Merchant", "Broker", "Entrepreneur", "Tycoon", "Magnate", "Elite"]
 
 
+const COMBAT_STEPS := [0, 2, 6, 15, 35, 70, 140, 280, 560]          # pirates destroyed
+const TRADE_STEPS := [0, 5000, 20000, 60000, 150000, 400000, 1000000, 2500000, 6000000]   # trade profit, cr
+
+
 func combat_rank() -> String:
-	var k := int(state.get("kills", 0))
-	var steps := [0, 2, 6, 15, 35, 70, 140, 280, 560]
-	var i := 0
-	for j in steps.size():
-		if k >= steps[j]:
-			i = j
-	return (COMBAT_RANKS_RU if lang() == "ru" else COMBAT_RANKS_EN)[i]
+	return (COMBAT_RANKS_RU if lang() == "ru" else COMBAT_RANKS_EN)[int(rank_progress("combat")[0])]
 
 
 func trade_rank() -> String:
-	var p := int(state.get("trade_profit", 0))
-	var steps := [0, 5000, 20000, 60000, 150000, 400000, 1000000, 2500000, 6000000]
+	return (TRADE_RANKS_RU if lang() == "ru" else TRADE_RANKS_EN)[int(rank_progress("trade")[0])]
+
+
+## [rank index, value, threshold of this rank, threshold of the next (-1 at Elite), next rank's name]
+func rank_progress(kind: String) -> Array:
+	var combat := kind == "combat"
+	var v := int(state.get("kills", 0)) if combat else int(state.get("trade_profit", 0))
+	var steps: Array = COMBAT_STEPS if combat else TRADE_STEPS
 	var i := 0
 	for j in steps.size():
-		if p >= steps[j]:
+		if v >= int(steps[j]):
 			i = j
-	return (TRADE_RANKS_RU if lang() == "ru" else TRADE_RANKS_EN)[i]
+	var names: Array = (COMBAT_RANKS_RU if lang() == "ru" else COMBAT_RANKS_EN) if combat else (TRADE_RANKS_RU if lang() == "ru" else TRADE_RANKS_EN)
+	var top := i >= steps.size() - 1
+	return [i, v, int(steps[i]), -1 if top else int(steps[i + 1]), "" if top else str(names[i + 1])]
+
+
+## What the pirates would take if they caught the player now: a share of the cash on board (at least the minimum,
+## which comes out of the bank if the pockets are empty). Money in the bank is otherwise safe.
+func ransom_now() -> int:
+	var d: Dictionary = economy.get("defeat", {})
+	var cash := int(state.get("cash", 0))
+	var total := cash + int(state.get("bank", 0))
+	if total <= 0:
+		return 0
+	return mini(total, maxi(int(cash * float(d.get("ransom_share", 0.3))), int(d.get("ransom_min", 500))))
 
 
 # ------------------------------------------------------------------ save / load

@@ -123,6 +123,22 @@ func undock_from(st: Station) -> void:
 
 
 # ------------------------------------------------------------------ main loop
+var fab_t := 0.0   # missile fabricator (Corvette, Titan): seconds into the current missile
+
+
+## The big ships make their own missiles in flight, one every `missile_fab` seconds, up to the racks' size.
+func _tick_fab(dt: float) -> void:
+	var period := Game.ship_mod("missile_fab", 0.0)
+	if period <= 0.0 or missiles >= int(Game.stat("missile_slots")):
+		fab_t = 0.0
+		return
+	fab_t += dt
+	if fab_t >= period:
+		fab_t = 0.0
+		missiles += 1
+		Game.notify(("Завод собрал ракету: %d" if Game.lang() == "ru" else "Fabricator built a missile: %d") % missiles, "info")
+
+
 func _physics_process(dt: float) -> void:
 	if dead:
 		return
@@ -143,6 +159,7 @@ func _physics_process(dt: float) -> void:
 	_tick_cruise(dt)
 	_aim_and_fire(dt)
 	tick_systems(dt)
+	_tick_fab(dt)
 	fly(dt, input_vec.x, input_vec.y, input_vec.z, throttle_target)
 	Game.state["missiles"] = missiles
 	Game.state["hull"] = hull

@@ -206,7 +206,9 @@ func tick_systems(dt: float) -> void:
 	energy = minf(max_energy, energy + regen * dt)
 	_shield_regen_delay -= dt
 	if shield < max_shield and _shield_regen_delay <= 0.0 and energy > 1.0:
-		var add := minf(max_shield * 0.05 * sys * dt, max_shield - shield)
+		# pirates recharge at half the rate: a fight is not reset each time one circles round (0.2.24)
+		var rate := 0.025 if faction == "pirate" else 0.05
+		var add := minf(max_shield * rate * sys * dt, max_shield - shield)
 		shield += add
 		energy -= add * 0.4
 	var cool := 0.22 * (float(Game.stat("cooling")) if self is PlayerShip else 1.0) / wep
@@ -276,7 +278,7 @@ func take_damage(amount: float, by: Node, at: Vector3, collision := false) -> vo
 		last_attacked_ms = Time.get_ticks_msec()
 		if by is PlayerShip:
 			player_dmg += amount
-	_shield_regen_delay = 2.5
+	_shield_regen_delay = 5.0 if faction == "pirate" else 2.5
 	_hit_flash = 0.2
 	if shield > 0.0:
 		var s := minf(shield, amount)

@@ -13,7 +13,8 @@ import lib_space as S
 import lib_render as R
 import build_ships as B
 
-PLAYER_SHIPS = ["sparrow", "mule", "wanderer", "falcon", "corvette"]
+PLAYER_SHIPS = ["sparrow", "cobra", "falcon", "barracuda", "corvette", "titan"]
+MARGIN = {"barracuda": 1.08, "corvette": 1.12, "titan": 1.12}   # long ships need more room at this angle
 OUT = os.path.join(G.ASSETS, "ui", "ships")
 
 if __name__ == "__main__":
@@ -33,7 +34,7 @@ if __name__ == "__main__":
         for o in root.children_recursive:
             if o.type == "MESH" and o not in lod0:
                 o.hide_render = True
-        cam = R.frame_objects(lod0, yaw=142, pitch=20, lens=50, margin=0.86)
+        cam = R.frame_objects(lod0, yaw=142, pitch=20, lens=50, margin=MARGIN.get(sid, 0.86))
         cam.data.clip_end = 1000
         R.render(os.path.join(OUT, f"{sid}.png"))
     print("DONE")

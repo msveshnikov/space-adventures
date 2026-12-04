@@ -539,11 +539,7 @@ func _on_player_died() -> void:
 	if world.death_cause == "crash":
 		_crashed()
 		return
-	var d: Dictionary = Game.economy.get("defeat", {})
-	var total := int(Game.state["cash"]) + int(Game.state["bank"])
-	var ransom := 0
-	if total > 0:
-		ransom = mini(total, maxi(int(total * float(d.get("ransom_share", 0.3))), int(d.get("ransom_min", 500))))
+	var ransom := Game.ransom_now()   # 30% of the cash on board (0.2.24: the bank keeps savings safe)
 	var from_cash := mini(ransom, int(Game.state["cash"]))
 	Game.state["cash"] = int(Game.state["cash"]) - from_cash
 	Game.state["bank"] = int(Game.state["bank"]) - (ransom - from_cash)
