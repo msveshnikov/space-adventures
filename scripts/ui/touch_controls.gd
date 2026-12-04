@@ -114,8 +114,19 @@ func _press(n: String, down: bool) -> void:
 
 func _process(_dt: float) -> void:
 	if player and is_instance_valid(player):
+		# hidden (desktop, docked) - hands off: _process runs anyway and must not pin the throttle against W / S
+		if not visible:
+			player.touch["stick"] = Vector2.ZERO
+			player.touch["throttle"] = -1.0
+			return
 		player.touch["stick"] = _stick_v
-		player.touch["throttle"] = throttle
+		# the slider sets the throttle only while a finger is on it; otherwise it follows the ship (keyboard, gamepad,
+		# launch, cruise, the pause menu's throttle commands)
+		if _thr_id >= 0:
+			player.touch["throttle"] = throttle
+		else:
+			player.touch["throttle"] = -1.0
+			throttle = player.throttle_target
 		queue_redraw()   # the power pips can change from elsewhere (a new ship, the keyboard)
 
 

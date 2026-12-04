@@ -1197,6 +1197,14 @@ func _run() -> void:
 	check(int(p().pips.x) == 4 and int(p().pips.x + p().pips.y + p().pips.z) == 6, "touch power buttons: shields to 4 (%s)" % str(p().pips))
 	main.touch._press("pip_reset", true)
 	check(p().pips == Vector3(2, 2, 2), "touch power reset")
+	# the throttle slider never pins the throttle unless a finger is on it (hidden on desktop it did: W / S did nothing)
+	var tv0: bool = main.touch.visible
+	for vis in [false, true]:
+		main.touch.visible = vis
+		p().throttle_target = 0.8
+		await wait(0.2)
+		check(float(p().touch["throttle"]) < 0.0 and absf(p().throttle_target - 0.8) < 0.01, "touch slider (shown: %s) leaves the throttle alone (%.2f)" % [vis, p().throttle_target])
+	main.touch.visible = tv0
 	teleport_true(st0_true + out0 * 15000.0, st0_true + out0 * 30000.0)
 	await wait(0.3)
 	check(w().start_jump(1), "jump charge started")
