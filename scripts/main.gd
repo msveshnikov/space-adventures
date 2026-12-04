@@ -43,7 +43,11 @@ func _ready() -> void:
 		return
 	show_title()
 	if Game.arg_value("--pilot") != "":
-		_mp_test(Game.arg_value("--pilot"), Game.arg_value("--mptest", "A"))
+		var role := Game.arg_value("--mptest", "A")
+		if role.begins_with("P"):
+			_mp_pirates(Game.arg_value("--pilot"), role)
+		else:
+			_mp_test(Game.arg_value("--pilot"), role)
 
 
 ## Two-client check against the live server: `-- --fresh --pilot=Name --mptest=A` and `... --mptest=B`.
@@ -82,6 +86,72 @@ func _mp_test(pilot: String, role: String) -> void:
 	_save(out + "mp_%s.png" % role)
 	print("MPTEST %s online=%s id=%d remotes=%d hull=%d shield=%d wanted=%s pilots=%d" % [role, Net.online, Net.my_id,
 		world.remotes.size(), int(p.hull), int(p.shield), str(Game.state.get("wanted", false)), Net.players_online])
+	await _wait(2.0)
+	get_tree().quit()
+
+
+## Shared pirates with two clients: `--mptest=PA` (starts first) and `--mptest=PB` 4 s later, same pilot spot.
+## A calls a pirate gang on itself; B flies 600 m away, sees copies of A's pirates and shoots them down. Both are kept
+## alive. Checks: B sees the copies, B rolls no gang of its own, A gets B's hits, the kills reach B (bounty), pirates
+## that switch to B hurt B.
+func _mp_pirates(pilot: String, role: String) -> void:
+	await get_tree().process_frame
+	await _connect_then_play(pilot)
+	await _wait(1.0)
+	launch()
+	mouse_flight = false
+	await _wait(3.0 if role == "PA" else 1.0)
+	var p := world.player
+	var st := world.stations[0]
+	p.autopilot = ""
+	var base := world.true_pos(st) + Vector3(0, 900, 14000)
+	var me := base + (Vector3.ZERO if role == "PA" else Vector3(600, 0, 0))
+	var b0 := int(Game.state.get("pending_bounty", 0))
+	var k0 := int(Game.state.get("kills", 0))
+	var max_seen := 0
+	var b_rolled := false
+	for i in 450:
+		p.global_position = world.to_global_from_true(me)
+		p.velocity = Vector3.ZERO
+		p.throttle = 0.0
+		p.hull = p.max_hull
+		p.shield = p.max_shield
+		if role == "PA" and i == 20:
+			world.spawn_pirates(false, me + Vector3(0, 0, -2500))
+		if role == "PA":
+			for s in world.ships:
+				if is_instance_valid(s) and (s as AiShip).hunt is RemoteShip:
+					b_rolled = true      # here: a pirate turned on the other pilot
+		if role == "PB":
+			max_seen = maxi(max_seen, world.npcs.size())
+			for s in world.ships:
+				if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is NetPirate):
+					b_rolled = true
+			var best: Node3D = null
+			for k in world.npcs:
+				var np = world.npcs[k]
+				if is_instance_valid(np) and (best == null or (np as Node3D).global_position.distance_to(p.global_position) < best.global_position.distance_to(p.global_position)):
+					best = np
+			if best and i > 60 and i % 3 == 0:
+				var aim := (Ship.lead_point(p.global_position, p.velocity, best, 1700.0) - p.global_position).normalized()
+				p.global_basis = Basis.looking_at(aim, Vector3.UP)
+				p.target = best
+				p.heat = 0.0
+				p.energy = p.max_energy
+				p.fire_lasers(aim)
+		if i == 150:
+			Game.state["mp_probe"] = "rolls=%s shared_near=%d pirates_near=%d" % [str(world._rolls_pirates()),
+				world.shared_pirates_near(world.SHARE_NEAR), world.pirates_near(world.SHARE_NEAR)]
+		if i == 200:
+			_save(ProjectSettings.globalize_path("res://renders/game/") + "mp_pirates_%s.png" % role)
+		await _wait(0.1)
+	var own := 0
+	for s in world.ships:
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is NetPirate):
+			own += 1
+	print("MPPIRATES %s id=%d online=%s own_pirates=%d copies_seen=%d b_rolled=%s kills=+%d bounty=+%d stats=%s %s" % [role,
+		Net.my_id, Net.online, own, max_seen, str(b_rolled), int(Game.state.get("kills", 0)) - k0,
+		int(Game.state.get("pending_bounty", 0)) - b0, str(world.net_stats), str(Game.state.get("mp_probe", ""))])
 	await _wait(2.0)
 	get_tree().quit()
 

@@ -2,6 +2,9 @@ extends Node
 ## Autoload "Net": the shared galaxy (server/relay.js at wss://severance.lol/space-ws).
 ## Account = pilot name + secret device key (user://account.json); progress lives on the server; a room per star
 ## system; ship state 5 times a second; PvP hits, the law (wanted pilots), shared prices and the leaderboard.
+## Shared pirates: the game that spawned them simulates them and sends them to the room (npc), the others show copies
+## and send their hits to the owner (npchit), pirates' hits on other pilots go to them (phit), the owner reports the
+## kill with the killer and helpers (npcdie); a pirate attack sends an SOS to everybody online (distress).
 ## Without a server the game simply stays single-player.
 ## Overrides: desktop `-- --server=ws://127.0.0.1:8092`, web `?server=...`, `--offline`.
 
@@ -14,6 +17,11 @@ signal player_state(id: int, m: Dictionary)
 signal player_fire(id: int, m: Dictionary)
 signal got_hit(from_id: int, dmg: float, from_name: String)
 signal top_changed
+signal npc_state(owner: int, list: Array)
+signal npc_fire(owner: int, m: Dictionary)
+signal npc_hit(from_id: int, n: int, dmg: float)
+signal npc_died(owner: int, m: Dictionary)
+signal pirate_hit(from_id: int, n: int, dmg: float)
 
 const DEFAULT_SERVER := "wss://severance.lol/space-ws"
 var ACCOUNT := "user://account.json"
@@ -36,6 +44,7 @@ var _pending_name := ""
 var _sys := -1
 var _send_t := 0.0
 var _fire_t := 0.0
+var _npc_t := 0.0
 var _first := false
 var upload_local := false   # "new game": the fresh local state replaces the server profile
 
@@ -135,6 +144,7 @@ func _process(dt: float) -> void:
 			_connect()
 	_send_t -= dt
 	_fire_t -= dt
+	_npc_t -= dt
 
 
 func _send(m: Dictionary) -> void:
@@ -211,6 +221,26 @@ func _on_message(m: Dictionary) -> void:
 			Game.notify(("Награда за преступника %s: %d кр" if Game.lang() == "ru" else "Bounty for %s: %d cr") % [str(m.get("victim", "")), int(m.get("cr", 0))], "good")
 		"killfeed":
 			Game.notify(("%s сбил %s" if Game.lang() == "ru" else "%s shot down %s") % [str(m.get("killer", "")), str(m.get("victim", ""))], "info")
+		"npc":
+			npc_state.emit(int(m["id"]), m.get("l", []))
+		"npcfire":
+			npc_fire.emit(int(m["id"]), m)
+		"npchit":
+			npc_hit.emit(int(m["from"]), int(m["n"]), float(m["dmg"]))
+		"npcdie":
+			npc_died.emit(int(m["id"]), m)
+		"phit":
+			pirate_hit.emit(int(m["from"]), int(m["n"]), float(m["dmg"]))
+		"distress":
+			if int(m.get("id", -1)) != my_id:
+				var here := int(m.get("sys", -1)) == _sys
+				var who := str(m.get("name", ""))
+				if Game.lang() == "ru":
+					Game.notify(("SOS: на %s напали пираты — здесь, в этой системе!" % who) if here else
+						("SOS: на %s напали пираты в системе %s" % [who, Game.sys_name(int(m["sys"]))]), "warn")
+				else:
+					Game.notify(("SOS: %s is under pirate attack - here, in this system!" % who) if here else
+						("SOS: %s is under pirate attack in %s" % [who, Game.sys_name(int(m["sys"]))]), "warn")
 		"price":
 			Game.market_offsets["%d:%s" % [int(m["sys"]), str(m["good"])]] = float(m["off"])
 		"top":
@@ -270,6 +300,42 @@ func send_hit(to: int, dmg: float) -> void:
 func send_died(by: int) -> void:
 	if online:
 		_send({"t": "died", "by": by})
+
+
+## Our pirates near us, 5 times a second: [[n, ship, ace, px, py, pz, qx, qy, qz, qw, vx, vy, vz, sh, hu, msh, mhu], ...]
+func send_npcs(l: Array) -> void:
+	if not online or _npc_t > 0.0:
+		return
+	_npc_t = 0.2
+	_send({"t": "npc", "l": l})
+
+
+func send_npc_fire(n: int, true_pos: Vector3, dir: Vector3) -> void:
+	if online:
+		_send({"t": "npcfire", "n": n, "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
+			"d": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001), snappedf(dir.z, 0.001)]})
+
+
+## We hit pirate `n` of pilot `owner`; the owner applies the damage.
+func send_npc_hit(owner: int, n: int, dmg: float) -> void:
+	if online:
+		_send({"t": "npchit", "to": owner, "n": n, "dmg": snappedf(dmg, 0.1)})
+
+
+## Our pirate `n` hit pilot `to`.
+func send_pirate_hit(to: int, n: int, dmg: float) -> void:
+	if online:
+		_send({"t": "phit", "to": to, "n": n, "dmg": snappedf(dmg, 0.1)})
+
+
+func send_npc_die(n: int, by: int, assist: Array, bounty: int, ace: String) -> void:
+	if online:
+		_send({"t": "npcdie", "n": n, "by": by, "assist": assist, "bounty": bounty, "ace": ace})
+
+
+func send_distress(sys: int) -> void:
+	if online:
+		_send({"t": "distress", "sys": sys})
 
 
 func trade(sys: int, good: String, q: int, sell: bool, stock: int) -> void:

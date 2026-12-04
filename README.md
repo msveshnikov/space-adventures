@@ -118,12 +118,21 @@ crime too. Being shot down clears the record, and shooting a wanted pilot down p
 one pilot's trades move prices for everyone, and prices recover with a 15-minute half-life. The leaderboards
 (pirates destroyed, trade profit) are on the station's Bounties tab.
 
+Pirates are shared. The game that spawned a gang flies it and sends it to the system 5 times a second. Other pilots
+there see copies: they can target and shoot them, their hits go to the owner, and pirates sometimes turn on whoever
+is shooting them. The pilot who shoots a pirate down gets the bounty, and anyone who did a quarter of its strength
+gets half. Gangs don't multiply. If another pilot's pirates are within 20 km, no gang of your own comes. Pilots within
+15 km roll random pirates once for the group (the lowest id does it), and that gang is one ship bigger. There are at
+most 8 pirates within 20 km. Job pirates (a hunted ace, ambushes) still come, and they are shared too. A pirate attack
+sends an SOS to everyone online.
+
 Server: `server/relay.js` (Node 22+, `ws`, built-in `node:sqlite`). To deploy it, run `bash server/deploy.sh`.
 It runs as the systemd service `space-relay` on 127.0.0.1:8092 behind nginx at `wss://severance.lol/space-ws`,
 and keeps its data in `~/space-relay/data`. For debugging, use `-- --server=ws://127.0.0.1:8092` or `--offline`.
 To check with two clients, run `godot --path . -- --fresh --pilot=TestA --mptest=A` and, 4 s later,
 `... --pilot=TestB --mptest=B`. B shoots A, so A's shield drops and B becomes wanted. The test writes
-`renders/game/mp_*.png`. Delete the test accounts afterwards. Test modes (`--autotest`, `--shots`, `--pilot`)
+`renders/game/mp_*.png`. For shared pirates, use `--mptest=PA` and, 4 s later, `--mptest=PB`: A calls a gang on
+itself, and B sees the copies, shoots them down and gets the bounty. Delete the test accounts afterwards. Test modes (`--autotest`, `--shots`, `--pilot`)
 save to `user://save_test.json`.
 
 ## Godot

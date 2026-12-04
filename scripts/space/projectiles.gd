@@ -122,7 +122,10 @@ func _physics_process(dt: float) -> void:
 		if not res.is_empty():
 			var col: Object = res["collider"]
 			var pos: Vector3 = res["position"]
-			if col is Ship:
+			if col is Ship and float(b["dmg"]) <= 0.0:
+				# another pilot's shot (or a shared pirate's): only a flash here, its damage arrives over the net
+				World.inst.fx.shield_flash(pos, (col as Ship).radius * 1.4)
+			elif col is Ship:
 				var own: Object = b["owner"] if is_instance_valid(b["owner"]) else null   # the shooter may be dead by now
 				if own is PlayerShip:
 					player_hits += 1

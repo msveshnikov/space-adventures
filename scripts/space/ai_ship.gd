@@ -20,6 +20,9 @@ var _avoid := Vector3.ZERO
 var _drone_t := 0.0
 var _home := Vector3.ZERO
 var _think := 0.0
+var net_n := -1                 # shared pirates: our number for this pirate in the room (-1 = not sent yet)
+var net_dmg: Dictionary = {}    # shared pirates: damage done by other pilots, net id -> hp
+var _nf_t := 0.0
 
 
 func setup_ship(id: String, fac: String) -> void:
@@ -128,7 +131,11 @@ func _physics_process(dt: float) -> void:
 				thr = 0.4
 		"hunt":
 			if hunt == null or not is_instance_valid(hunt) or (hunt is Ship and (hunt as Ship).dead) or (hunt is PlayerShip and w.docked_at != null):
-				mode = "flee"
+				var prey := _other_prey() if faction == "pirate" else null
+				if prey:
+					set_hunt(prey)
+				else:
+					mode = "flee"
 			else:
 				if hull < max_hull * float(beh.get("flee_hull", 0.2)) and faction == "pirate":
 					mode = "flee"
@@ -222,7 +229,7 @@ func _nearest_faction(fac: String, r: float) -> Node3D:
 	var best: Node3D = null
 	var bd := r
 	for s in World.inst.ships:
-		if is_instance_valid(s) and (s as AiShip).faction == fac and not (s as Ship).dead:
+		if is_instance_valid(s) and (s as AiShip).faction == fac and not (s as Ship).dead and not (s is NetPirate):
 			var d := (s as Node3D).global_position.distance_to(global_position)
 			if d < bd:
 				bd = d
@@ -276,6 +283,7 @@ func _attack(t: Node3D, dt: float) -> Array:
 
 
 func _try_fire(t: Node3D, dt: float) -> void:
+	_nf_t -= dt
 	if not is_instance_valid(t):
 		return
 	var dist := global_position.distance_to(t.global_position)
@@ -293,9 +301,28 @@ func _try_fire(t: Node3D, dt: float) -> void:
 		var dir := to_lead.rotated(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized(), randf_range(-err, err))
 		if ship_id == "pirate_hulk":
 			dir = to_lead.rotated(Vector3.UP, randf_range(-err, err) * 2.0)
-		fire_lasers(dir)
+		if fire_lasers(dir) and net_n >= 0 and Net.online and _nf_t <= 0.0:
+			_nf_t = 0.25
+			Net.send_npc_fire(net_n, World.inst.true_pos(lasers[0]) if not lasers.is_empty() else World.inst.true_pos(self), dir)
 	if bool(beh.get("uses_missiles", false)) and missiles > 0 and dist < 2500.0 and ang < 12.0 and randf() < dt * 0.12:
 		fire_missile(t)
+
+
+## A pirate whose prey docked, died or left looks for another: our pilot if it is flying, else another pilot in
+## the system (shared pirates) within 6 km.
+func _other_prey() -> Node3D:
+	var w := World.inst
+	if hunt != w.player and is_instance_valid(w.player) and not w.player.dead and w.docked_at == null:
+		return w.player
+	var best: Node3D = null
+	var bd := 6000.0
+	for r in w.remotes.values():
+		if is_instance_valid(r) and r != hunt and not (r as Ship).dead:
+			var d := (r as Node3D).global_position.distance_to(global_position)
+			if d < bd:
+				bd = d
+				best = r
+	return best
 
 
 func _avoidance(desired: Vector3, dt: float) -> Vector3:

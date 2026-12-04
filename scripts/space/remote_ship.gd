@@ -81,6 +81,11 @@ func take_damage(amount: float, by: Node, at: Vector3, collision := false) -> vo
 	if by is PlayerShip:
 		Net.send_hit(net_id, amount)
 		World.inst.mark_combat()
+	elif by is AiShip and not (by is NetPirate) and (by as AiShip).faction == "pirate" and amount > 0.0:
+		# one of our pirates hit this pilot (shared pirates): they take the damage in their game
+		Net.send_pirate_hit(net_id, (by as AiShip).net_n, amount)
+		last_attacker = by
+		last_attacked_ms = Time.get_ticks_msec()
 	if World.inst:
 		World.inst.fx.shield_flash(at, radius * 1.4)
 

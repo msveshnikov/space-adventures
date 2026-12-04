@@ -4,7 +4,8 @@
 // it to everyone else in the same system. It also keeps accounts (pilot name + secret device key, unique names),
 // server-side progress, shared market prices (sales push a price down for everyone, it drifts back to normal),
 // PvP law (attacking a lawful pilot in a core/frontier system makes you wanted, with a bounty) and the global
-// leaderboard (pirate kills, trade profit).
+// leaderboard (pirate kills, trade profit). Pirates are shared: the game that spawned them simulates them and the
+// others in the system see copies, can shoot them and earn the bounty (messages npc*, phit, distress).
 //
 //   PORT=8092 HOST=127.0.0.1 node relay.js
 //   clients connect to wss://severance.lol/space-ws
@@ -173,7 +174,7 @@ wss.on('connection', (ws, req) => {
     rate: {}, since: Date.now(), country: header(req, 'x-country-code'), countryName: header(req, 'x-country-name'),
     visitor: visitorHash(header(req, 'x-real-ip') || req.socket.remoteAddress || ''), ua: header(req, 'user-agent'),
     os: '?', version: '', fresh: false, systems: [], ships: [], maxOnline: 1, hits: 0, kills: 0, deaths: 0,
-    crimes: 0, trades: 0 };
+    crimes: 0, trades: 0, coop: 0, lastDistress: 0 };
   clients.set(c.id, c);
 
   ws.on('message', (raw) => {
@@ -244,6 +245,47 @@ wss.on('connection', (ws, req) => {
         }
         return;
       }
+      // shared pirates: the pilot whose game spawned them simulates them and sends their state to the room;
+      // the others see copies, their hits go back to the owner, the owner reports the kill (and who earned it)
+      case 'npc': {
+        if (c.sys == null || limited(c, 'npc', 8) || !Array.isArray(m.l)) return;
+        toRoom(c.sys, { t: 'npc', id: c.id, l: m.l.slice(0, 16) }, c);
+        return;
+      }
+      case 'npcfire': {
+        if (c.sys == null || limited(c, 'npcfire', 20)) return;
+        toRoom(c.sys, { t: 'npcfire', id: c.id, n: Number(m.n), p: m.p, d: m.d }, c);
+        return;
+      }
+      case 'npchit': {
+        if (c.sys == null || limited(c, 'npchit', 30)) return;
+        const owner = clients.get(Number(m.to));
+        if (!owner || owner.sys !== c.sys) return;
+        c.coop++;
+        send(owner, { t: 'npchit', from: c.id, n: Number(m.n), dmg: Math.max(0, Math.min(Number(m.dmg) || 0, 70)) });
+        return;
+      }
+      case 'phit': {
+        if (c.sys == null || limited(c, 'phit', 40)) return;
+        const target = clients.get(Number(m.to));
+        if (!target || target.sys !== c.sys || target.docked) return;
+        send(target, { t: 'phit', from: c.id, n: Number(m.n), dmg: Math.max(0, Math.min(Number(m.dmg) || 0, 80)) });
+        return;
+      }
+      case 'npcdie': {
+        if (c.sys == null || limited(c, 'npcdie', 10)) return;
+        const assist = Array.isArray(m.assist) ? m.assist.slice(0, 8).map(Number) : [];
+        toRoom(c.sys, { t: 'npcdie', id: c.id, n: Number(m.n), by: Number(m.by), assist,
+          bounty: Math.max(0, Math.min(Math.floor(Number(m.bounty) || 0), 20000)), ace: String(m.ace || '').slice(0, 40) }, c);
+        return;
+      }
+      case 'distress': {
+        const now = Date.now();
+        if (c.sys == null || now - c.lastDistress < 60_000) return;
+        c.lastDistress = now;
+        toAll({ t: 'distress', id: c.id, name: c.name, sys: c.sys });
+        return;
+      }
       case 'trade': {
         if (limited(c, 'trade', 20)) return;
         const sys = Number(m.sys);
@@ -293,7 +335,7 @@ wss.on('connection', (ws, req) => {
       start: new Date(c.since).toISOString(), end: new Date().toISOString(), seconds: Math.round(ms / 1000),
       name: c.name, fresh: c.fresh, country: c.country || '??', countryName: c.countryName, visitor: c.visitor,
       os: c.os, version: c.version, systems: c.systems, ships: c.ships, maxOnline: c.maxOnline, hits: c.hits,
-      kills: c.kills, deaths: c.deaths, crimes: c.crimes, trades: c.trades, code,
+      kills: c.kills, deaths: c.deaths, crimes: c.crimes, trades: c.trades, coop: c.coop, code,
     });
   });
 });

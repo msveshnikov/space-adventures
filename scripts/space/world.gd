@@ -60,6 +60,14 @@ var derelicts: Array = []   # wrecked freighters in deep systems: {key, pos (tru
 var _hunt_t := 0.0          # time in flight in the system of an active hunt job (the ace shows up after a while)
 var _hunt_spawned := false
 var odd: Oddities            # strange things two or more jumps from Helios
+var npcs: Dictionary = {}    # shared pirates of other pilots: "owner:n" -> NetPirate
+var _npc_seq := 0
+var net_stats := {"npc_hit_in": 0, "phit_in": 0, "npc_died_in": 0}   # shared pirates: counters for the two-client test
+var _arrival_due := -1.0     # online, the arrival ambush waits a moment to see the other pilots' pirates first
+
+const SHARE_NEAR := 20000.0  # other pilots' pirates this close count as ours (no new gang of our own)
+const FRIEND_NEAR := 15000.0 # pilots this close fly as one group: only one of them rolls random pirates
+const PIRATE_CAP := 8        # at most this many pirates within SHARE_NEAR, whoever's they are
 
 
 func _init() -> void:
@@ -104,6 +112,11 @@ func _ready() -> void:
 		for p in players:
 			_names[int(p["id"])] = str(p.get("name", "")))
 	Net.player_joined.connect(func(p: Dictionary): _names[int(p["id"])] = str(p.get("name", "")))
+	Net.npc_state.connect(_on_npc_state)
+	Net.npc_fire.connect(_on_npc_fire)
+	Net.npc_hit.connect(_on_npc_hit)
+	Net.npc_died.connect(_on_npc_died)
+	Net.pirate_hit.connect(_on_pirate_hit)
 
 
 # ------------------------------------------------------------------ build / clear
@@ -125,6 +138,8 @@ func clear_system() -> void:
 	nav_target = null
 	tutorial_drone = null
 	remotes.clear()
+	npcs.clear()
+	_arrival_due = -1.0
 	universe.position = Vector3.ZERO
 
 
@@ -217,7 +232,10 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 	if not er.is_empty() and int(er["sys"]) != id:
 		Contracts.errand_fail("ты улетел из системы, поручение отдали другому пилоту" if Game.lang() == "ru" else "you left the system, someone else took the job")
 	if arrive == "jump":
-		_arrival_pirates()
+		if Net.online:
+			_arrival_due = 2.0
+		else:
+			_arrival_pirates()
 		for d in derelicts:
 			Game.notify(_t("distress") % _fmt_km(true_pos(player).distance_to(d["pos"])), "warn")
 		var hj := Contracts.hunt_here(id)
@@ -338,6 +356,7 @@ func _physics_process(dt: float) -> void:
 	if not player.dead:
 		Net.send_state(true_pos(player), player.global_basis.get_rotation_quaternion(), player.velocity, player.shield,
 			player.hull, docked_at != null, player.throttle + player.cruise * 2.0)
+	_share_pirates()
 	_law_t -= dt
 	if _law_t <= 0.0:
 		_law_t = 2.0
@@ -469,6 +488,10 @@ func _arrival_pirates() -> void:
 func _tick_pirates(dt: float) -> void:
 	_pirate_cd -= dt
 	_pirate_t += dt
+	if _arrival_due > 0.0:
+		_arrival_due -= dt
+		if _arrival_due <= 0.0 and shared_pirates_near(SHARE_NEAR) == 0 and friends_near(FRIEND_NEAR) == 0:
+			_arrival_pirates()
 	if _police_due > 0.0:
 		_police_due -= dt
 		if _police_due <= 0.0:
@@ -483,9 +506,9 @@ func _tick_pirates(dt: float) -> void:
 	var pir: Dictionary = sys.get("population", {}).get("pirates", {})
 	var alive := 0
 	for s in ships:
-		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is NetPirate):
 			alive += 1
-	if alive > 0:
+	if alive > 0 or shared_pirates_near(SHARE_NEAR) > 0 or not _rolls_pirates():
 		return
 	var ch := float(pir.get("per_minute_chance", 0.0)) / 12.0
 	for f in fields:
@@ -526,7 +549,13 @@ func spawn_pirates(at_arrival: bool, at := Vector3.INF, job := {}) -> void:
 	if at != Vector3.INF:
 		base = at + Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)).normalized() * 1800.0
 	var k := 0
-	for sid in g["ships"]:
+	var gang: Array = (g["ships"] as Array).duplicate()
+	if job.is_empty() and friends_near(FRIEND_NEAR) > 0:
+		gang.append(gang[gang.size() - 1])     # two pilots together meet one gang, one ship bigger
+	var room := PIRATE_CAP - pirates_near(SHARE_NEAR)
+	if gang.size() > maxi(room, 1):
+		gang.resize(maxi(room, 1))
+	for sid in gang:
 		var ai := spawn_ai_near(str(sid), "pirate", base + Vector3(k * 120.0, k * 40.0, -k * 80.0))
 		ai.basis = Basis.looking_at((true_pos(player) - ai.position).normalized(), Vector3.UP)
 		ai.set_hunt(player)
@@ -549,6 +578,7 @@ func spawn_pirates(at_arrival: bool, at := Vector3.INF, job := {}) -> void:
 		Game.notify(_t("pirates"), "danger")
 	Sfx.play("alarm", -2.0)
 	mark_combat()
+	Net.send_distress(sys_id)
 	var resp = pir.get("police_response_s", null)
 	if resp != null:
 		_police_due = float(resp)
@@ -557,7 +587,7 @@ func spawn_pirates(at_arrival: bool, at := Vector3.INF, job := {}) -> void:
 func _police_arrive() -> void:
 	var pirates := 0
 	for s in ships:
-		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is NetPirate):
 			pirates += 1
 	if pirates == 0:
 		return
@@ -569,6 +599,13 @@ func _police_arrive() -> void:
 
 
 func _on_ai_hit(s: Ship, by: Node) -> void:
+	var a := s as AiShip
+	if a.faction == "pirate" and a.mode == "hunt" and by != a.hunt and randf() < 0.12:
+		# shared pirates: a pirate turns on whoever is shooting it, sometimes
+		if by is RemoteShip and is_instance_valid(by):
+			a.set_hunt(by as Node3D)
+		elif by == player and docked_at == null:
+			a.set_hunt(player)
 	if by == player:
 		mark_combat()
 		var ai := s as AiShip
@@ -583,7 +620,17 @@ func _on_ai_hit(s: Ship, by: Node) -> void:
 func _on_ai_died(s: Ship, killer: Node) -> void:
 	ships.erase(s)
 	var ai := s as AiShip
-	var player_kill := killer == player or (ai.faction == "pirate" and ai.player_dmg >= 0.5 * (ai.max_hull + ai.max_shield))
+	var by_pilot := killer is RemoteShip and is_instance_valid(killer)      # another pilot finished our pirate
+	var player_kill := killer == player or (ai.faction == "pirate" and not by_pilot and ai.player_dmg >= 0.5 * (ai.max_hull + ai.max_shield))
+	if ai.faction == "pirate" and ai.net_n >= 0:
+		_report_kill(ai, (killer as RemoteShip).net_id if by_pilot else (Net.my_id if killer == player else -1))
+	if by_pilot and ai.faction == "pirate":
+		Game.notify(_t("coop_kill") % (killer as RemoteShip).pilot, "info")
+		if ai.player_dmg >= 0.25 * (ai.max_hull + ai.max_shield):
+			Game.state["pending_bounty"] = int(Game.state["pending_bounty"]) + ai.bounty / 2
+			Game.notify(_t("assist") % (ai.bounty / 2), "reward")
+		if ai.has_meta("job"):
+			Contracts.ace_killed(str(ai.get_meta("job")))
 	if player_kill:
 		if ai.faction == "pirate":
 			Game.state["kills"] = int(Game.state["kills"]) + 1
@@ -927,6 +974,7 @@ func _pilot_name(id: int) -> String:
 
 
 func _on_net_left(id: int) -> void:
+	_drop_npcs(id)
 	if id < 0:
 		for k in remotes.keys():
 			if is_instance_valid(remotes[k]):
@@ -953,6 +1001,185 @@ func _on_net_hit(from_id: int, dmg: float, from_name: String) -> void:
 	var r = remotes.get(from_id)
 	player.take_damage(dmg, r if r and is_instance_valid(r) else null, player.global_position + player.forward() * 4.0)
 	mark_combat()
+
+
+# ------------------------------------------------------------------ shared pirates (Net)
+## Pirates near us, whoever's they are.
+func pirates_near(r: float) -> int:
+	var n := 0
+	for s in ships:
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s as Ship).dead \
+				and (s as Node3D).global_position.distance_to(player.global_position) < r:
+			n += 1
+	return n
+
+
+## Other pilots' pirates near us.
+func shared_pirates_near(r: float) -> int:
+	var n := 0
+	for k in npcs:
+		var np: NetPirate = npcs[k]
+		if is_instance_valid(np) and not np.dead and np.global_position.distance_to(player.global_position) < r:
+			n += 1
+	return n
+
+
+## Other pilots flying near us.
+func friends_near(r: float) -> int:
+	var n := 0
+	for rs in remotes.values():
+		if is_instance_valid(rs) and (rs as Node3D).global_position.distance_to(player.global_position) < r:
+			n += 1
+	return n
+
+
+## Pilots flying together roll random pirates once for the group: the one with the lowest net id does it.
+func _rolls_pirates() -> bool:
+	for rs in remotes.values():
+		if is_instance_valid(rs) and (rs as RemoteShip).net_id < Net.my_id \
+				and (rs as Node3D).global_position.distance_to(player.global_position) < FRIEND_NEAR:
+			return false
+	return true
+
+
+## Five times a second: our pirates go to the others in the system; copies nobody updates any more are removed.
+func _share_pirates() -> void:
+	for k in npcs.keys():
+		var np: NetPirate = npcs[k]
+		if not is_instance_valid(np) or np.expired():
+			_remove_npc(k)
+	if not Net.online:
+		return
+	var l: Array = []
+	for s in ships:
+		var ai := s as AiShip
+		if not is_instance_valid(ai) or ai is NetPirate or ai.dead or ai.faction != "pirate":
+			continue
+		if ai.net_n < 0:
+			ai.net_n = _npc_seq
+			_npc_seq += 1
+		var tp := true_pos(ai)
+		var q := ai.global_basis.get_rotation_quaternion()
+		var v := ai.velocity
+		l.append([ai.net_n, ai.ship_id, str(ai.get_meta("ace", "")), snappedf(tp.x, 0.1), snappedf(tp.y, 0.1), snappedf(tp.z, 0.1),
+			snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001),
+			snappedf(v.x, 0.1), snappedf(v.y, 0.1), snappedf(v.z, 0.1), int(ai.shield), int(ai.hull), int(ai.max_shield), int(ai.max_hull)])
+		if l.size() >= 16:
+			break
+	if not l.is_empty() or _npcs_sent:
+		Net.send_npcs(l)     # one empty list after the last one dies or flees, so the others drop their copies
+	_npcs_sent = not l.is_empty()
+
+
+var _npcs_sent := false
+
+
+func _on_npc_state(owner: int, l: Array) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var seen := {}
+	for a in l:
+		if not (a is Array) or (a as Array).size() < 17:
+			continue
+		var key := "%d:%d" % [owner, int(a[0])]
+		seen[key] = true
+		var np: NetPirate = npcs.get(key)
+		if np == null or not is_instance_valid(np):
+			np = NetPirate.new()
+			universe.add_child(np)
+			np.setup_proxy(owner, int(a[0]), str(a[1]), str(a[2]))
+			npcs[key] = np
+			ships.append(np)
+		np.apply_net(a)
+	for k in npcs.keys():
+		if (k as String).begins_with("%d:" % owner) and not seen.has(k):
+			_remove_npc(k)
+
+
+func _remove_npc(k: String) -> void:
+	var np = npcs.get(k)
+	npcs.erase(k)
+	if np != null and is_instance_valid(np):
+		ships.erase(np)
+		(np as Node).queue_free()
+
+
+func _drop_npcs(owner: int) -> void:
+	for k in npcs.keys():
+		if owner < 0 or (k as String).begins_with("%d:" % owner):
+			_remove_npc(k)
+
+
+func _on_npc_fire(owner: int, m: Dictionary) -> void:
+	var np = npcs.get("%d:%d" % [owner, int(m.get("n", -1))])
+	if np != null and is_instance_valid(np):
+		var p: Array = m.get("p", [0, 0, 0])
+		var d: Array = m.get("d", [0, 0, -1])
+		(np as NetPirate).show_fire(Vector3(p[0], p[1], p[2]), Vector3(d[0], d[1], d[2]).normalized())
+
+
+## Another pilot hit one of our pirates.
+func _on_npc_hit(from_id: int, n: int, dmg: float) -> void:
+	for s in ships:
+		var ai := s as AiShip
+		if is_instance_valid(ai) and not (ai is NetPirate) and ai.net_n == n and not ai.dead:
+			net_stats["npc_hit_in"] += 1
+			ai.net_dmg[from_id] = float(ai.net_dmg.get(from_id, 0.0)) + dmg
+			var by = remotes.get(from_id)
+			ai.take_damage(dmg, by if by != null and is_instance_valid(by) else null, ai.global_position + ai.forward() * ai.radius * 0.5)
+			return
+
+
+## One of another pilot's pirates hit us.
+func _on_pirate_hit(from_id: int, n: int, dmg: float) -> void:
+	if player == null or player.dead or docked_at != null:
+		return
+	var np = npcs.get("%d:%d" % [from_id, n])
+	net_stats["phit_in"] += 1
+	player.take_damage(dmg, np if np != null and is_instance_valid(np) else null, player.global_position + player.forward() * 4.0)
+	mark_combat()
+
+
+## Our pirate died: tell the room who shot it down and who helped (a quarter of its strength or more).
+func _report_kill(ai: AiShip, by: int) -> void:
+	var total := ai.max_hull + ai.max_shield
+	var assist: Array = []
+	if by != Net.my_id and ai.player_dmg >= 0.25 * total:
+		assist.append(Net.my_id)
+	for id in ai.net_dmg:
+		if int(id) != by and float(ai.net_dmg[id]) >= 0.25 * total:
+			assist.append(int(id))
+	Net.send_npc_die(ai.net_n, by, assist, ai.bounty, str(ai.get_meta("ace", "")))
+
+
+## Another pilot's pirate died: the copy blows up (with its own cargo containers here); the bounty is ours if we shot
+## it down, half of it if we helped.
+func _on_npc_died(owner: int, m: Dictionary) -> void:
+	var key := "%d:%d" % [owner, int(m.get("n", -1))]
+	var np = npcs.get(key)
+	net_stats["npc_died_in"] += 1
+	var ship_id := "pirate_raider"
+	if np != null and is_instance_valid(np):
+		ship_id = (np as NetPirate).ship_id
+		npcs.erase(key)
+		ships.erase(np)
+		_drop_loot(np as AiShip)
+		(np as NetPirate).die(null)
+	var bounty := int(m.get("bounty", 0))
+	var ace := str(m.get("ace", ""))
+	if int(m.get("by", -1)) == Net.my_id:
+		Game.state["kills"] = int(Game.state["kills"]) + 1
+		var kb: Dictionary = Game.state.get("kills_by", {})
+		kb[ship_id] = int(kb.get(ship_id, 0)) + 1
+		Game.state["kills_by"] = kb
+		Game.state["pending_bounty"] = int(Game.state["pending_bounty"]) + bounty
+		if ace != "":
+			Game.notify(_t("ace_down") % [ace, bounty], "reward")
+		else:
+			Game.notify(_t("bounty") % bounty, "reward")
+	elif Net.my_id in (m.get("assist", []) as Array).map(func(x): return int(x)):
+		Game.state["pending_bounty"] = int(Game.state["pending_bounty"]) + bounty / 2
+		Game.notify(_t("assist") % (bounty / 2), "reward")
 
 
 # ------------------------------------------------------------------ planets, tutorial
@@ -1102,6 +1329,8 @@ const TXT := {
 	"mass_enemy": ["Рядом враги — сначала оторвитесь", "Enemies nearby - get clear first"],
 	"charging": ["Зарядка гипердвигателя: %s", "Charging hyperdrive: %s"], "arrived": ["Прибытие: %s", "Arrived: %s"],
 	"atmo": ["Слишком близко к планете!", "Too close to the planet!"],
+	"assist": ["Помощь в бою: половина награды, %d кр — получите на станции", "Combat assist: half the bounty, %d cr - collect at a station"],
+	"coop_kill": ["%s добил вашего пирата", "%s finished off your pirate"],
 }
 
 
