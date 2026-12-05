@@ -148,6 +148,16 @@ save to `user://save_test.json`.
 
 ## Godot
 
+From the repository root, import the project once after a fresh clone (or after deleting `.godot/`):
+
+```sh
+godot --headless --path . --editor --import
+```
+
+Wait for the import to finish before launching the game or running tests. Godot registers script classes such as `World` and imports assets during this step. If you skip it, you may get `Could not find type "World" in the current scope`.
+
+Run the autotest with graphics enabled (without `--headless`), because it captures screenshots.
+
 ```
 godot --path .                                   # the game
 godot --path . -- --autotest --fresh             # autotest of the whole loop -> renders/game/at_*.png, autotest.log
