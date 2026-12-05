@@ -42,12 +42,14 @@ func _ready() -> void:
 	msg_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	msg_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(msg_box)
+	# system · security · status · pilots: in the top-left corner, cut short (…) before the touch buttons on the right
 	top_label = UiKit.label("", 20, UiKit.TEAL)
-	top_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	top_label.offset_left = -400
-	top_label.offset_right = 400
-	top_label.offset_top = 14
-	top_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	top_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	top_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	top_label.clip_text = true
+	top_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	top_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top_label)
 	_build_tutorial_panel()
 	_build_transmission()
@@ -88,12 +90,21 @@ func _build_tutorial_panel() -> void:
 
 
 ## Off the rounded corners / camera hole of phones (same idea as the station screen margins).
+## The status line sits in the top-left corner and the instructor's panel right under it.
 func _fit_tut_panel() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var ins := UiKit.safe_insets(self)
 	var edge := 16.0 if not (Game.use_touch() or Game.is_tv) else 0.035 * vp.x
-	tut_panel.offset_left = maxf(edge, ins.x)
-	tut_panel.offset_top = maxf(16.0, ins.y)
+	var left := maxf(edge, ins.x)
+	var top := maxf(10.0, ins.y)
+	var lh := top_label.get_combined_minimum_size().y
+	top_label.offset_left = left
+	top_label.offset_top = top
+	top_label.offset_bottom = top + lh
+	# the touch VIEW button starts at 69.5 % of the width
+	top_label.offset_right = (vp.x * 0.68) if Game.use_touch() and not Game.is_tv else (vp.x - left)
+	tut_panel.offset_left = left
+	tut_panel.offset_top = top + lh + 6.0
 
 
 func _build_transmission() -> void:
@@ -232,6 +243,7 @@ func _process(dt: float) -> void:
 			status += "  ·  " + (("пилотов рядом: %d" if Game.lang() == "ru" else "pilots here: %d") % world.remotes.size())
 		top_label.text = "%s  ·  %s%s" % [Game.sys_name(world.sys_id), sec, status]
 	_flash = maxf(0.0, _flash - dt)
+	_fit_tut_panel()   # cheap; follows the touch setting and the window size
 	_tick_tx(dt)
 	draw.queue_redraw()
 

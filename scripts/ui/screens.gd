@@ -222,7 +222,7 @@ static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable,
 
 
 ## Shot down: captured by pirates, or arrested by the Confederation police (arrested = true).
-static func captured(ransom: int, cargo_lost: int, arrested: bool, on_continue: Callable) -> Control:
+static func captured(ransom: int, cargo_lost: int, arrested: bool, ship_lost: String, on_continue: Callable) -> Control:
 	var root := _modal(Color(0.01, 0.03, 0.12, 0.85) if arrested else Color(0.12, 0.01, 0.01, 0.85))
 	root.set_meta("arrested", arrested)
 	var v := root.get_meta("box") as VBoxContainer
@@ -250,7 +250,9 @@ static func captured(ransom: int, cargo_lost: int, arrested: bool, on_continue: 
 	col.add_child(say)
 	col.add_child(UiKit.label("%s: %s" % [Game.t("fine" if arrested else "ransom"), UiKit.money(ransom)], 22, UiKit.ORANGE))
 	col.add_child(UiKit.label("%s: %d %s" % [Game.t("seized_cargo" if arrested else "lost_cargo"), cargo_lost, "т" if ru else "t"], 20, UiKit.TEXT))
-	col.add_child(UiKit.label(Game.t("seized_ship" if arrested else "lost_ship") + (" — новый «Воробей» ждёт на станции" if ru else " - a new Sparrow waits at the station"), 20, UiKit.TEXT))
+	var sname := Game.name_of(Game.SHIPS.get(ship_lost, {}))
+	col.add_child(UiKit.label(Game.t("seized_ship" if arrested else "lost_ship") + (" («%s») — новый «Воробей» ждёт на станции" % sname if ru else " (%s) - a new Sparrow waits at the station" % sname), 20, UiKit.TEXT))
+	col.add_child(UiKit.label("Все улучшения сохранены — они ваши навсегда" if ru else "All your upgrades are kept - they are yours for good", 20, UiKit.GREEN))
 	h.add_child(col)
 	v.add_child(h)
 	var cont := UiKit.accent_button(Game.t("continue"), on_continue, 24)

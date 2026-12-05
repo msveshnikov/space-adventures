@@ -549,9 +549,12 @@ func _on_player_died() -> void:
 	Game.state["cash"] = int(Game.state["cash"]) - from_cash
 	Game.state["bank"] = int(Game.state["bank"]) - (ransom - from_cash)
 	var lost := Game.cargo_used()
+	# the pirates (or the police) take the ship; the upgrades are the pilot's for good, like on a ship bought in the
+	# shipyard, so the next ship gets them all (0.2.28: they used to be lost and the ship kept)
+	var ship_lost := str(Game.state.get("ship", "sparrow"))
+	Game.state["ship"] = "sparrow"
 	Game.state["cargo"] = {}
 	Game.state["paid"] = {}
-	Game.state["upgrades"] = {}
 	Game.state["missiles"] = 0
 	Game.state["hull"] = Game.stat("hull")
 	Game.state["fuel_ly"] = Game.stat("jump")
@@ -560,7 +563,7 @@ func _on_player_died() -> void:
 	Game.save_game()
 	hud.visible = false
 	touch.visible = false
-	_set_overlay(Screens.captured(ransom, lost, world.death_cause == "police", func():
+	_set_overlay(Screens.captured(ransom, lost, world.death_cause == "police", ship_lost, func():
 		_clear_overlay()
 		world.load_system(world.sys_id, "docked", 0)
 		_on_docked(world.docked_at)))

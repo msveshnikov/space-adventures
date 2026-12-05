@@ -1187,6 +1187,9 @@ func _run() -> void:
 	await wait(0.4)
 	check(p().third_person and p().model.visible and not p().cockpit.visible and p().cam.position.z > 5.0, "third-person view: ship shown, camera behind")
 	await shot("06d_third_person")
+	var tl: Rect2 = main.hud.top_label.get_global_rect()
+	var vw: float = main.hud.top_label.get_viewport_rect().size.x
+	check(tl.position.x < vw * 0.06 and (not Game.use_touch() or tl.end.x <= vw * 0.695 + 1.0), "the system line is top-left, clear of the touch buttons (%s)" % str(tl))
 	main.touch._press("view", true)
 	await wait(0.2)
 	check(not p().third_person and not p().model.visible and p().cockpit.visible, "the VIEW button goes back to the cockpit")
@@ -1387,7 +1390,9 @@ func _run() -> void:
 		(btc[-1] as Button).pressed.emit()
 	await wait(1.5)
 	check(w().docked_at != null, "towed to the station after the crash")
-	# ---- 10a. shot down by pirates -> captured
+	# ---- 10a. shot down by pirates -> captured: the ship is lost, the upgrades stay
+	Game.state["ship"] = "falcon"
+	Game.state["upgrades"]["laser"] = 2
 	main.launch()
 	await wait(4.0)
 	var money0 := int(Game.state["cash"]) + int(Game.state["bank"])
@@ -1398,7 +1403,7 @@ func _run() -> void:
 	await shot("15_captured")
 	check(main.state == "captured", "captured screen")
 	check(int(Game.state["cash"]) + int(Game.state["bank"]) < money0, "ransom paid")
-	check(Game.upgrade_level("laser") == 0, "ship and upgrades lost")
+	check(str(Game.state["ship"]) == "sparrow" and Game.upgrade_level("laser") == 2, "ship lost, upgrades kept (%s, laser %d)" % [Game.state["ship"], Game.upgrade_level("laser")])
 	if main.overlay:
 		var btns := main.overlay.find_children("*", "Button", true, false)
 		(btns[-1] as Button).pressed.emit()

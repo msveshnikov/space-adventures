@@ -203,6 +203,8 @@ func _on_message(m: Dictionary) -> void:
 			Game.notify(("Пилот %s в системе" if Game.lang() == "ru" else "Pilot %s entered the system") % str(m.get("name", "")), "info")
 		"left":
 			player_left.emit(int(m["id"]))
+			if str(m.get("name", "")) != "":
+				Game.notify(("Пилот %s покинул систему" if Game.lang() == "ru" else "Pilot %s left the system") % str(m["name"]), "info")
 		"s":
 			player_state.emit(int(m["id"]), m)
 		"fire":

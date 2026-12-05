@@ -23,6 +23,12 @@ const { DatabaseSync } = require('node:sqlite');
 const PORT = Number(process.env.PORT) || 8092;
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
+// Heartbeat: a client that just vanishes (TV switched off, phone lost the network, app killed) never sends a close,
+// and nginx would keep the socket for an hour. Ping everyone every PING_MS; whoever has not answered (pong or any
+// message) for DEAD_MS is dropped, and the others in the system get "left" at once. Godot and browsers answer pings
+// by themselves while the game runs; the client reconnects on its own if it comes back.
+const PING_MS = Number(process.env.PING_MS) || 20_000;
+const DEAD_MS = Number(process.env.DEAD_MS) || 75_000;
 fs.mkdirSync(DATA, { recursive: true });
 
 // security level per system (0 core, 1 frontier, 2 wild) and goods; kept in sync with assets/levels/galaxy.json
@@ -167,7 +173,7 @@ function leave(c) {
     room.delete(c);
     if (!room.size) rooms.delete(c.sys);
   }
-  toRoom(c.sys, { t: 'left', id: c.id });
+  toRoom(c.sys, { t: 'left', id: c.id, name: c.name });
   c.sys = null;
 }
 
@@ -190,9 +196,12 @@ wss.on('connection', (ws, req) => {
     visitor: visitorHash(header(req, 'x-real-ip') || req.socket.remoteAddress || ''), ua: header(req, 'user-agent'),
     os: '?', version: '', fresh: false, systems: [], ships: [], maxOnline: 1, hits: 0, kills: 0, deaths: 0,
     crimes: 0, trades: 0, coop: 0, lastDistress: 0 };
+  c.seen = Date.now();
   clients.set(c.id, c);
+  ws.on('pong', () => { c.seen = Date.now(); });
 
   ws.on('message', (raw) => {
+    c.seen = Date.now();
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m.t !== 'string') return;
@@ -391,5 +400,17 @@ function hello(c, m) {
   send(c, { t: 'welcome', id: c.id, name: acc.name, key: acc.key, profile, updated: acc.updated, latest, ...top() });
   console.log(`hello ${JSON.stringify(acc.name)} v=${c.version} os=${c.os} ${c.country || '?'} (${online} online)`);
 }
+
+setInterval(() => {
+  const now = Date.now();
+  for (const c of clients.values()) {
+    if (now - c.seen > DEAD_MS) {
+      console.log(`timeout ${JSON.stringify(c.name)} silent ${Math.round((now - c.seen) / 1000)}s`);
+      c.ws.terminate();   // fires 'close': leave() tells the room, the session is logged
+    } else if (c.ws.readyState === c.ws.OPEN) {
+      c.ws.ping();
+    }
+  }
+}, PING_MS);
 
 console.log(`space relay on ws://${HOST}:${PORT}`);
