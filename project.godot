@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Space Adventures"
 config/description="Cockpit space sim: trading, hyperjumps, pirates. Run 1 vertical slice (Helios + Kordit, 20 systems)."
-config/version="0.2.28"
+config/version="0.2.29"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"
