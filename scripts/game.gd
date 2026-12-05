@@ -510,7 +510,7 @@ func _load_settings() -> void:
 			for k in d:
 				settings[k] = d[k]
 	if str(settings["lang"]) == "":
-		settings["lang"] = "en"   # English for the world by default (0.2.29); the RU button on the title switches
+		settings["lang"] = "ru" if OS.get_locale_language() in ["ru", "uk", "be", "kk"] else "en"
 	var al := arg_value("--lang")
 	if al != "":
 		settings["lang"] = al
@@ -523,7 +523,7 @@ func save_settings() -> void:
 
 
 func lang() -> String:
-	return str(settings.get("lang", "en"))
+	return str(settings.get("lang", "ru"))
 
 
 func is_mobile() -> bool:
