@@ -1189,7 +1189,7 @@ func _run() -> void:
 	await shot("06d_third_person")
 	var tl: Rect2 = main.hud.top_label.get_global_rect()
 	var vw: float = main.hud.top_label.get_viewport_rect().size.x
-	check(tl.position.x < vw * 0.06 and (not Game.use_touch() or tl.end.x <= vw * 0.695 + 1.0), "the system line is top-left, clear of the touch buttons (%s)" % str(tl))
+	check(tl.position.x < vw * 0.06 and (not Game.use_touch() or tl.end.x <= vw * 0.675 + 1.0), "the system line is top-left, clear of the touch buttons (%s)" % str(tl))
 	main.touch._press("view", true)
 	await wait(0.2)
 	check(not p().third_person and not p().model.visible and p().cockpit.visible, "the VIEW button goes back to the cockpit")

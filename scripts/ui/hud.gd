@@ -101,8 +101,8 @@ func _fit_tut_panel() -> void:
 	top_label.offset_left = left
 	top_label.offset_top = top
 	top_label.offset_bottom = top + lh
-	# the touch VIEW button starts at 69.5 % of the width
-	top_label.offset_right = (vp.x * 0.68) if Game.use_touch() and not Game.is_tv else (vp.x - left)
+	# the touch VIEW button starts at 67.5 % of the width
+	top_label.offset_right = (vp.x * 0.665) if Game.use_touch() and not Game.is_tv else (vp.x - left)
 	tut_panel.offset_left = left
 	tut_panel.offset_top = top + lh + 6.0
 

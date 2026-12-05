@@ -28,13 +28,13 @@ func _ready() -> void:
 		["cruise", Rect2(0.665, 0.14, 0.11, 0.1), "МАРШ" if ru else "CRUISE"],
 		["jump", Rect2(0.665, 0.26, 0.11, 0.1), "ПРЫЖОК" if ru else "JUMP"],
 		["dock", Rect2(0.665, 0.38, 0.11, 0.1), "СТЫКОВКА" if ru else "DOCK"],
-		["view", Rect2(0.695, 0.03, 0.09, 0.09), "ВИД" if ru else "VIEW"],
-		["map", Rect2(0.80, 0.03, 0.09, 0.09), "КАРТА" if ru else "MAP"],
-		["pip0", Rect2(0.02, 0.86, 0.058, 0.12), "ЩИТ" if ru else "SHLD"],
-		["pip1", Rect2(0.084, 0.86, 0.058, 0.12), "ДВИГ" if ru else "ENG"],
-		["pip2", Rect2(0.148, 0.86, 0.058, 0.12), "ПУШ" if ru else "WPN"],
-		["pip_reset", Rect2(0.212, 0.86, 0.04, 0.12), "="],
-		["pause", Rect2(0.905, 0.03, 0.07, 0.09), "II"],
+		["view", Rect2(0.675, 0.03, 0.09, 0.09), "ВИД" if ru else "VIEW"],
+		["map", Rect2(0.775, 0.03, 0.09, 0.09), "КАРТА" if ru else "MAP"],
+		["pip0", Rect2(0.045, 0.845, 0.058, 0.12), "ЩИТ" if ru else "SHLD"],
+		["pip1", Rect2(0.109, 0.845, 0.058, 0.12), "ДВИГ" if ru else "ENG"],
+		["pip2", Rect2(0.173, 0.845, 0.058, 0.12), "ПУШ" if ru else "WPN"],
+		["pip_reset", Rect2(0.237, 0.845, 0.04, 0.12), "="],
+		["pause", Rect2(0.875, 0.03, 0.07, 0.09), "II"],
 	]
 
 
