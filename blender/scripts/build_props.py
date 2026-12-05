@@ -20,7 +20,7 @@ import lib_space as S
 import lib_render as R
 
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-ONLY = ARGV[ARGV.index("--only") + 1].split(",") if "--only" in ARGV else ["asteroids", "chips", "wrecks", "small"]
+ONLY = ARGV[ARGV.index("--only") + 1].split(",") if "--only" in ARGV else ["asteroids", "chips", "wrecks", "small", "base"]
 NO_RENDER = "--no-render" in ARGV
 PROPS = os.path.join(G.ASSETS, "props")
 
@@ -240,6 +240,100 @@ def build_small(coll):
     return roots
 
 
+# ------------------------------------------------------------------ pirate base (0.2.34)
+def build_base(coll):
+    """pirate_turret: a gun tower (pedestal + TURRET_head that Godot turns, twin barrels along +Y with
+    HARDPOINT_laser_* at the muzzles); pirate_core: a hollowed asteroid fortress (~110 m) with scrap habitats,
+    a shield spire, red lights and MOUNT_0..3 empties where Godot puts the turrets."""
+    roots = []
+    S.pbr("pirate_red", "hull_rusty", "#b0302a", tile=6)
+    S.glow("EMIT_pirate_red", "#ff3020", 10)
+    S.glow("EMIT_shield_red", "#ff5a3a", 6)
+    G.mat("gun_metal", "#2a2c30", rough=0.35, metal=0.85)
+    rock_mats()
+
+    # --- turret, ~12 m tall
+    root = bpy.data.objects.new("pirate_turret", None)
+    coll.objects.link(root)
+    ped = [S.ycyl("pt_ped", 4.6, 3.0, (0, 0, 1.5), "hull_rusty", n=8, coll=coll, axis="Z", r2=3.4),
+           S.ycyl("pt_band", 3.6, 0.8, (0, 0, 3.2), "pirate_red", n=8, coll=coll, axis="Z"),
+           S.ycyl("pt_neck", 2.0, 2.4, (0, 0, 4.4), "metal_dark", n=10, coll=coll, axis="Z")]
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        ped.append(S.beam(f"pt_leg{k}", (2.5 * math.cos(a), 2.5 * math.sin(a), 2.5), (5.8 * math.cos(a), 5.8 * math.sin(a), 0.2), 0.9, "metal_dark", coll))
+    S.join_named(ped, "DEBRIS_pt_base", root)
+    head = G.empty("TURRET_head", (0, 0, 6.2), coll=coll, parent=root)
+    hd = [G.sphere("pt_dome", 3.0, (0, 0, 0), "hull_rusty", scale=(1.0, 1.15, 0.75), seg=16, rings=10, coll=coll),
+          S.ybox("pt_plate", (4.6, 3.0, 0.6), (0, 0.6, 1.9), "pirate_red", coll=coll),
+          S.ybox("pt_mant", (4.2, 1.6, 2.2), (0, 2.6, 0), "metal_dark", coll=coll)]
+    for x in (-1.3, 1.3):
+        hd.append(S.ycyl(f"pt_barrel{x}", 0.42, 8.0, (x, 6.4, 0), "gun_metal", n=10, coll=coll))
+        hd.append(S.ycyl(f"pt_brake{x}", 0.62, 1.2, (x, 10.0, 0), "metal_dark", n=8, coll=coll))
+    glows = [S.ybox("pt_eye", (2.2, 0.3, 0.5), (0, 1.75, 0.9), "EMIT_pirate_red", coll=coll)]
+    S.join_named(hd + glows, "DEBRIS_pt_head", head)
+    for x in (-1.3, 1.3):
+        G.empty(f"HARDPOINT_laser_{'l' if x < 0 else 'r'}", (x, 10.8, 0), coll=coll, parent=head)
+    cc = S.ycyl("pirate_turret-convcolonly", 5.0, 11.0, (0, 0, 5.0), None, n=8, coll=coll, axis="Z")
+    cc.parent = root
+    cc.hide_render = True
+    roots.append(root)
+
+    # --- core: hollowed asteroid fortress
+    root = bpy.data.objects.new("pirate_core", None)
+    coll.objects.link(root)
+    rock = rock_mesh("pc_rock", 4242, radius=42.0, subdiv=5, craters=9, coll=coll, mat="rock_carbon", elong=(1.0, 0.85, 0.72))
+    parts = []
+    # habitat drums bolted onto the rock, a docking collar, scrap plates
+    for k, (a, z, ln) in enumerate([(0.3, 6, 46), (2.4, -4, 38), (4.3, 10, 34)]):
+        d = Vector((math.cos(a), math.sin(a), 0))
+        c = d * 38 + Vector((0, 0, z))
+        hab = S.ycyl(f"pc_hab{k}", 7.5, ln, (0, 0, 0), "hull_rusty", n=14, coll=coll)
+        hab.rotation_mode = "QUATERNION"
+        hab.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d)
+        hab.location = c
+        parts.append(hab)
+        for j in (-1, 1):
+            ring = G.torus(f"pc_hring{k}{j}", 7.8, 0.7, (0, 0, 0), "pirate_red", n=20, nr=6, coll=coll)
+            ring.rotation_mode = "QUATERNION"
+            ring.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d)
+            ring.location = c + d * j * ln * 0.3
+            parts.append(ring)
+    rng = G.rnd(77)
+    for k in range(14):
+        a = rng.random() * math.tau
+        e = (rng.random() - 0.5) * 1.6
+        d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
+        pl = S.ybox(f"pc_plate{k}", (8 + rng.random() * 10, 1.2, 6 + rng.random() * 8), (0, 0, 0),
+                    "pirate_red" if k % 3 == 0 else "hull_rusty", coll=coll)
+        pl.rotation_mode = "QUATERNION"
+        pl.rotation_quaternion = Vector((0, 1, 0)).rotation_difference(d)
+        pl.location = Vector((d.x * 40, d.y * 34, d.z * 29))
+        parts.append(pl)
+    # the shield spire on top: mast + emitter rings
+    parts += [S.ycyl("pc_spire", 2.4, 40, (0, 0, 44), "metal_dark", n=10, coll=coll, axis="Z"),
+              S.ycyl("pc_spire_base", 9.0, 6, (0, 0, 27), "hull_rusty", n=12, coll=coll, axis="Z", r2=5.0)]
+    parts += S.truss("pc_mast", (-14, -8, 22), (-26, -14, 62), 1.6, "metal_dark", coll)
+    glows = []
+    for k, z in enumerate((48, 56, 63)):
+        glows.append(G.torus(f"pc_emit{k}", 7.0 - k * 1.6, 0.55, (0, 0, z), "EMIT_shield_red", n=28, nr=6, coll=coll))
+    glows.append(G.sphere("pc_tip", 1.8, (0, 0, 65), "EMITANIM_beacon_red", seg=10, rings=8, coll=coll))
+    glows.append(G.sphere("pc_mast_tip", 1.2, (-26, -14, 63), "EMITANIM_beacon_red", seg=8, rings=6, coll=coll))
+    for k in range(10):
+        a = k * math.tau / 10
+        glows.append(S.ybox(f"pc_win{k}", (1.4, 0.6, 0.9), (math.cos(a) * 44, math.sin(a) * 37, (k % 3 - 1) * 9), "EMIT_pirate_red", coll=coll))
+    S.join_named([rock] + parts + glows, "pirate_core_mesh", root)
+    mounts = [(34, 22, 18), (-30, 26, -14), (-24, -30, 16), (30, -26, -12)]
+    for k, p in enumerate(mounts):
+        G.empty(f"MOUNT_{k}", p, coll=coll, parent=root)
+    cc = G.sphere("pirate_core-convcolonly", 40.0, (0, 0, 0), None, scale=(1.0, 0.85, 0.72), seg=12, rings=8, coll=coll)
+    cc.parent = root
+    cc.hide_render = True
+    roots.append(root)
+    for i, r in enumerate(roots):
+        r.location = (i * 140 - 70, 0, 0)
+    return roots
+
+
 # ------------------------------------------------------------------ export + previews
 def export_many(roots, path):
     """Several roots in one glTF (asteroids, chips)."""
@@ -303,6 +397,11 @@ if __name__ == "__main__":
         c = G.collection("small")
         groups["small"] = build_small(c)
         for r in groups["small"]:
+            G.export_gltf(r, os.path.join(PROPS, r.name + ".gltf"))
+    if "base" in ONLY:
+        c = G.collection("base")
+        groups["base"] = build_base(c)
+        for r in groups["base"]:
             G.export_gltf(r, os.path.join(PROPS, r.name + ".gltf"))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(G.BLEND, "props.blend"))
     if not NO_RENDER:

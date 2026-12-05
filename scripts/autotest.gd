@@ -400,7 +400,7 @@ func _jobs_and_deep() -> void:
 		await wait(0.6)
 		check(Game.cargo_used() > c0, "salvage scooped")
 	for s in w().ships.duplicate():   # send the wreck's guards away
-		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is BaseGun):
 			w().ships.erase(s)
 			(s as Node).queue_free()
 	# the hunted ace
@@ -424,7 +424,7 @@ func _jobs_and_deep() -> void:
 		check(int(Game.state["pending_bounty"]) >= pb0 + 7000, "hunt reward added to the bounties")
 		check(Contracts.hunt_here(far).is_empty(), "hunt job closed")
 	for s in w().ships.duplicate():
-		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is BaseGun):
 			w().ships.erase(s)
 			(s as Node).queue_free()
 	var bt0 := int(Game.state.get("bounty_total", 0))
@@ -440,6 +440,7 @@ func _jobs_and_deep() -> void:
 	await _autodock_planet()
 	await _oddities()
 	await _ship_shop()
+	await _features_034()
 	w().load_system(1, "docked")
 	main._on_docked(w().docked_at)
 	await wait(1.0)
@@ -881,7 +882,7 @@ func _autodock_planet() -> void:
 
 func _clear_pirates() -> void:
 	for s in w().ships.duplicate():
-		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is BaseGun):
 			w().ships.erase(s)
 			(s as Node).queue_free()
 
@@ -951,7 +952,7 @@ func _marta_errand() -> void:
 	await wait(0.3)
 	check(Contracts.errand().is_empty(), "errand fails when time is up")
 	for s in w().ships.duplicate():
-		if is_instance_valid(s) and (s as AiShip).faction == "pirate":
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is BaseGun):
 			w().ships.erase(s)
 			(s as Node).queue_free()
 	# a third one is lost by leaving the system
@@ -966,6 +967,192 @@ func _marta_errand() -> void:
 ## The ship market: buy the Falcon and the Titan (the player's ship node is rebuilt with their guns), the 3D look,
 ## the missile fabricator, slower pirate shields, the hold blocks a smaller ship, other pilots see the new model,
 ## then back to the Sparrow for the rest of the test.
+## 0.2.34: galaxy news, the black market and police scans, the pirate base, paint schemes.
+func _features_034() -> void:
+	say("0.2.34 features")
+	# ---- news: the clock gives 2-3 stories; pinned ones move prices and pirates
+	Game.news_override = []
+	var real := Game.news()
+	var ok_news := real.size() >= 2
+	for e in real:
+		ok_news = ok_news and int(e["sys"]) >= 0 and int(e["sys"]) < Game.galaxy["systems"].size() and int(e["ends"]) > Game.news_now()
+	check(ok_news, "galaxy news from the clock: %d stories (%s)" % [real.size(), ", ".join(PackedStringArray(real.map(func(e): return "%s@%d" % [e["kind"], e["sys"]])))])
+	Game.news_override = [{"kind": "pirates", "sys": 33, "ends": Game.news_now() + 600, "id": "x"}]
+	var med0 := Game.price(0, "medicine")
+	var iron0 := Game.price(0, "iron")
+	Game.news_override = [{"kind": "shortage", "sys": 0, "good": "medicine", "ends": Game.news_now() + 4000, "id": "t0"},
+		{"kind": "glut", "sys": 0, "good": "iron", "ends": Game.news_now() + 1500, "id": "t1"},
+		{"kind": "pirates", "sys": 20, "ends": Game.news_now() + 600, "id": "t2"}]
+	check(Game.price(0, "medicine") > med0 * 1.3 and Game.price(0, "iron") < iron0 * 0.7,
+		"news move prices: medicine %.0f -> %.0f, iron %.0f -> %.0f" % [med0, Game.price(0, "medicine"), iron0, Game.price(0, "iron")])
+	check(Game.pirate_outbreak(20) and not Game.pirate_outbreak(0), "pirate outbreak flagged for its system")
+	w().load_system(0, "docked")
+	main._on_docked(w().docked_at)
+	await wait(0.8)
+	var su = main.station_ui
+	su.show_tab("news")
+	await wait(0.4)
+	await shot("19a_news")
+	var cards := 0
+	for c in su.content.get_children():
+		if c is PanelContainer:
+			cards += 1
+	check(cards == 3, "the News tab shows the three stories (%d cards)" % cards)
+	# ---- the black market: weapons are banned in Helios, still sell there at x1.4
+	Game.state["cargo"] = {"weapons": 6}
+	su.show_tab("market")
+	await wait(0.4)
+	await shot("19b_black_market")
+	var bp := Game.black_price(0, "weapons")
+	var c0 := int(Game.state["cash"])
+	Game.sell("weapons", 1)
+	check(Game.is_illegal(0, "weapons") and int(Game.state["cash"]) - c0 == bp and bp > Game.sell_price(0, "weapons") * 1.3,
+		"black market: banned weapons sell for %d (legal price %d)" % [bp, Game.sell_price(0, "weapons")])
+	# ---- customs at docking
+	w().scan_force = true
+	main.launch()
+	await wait(3.0)
+	c0 = int(Game.state["cash"])
+	w().dock(w().stations[0])
+	main._on_docked(w().docked_at)
+	await wait(0.5)
+	check(int(Game.state["cargo"].get("weapons", 0)) == 0 and int(Game.state["cash"]) < c0, "customs confiscate contraband and fine (%d cr)" % (c0 - int(Game.state["cash"])))
+	w().scan_force = false
+	# ---- a police patrol scans the hold in flight
+	Game.state["cargo"] = {"weapons": 3}
+	main.launch()
+	await wait(4.0)
+	p().throttle = 0.0
+	p().throttle_target = 0.0
+	p().velocity = Vector3.ZERO
+	var tp := w().true_pos(p())
+	var cop := w().spawn_ai_near("police", "police", tp)
+	cop.set_patrol([tp + p().forward() * 1400.0 + Vector3(0, 200, 0), tp + p().forward() * 1400.0 + Vector3(2000, 200, 0)], 0.0)
+	w()._scan_cd = 0.0
+	check(await until(func(): return w().scan_ship == cop, 4.0), "a police patrol starts scanning the hold")
+	await until(func(): return w().scan_frac > 0.4, 8.0)
+	await shot("19c_police_scan")
+	c0 = int(Game.state["cash"])
+	check(await until(func(): return int(Game.state["cargo"].get("weapons", 0)) == 0, 12.0) and int(Game.state["cash"]) < c0 and not bool(Game.state.get("wanted", false)),
+		"the scan finds the weapons: confiscated and fined, not wanted")
+	# running from a scan makes you wanted
+	Game.state["cargo"] = {"weapons": 2}
+	w()._scan_cd = 0.0
+	check(await until(func(): return w().scan_ship != null, 6.0), "the next scan starts")
+	p().global_position = cop.global_position + (p().global_position - cop.global_position).normalized() * 6000.0
+	await until(func(): return bool(Game.state.get("wanted", false)), 3.0)
+	check(bool(Game.state.get("wanted", false)) and w().scan_ship == null, "running from a scan: wanted")
+	Game.state["wanted"] = false
+	Game.state["cargo"] = {}
+	w().ships.erase(cop)
+	cop.queue_free()
+	# ---- the pirate base in Nador Prime (with the pinned outbreak there: bounties x1.5)
+	var bd: Dictionary = Game.state.get("base_down", {})
+	bd.erase("20")
+	Game.state["base_down"] = bd
+	w().load_system(20, "docked")
+	main._on_docked(w().docked_at)
+	await wait(0.5)
+	var pb: PirateBase = w().pbase
+	check(pb != null and pb.core() != null and pb.turrets_alive() == 4, "Nador Prime has a pirate base: citadel + 4 turrets")
+	if pb == null:
+		return
+	main.launch()
+	await wait(3.0)
+	_clear_pirates()
+	pb = w().pbase
+	var core := pb.core()
+	# the player 1.4 km out, looking at the citadel
+	var bt := pb.marker_pos()
+	var t1: BaseGun = pb.parts[1]
+	var out := (w().true_pos(t1) - bt).normalized()
+	teleport_true(bt + out * 1500.0 + Vector3(0, 250, 0), bt)
+	p().auto_input = true
+	await wait(0.3)
+	await shot("19d_pirate_base")
+	var h0 := core.hull
+	core.take_damage(800.0, p(), core.global_position)
+	check(core.hull == h0, "the citadel's shield holds while turrets stand")
+	var fired := await until(func():
+		p().shield = p().max_shield
+		p().hull = p().max_hull
+		for b in w().proj._bolts:
+			if b["owner"] is BaseGun:
+				return true
+		return false, 6.0, 0.1)
+	check(fired, "the base turrets fire at the player")
+	var pend0 := int(Game.state["pending_bounty"])
+	for i in range(1, pb.parts.size()):
+		var t: BaseGun = pb.parts[i]
+		if is_instance_valid(t) and not t.dead:
+			t.take_damage(99999.0, p(), t.global_position)
+		await wait(0.2)
+	check(pb.turrets_alive() == 0 and int(Game.state["pending_bounty"]) - pend0 == int(4 * PirateBase.TURRET_BOUNTY * 1.5),
+		"four turrets destroyed: %d cr bounty (x1.5 outbreak)" % (int(Game.state["pending_bounty"]) - pend0))
+	var chief := await until(func():
+		for s in w().ships:
+			if is_instance_valid(s) and (s as AiShip).has_meta("ace") and (s as AiShip).ship_id == "pirate_interceptor":
+				return true
+		return false, 3.0)
+	check(chief, "the base chief flies out when the shield falls")
+	await shot("19e_shield_down")
+	_clear_pirates()
+	var loot0 := w().loot.size()
+	pend0 = int(Game.state["pending_bounty"])
+	if is_instance_valid(core) and not core.dead:
+		core.take_damage(99999.0, p(), core.global_position)
+	await wait(1.0)
+	check(not PirateBase.alive_in(20) and w().loot.size() - loot0 >= 10 and int(Game.state["pending_bounty"]) - pend0 == int(PirateBase.CORE_BOUNTY * 1.5),
+		"the citadel falls: bounty %d, %d spoils, rebuilt in %d min" % [int(Game.state["pending_bounty"]) - pend0, w().loot.size() - loot0, PirateBase.down_for(20) / 60])
+	await shot("19f_base_destroyed")
+	p().auto_input = false
+	_clear_pirates()
+	# ---- co-op: another pilot's hit on a part lands on our copy
+	bd = Game.state.get("base_down", {})
+	bd.erase("20")
+	w().load_system(20, "docked")
+	main._on_docked(w().docked_at)
+	await wait(0.3)
+	var t2: BaseGun = w().pbase.parts[2]
+	var hh := t2.hull + t2.shield
+	Net.base_hit.emit(7, 2, 50.0)
+	check(t2.hull + t2.shield == hh - 50.0, "co-op: another pilot's hit on a turret lands here")
+	Game.state["base_down"] = {"20": int(Time.get_unix_time_from_system())}
+	# ---- paint schemes
+	w().load_system(0, "docked")
+	main._on_docked(w().docked_at)
+	await wait(0.6)
+	Game.state["paints"] = []
+	Game.state["paint"] = "factory"
+	su.show_tab("shipyard")
+	await wait(0.3)
+	var paint_card: Control = su.content.find_child("Paint_crimson", true, false)
+	if paint_card:
+		su._sc.ensure_control_visible(paint_card)
+	await wait(0.3)
+	await shot("19g_paints")
+	check(_fits_width(su.content), "the shipyard fits the panel: no sideways scroll")
+	var cp := int(Game.state["cash"])
+	check(Game.choose_paint("crimson") and Game.owns_paint("crimson") and cp - int(Game.state["cash"]) == 2500, "buy the Crimson paint")
+	check(p().paint_id == "crimson" and not p()._paint_slots.is_empty(), "the player's ship wears it (%d painted surfaces)" % p()._paint_slots.size())
+	cp = int(Game.state["cash"])
+	Game.choose_paint("factory")
+	Game.choose_paint("crimson")
+	check(int(Game.state["cash"]) == cp and p().paint_id == "crimson", "a paint bought once is free to put back on")
+	su.open_ship_look(str(Game.state["ship"]))
+	await wait(1.2)
+	check(su.look_view.ship.paint_id == "crimson", "the 3D look shows the ship in its paint")
+	await shot("19h_paint_look")
+	su.close_ship_look()
+	var rs := RemoteShip.new()
+	w().universe.add_child(rs)
+	rs.setup_remote(999, "Tester", "cobra")
+	rs.apply_state({"p": [0, 0, 0], "q": [0, 0, 0, 1], "v": [0, 0, 0], "pt": "gold"}, w())
+	check(rs.paint_id == "gold", "another pilot's ship shows their paint")
+	rs.queue_free()
+	Game.news_override = []
+
+
 func _ship_shop() -> void:
 	say("ship shop")
 	w().load_system(0, "docked")

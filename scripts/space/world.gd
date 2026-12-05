@@ -64,6 +64,14 @@ var odd: Oddities            # strange things two or more jumps from Helios
 var npcs: Dictionary = {}    # shared pirates of other pilots: "owner:n" -> NetPirate
 var _npc_seq := 0
 var net_stats := {"npc_hit_in": 0, "phit_in": 0, "npc_died_in": 0}   # shared pirates: counters for the two-client test
+var pbase: PirateBase = null   # the pirate fortress of this system (0.2.34), if it stands
+var scan_ship: AiShip = null   # a police patrol scanning our hold (0.2.34)
+var scan_frac := 0.0
+var scan_force := false        # the autotest: customs at docking always look
+var _scan_cd := 30.0
+const SCAN_TIME := 6.0
+const SCAN_NEAR := 1800.0
+const SCAN_FLED := 4500.0
 var _arrival_due := -1.0     # online, the arrival ambush waits a moment to see the other pilots' pirates first
 
 const SHARE_NEAR := 20000.0  # other pilots' pirates this close count as ours (no new gang of our own)
@@ -118,6 +126,9 @@ func _ready() -> void:
 	Net.npc_hit.connect(_on_npc_hit)
 	Net.npc_died.connect(_on_npc_died)
 	Net.pirate_hit.connect(_on_pirate_hit)
+	Net.base_hit.connect(func(_from: int, i: int, dmg: float):
+		if pbase:
+			pbase.net_hit(i, dmg))
 
 
 # ------------------------------------------------------------------ build / clear
@@ -140,6 +151,9 @@ func clear_system() -> void:
 	tutorial_drone = null
 	remotes.clear()
 	npcs.clear()
+	pbase = null
+	scan_ship = null
+	scan_frac = 0.0
 	_arrival_due = -1.0
 	universe.position = Vector3.ZERO
 
@@ -219,6 +233,11 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 			nav_target = stations[0]
 	_spawn_traffic()
 	_spawn_police()
+	if PirateBase.alive_in(id):
+		pbase = PirateBase.new()
+		universe.add_child(pbase)
+		pbase.build(self, id)
+	_scan_cd = 30.0
 	_pirate_cd = 25.0
 	_police_due = -1.0
 	_squad_due = -1.0
@@ -239,6 +258,8 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 			_arrival_pirates()
 		for d in derelicts:
 			Game.notify(_t("distress") % _fmt_km(true_pos(player).distance_to(d["pos"])), "warn")
+		if Game.pirate_outbreak(id):
+			Game.notify(_t("outbreak"), "danger")
 		var hj := Contracts.hunt_here(id)
 		if not hj.is_empty():
 			Game.notify(_t("hunt_here") % _ace_label(int(hj["ace"])), "warn")
@@ -366,6 +387,9 @@ func _physics_process(dt: float) -> void:
 		_tick_jump(dt)
 		_tick_tutorial()
 		_tick_planet_crash()
+		_tick_scan(dt)
+		if pbase:
+			pbase.tick(self, dt)
 	_combat = maxf(0.0, _combat - dt)
 	Game.tick_market(dt)
 	if not player.dead:
@@ -521,11 +545,11 @@ func _tick_pirates(dt: float) -> void:
 	var pir: Dictionary = sys.get("population", {}).get("pirates", {})
 	var alive := 0
 	for s in ships:
-		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is NetPirate):
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is NetPirate) and not (s is BaseGun):
 			alive += 1
 	if alive > 0 or shared_pirates_near(SHARE_NEAR) > 0 or not _rolls_pirates():
 		return
-	var ch := float(pir.get("per_minute_chance", 0.0)) / 12.0
+	var ch := float(pir.get("per_minute_chance", 0.0)) / 12.0 * (2.5 if Game.pirate_outbreak(sys_id) else 1.0)
 	for f in fields:
 		if f.contains_local(f.to_local(player.global_position)):
 			ch += float(pir.get("in_belt_bonus", 0.0)) / 12.0
@@ -574,7 +598,7 @@ func spawn_pirates(at_arrival: bool, at := Vector3.INF, job := {}) -> void:
 		var ai := spawn_ai_near(str(sid), "pirate", base + Vector3(k * 120.0, k * 40.0, -k * 80.0))
 		ai.basis = Basis.looking_at((true_pos(player) - ai.position).normalized(), Vector3.UP)
 		ai.set_hunt(player)
-		ai.bounty = int(Game.economy.get("bounty", {}).get(str(sid), 1000) * float(pir.get("bounty_mult", 1.0)))
+		ai.bounty = int(Game.economy.get("bounty", {}).get(str(sid), 1000) * float(pir.get("bounty_mult", 1.0)) * (1.5 if Game.pirate_outbreak(sys_id) else 1.0))
 		if k == 0 and (not job.is_empty() or randf() < float(pir.get("ace_chance", 0.0))):
 			# an ace: a named pilot, tougher, three times the bounty
 			var ai_idx := int(job["ace"]) if not job.is_empty() else randi() % Contracts.ACE_NAMES.size()
@@ -588,7 +612,7 @@ func spawn_pirates(at_arrival: bool, at := Vector3.INF, job := {}) -> void:
 			ai.bounty *= 3
 			Game.notify(_t("ace") % _ace_label(ai_idx), "danger")
 		k += 1
-	_pirate_cd = float(pir.get("cooldown_s", 150))
+	_pirate_cd = float(pir.get("cooldown_s", 150)) * (0.5 if Game.pirate_outbreak(sys_id) else 1.0)
 	if groups.is_empty() or job.is_empty():
 		Game.notify(_t("pirates"), "danger")
 	Sfx.play("alarm", -2.0)
@@ -634,6 +658,10 @@ func _on_ai_hit(s: Ship, by: Node) -> void:
 
 func _on_ai_died(s: Ship, killer: Node) -> void:
 	ships.erase(s)
+	if s is BaseGun:
+		if pbase and (s as BaseGun).base == pbase:
+			pbase.part_died(self, s as BaseGun, killer)
+		return
 	var ai := s as AiShip
 	var by_pilot := killer is RemoteShip and is_instance_valid(killer)      # another pilot finished our pirate
 	var player_kill := killer == player or (ai.faction == "pirate" and not by_pilot and ai.player_dmg >= 0.5 * (ai.max_hull + ai.max_shield))
@@ -750,6 +778,7 @@ func dock(st: Station) -> void:
 	Game.state["station"] = st.id
 	player.dock_lock(st)
 	Sfx.play("dock")
+	_customs()
 	var b := int(Game.state.get("pending_bounty", 0))
 	if b > 0:
 		Game.add_cash(b)
@@ -1023,7 +1052,7 @@ func _on_net_hit(from_id: int, dmg: float, from_name: String) -> void:
 func pirates_near(r: float) -> int:
 	var n := 0
 	for s in ships:
-		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s as Ship).dead \
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s as Ship).dead and not (s is BaseGun) \
 				and (s as Node3D).global_position.distance_to(player.global_position) < r:
 			n += 1
 	return n
@@ -1068,7 +1097,7 @@ func _share_pirates() -> void:
 	var l: Array = []
 	for s in ships:
 		var ai := s as AiShip
-		if not is_instance_valid(ai) or ai is NetPirate or ai.dead or ai.faction != "pirate":
+		if not is_instance_valid(ai) or ai is NetPirate or ai is BaseGun or ai.dead or ai.faction != "pirate":
 			continue
 		if ai.net_n < 0:
 			ai.net_n = _npc_seq
@@ -1322,6 +1351,65 @@ func police_squad() -> void:
 	mark_combat()
 
 
+# ------------------------------------------------------------------ contraband (0.2.34)
+## A police patrol near a pilot with banned cargo flies up and scans the hold for SCAN_TIME seconds, staying within
+## SCAN_NEAR. Running from it (beyond SCAN_FLED) makes the pilot wanted; a finished scan confiscates the cargo and fines.
+func _tick_scan(dt: float) -> void:
+	if scan_ship and (not is_instance_valid(scan_ship) or scan_ship.dead or scan_ship.mode != "scan"):
+		scan_ship = null
+	if scan_ship == null:
+		scan_frac = 0.0
+		_scan_cd -= dt
+		if _scan_cd > 0.0 or law_active() or Game.contraband_t(sys_id) == 0 or player.cruise > 0.1:
+			return
+		for s in ships:
+			var ai := s as AiShip
+			if is_instance_valid(ai) and not ai.dead and ai.faction == "police" and ai.mode == "patrol" \
+					and ai.global_position.distance_to(player.global_position) < 3500.0:
+				scan_ship = ai
+				ai.mode = "scan"
+				ai.hunt = player
+				Game.notify(_t("scan_start"), "warn")
+				Sfx.play("alarm", -10.0)
+				return
+		return
+	var d := scan_ship.global_position.distance_to(player.global_position)
+	if d > SCAN_FLED:
+		Game.notify(_t("scan_fled"), "danger")
+		make_wanted()
+		scan_ship.provoked(player)
+		scan_ship = null
+		_scan_cd = 60.0
+		return
+	if d < SCAN_NEAR:
+		scan_frac += dt / SCAN_TIME
+	if scan_frac >= 1.0:
+		var r := Game.confiscate(sys_id)
+		if int(r[0]) > 0:
+			Game.notify(_t("scan_caught") % [int(r[0]), int(r[1])], "danger")
+			Sfx.play("alarm", -4.0)
+		else:
+			Game.notify(_t("scan_clean"), "info")
+		scan_ship.mode = "patrol"
+		scan_ship.hunt = null
+		scan_ship = null
+		scan_frac = 0.0
+		_scan_cd = 150.0
+
+
+## Station customs look into some holds at docking: in core space a third of them, on the frontier one in six.
+func _customs() -> void:
+	var n := Game.contraband_t(sys_id)
+	if n == 0:
+		return
+	var ch := 0.33 if int(sys.get("security", 2)) == 0 else 0.16
+	if scan_force or randf() < ch:
+		var r := Game.confiscate(sys_id)
+		Game.notify(_t("customs") % [int(r[0]), int(r[1])], "danger")
+	else:
+		Game.notify(_t("customs_pass"), "warn")
+
+
 # ------------------------------------------------------------------ text
 const TXT := {
 	"pirates": ["Внимание: пираты на радаре!", "Warning: pirates on radar!"],
@@ -1347,6 +1435,13 @@ const TXT := {
 	"atmo": ["Слишком близко к планете!", "Too close to the planet!"],
 	"assist": ["Помощь в бою: половина награды, %d кр — получите на станции", "Combat assist: half the bounty, %d cr - collect at a station"],
 	"coop_kill": ["%s добил вашего пирата", "%s finished off your pirate"],
+	"outbreak": ["Новости: здесь пиратская вспышка — пиратов больше, награды ×1,5", "News: a pirate outbreak here - more pirates, bounties x1.5"],
+	"scan_start": ["Полиция сканирует ваш трюм — держитесь ближе 1,8 км, не уходите", "Police are scanning your hold - stay within 1.8 km, don't run"],
+	"scan_fled": ["Вы ушли от досмотра — полиция вас разыскивает!", "You ran from a police scan - you are wanted!"],
+	"scan_caught": ["Досмотр: найдено %d т контрабанды — конфисковано, штраф %d кр", "Scan: %d t of contraband found - confiscated, fined %d cr"],
+	"scan_clean": ["Досмотр окончен: нарушений нет. Счастливого пути", "Scan complete: all clear. Fly safe"],
+	"customs": ["Таможня станции: %d т контрабанды конфисковано, штраф %d кр", "Station customs: %d t of contraband confiscated, fined %d cr"],
+	"customs_pass": ["Таможня не стала досматривать ваш трюм. Чёрный рынок — на вкладке «Рынок»", "Customs waved you through. The black market is on the Market tab"],
 }
 
 

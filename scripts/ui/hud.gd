@@ -552,6 +552,16 @@ func _draw_hud() -> void:
 		if not d["active"]:
 			var dp: Vector3 = world.to_global_from_true(d["pos"])
 			_arrow_or_marker(cam, dp, DERELICT_COL, "%s  %s" % ["SOS", _fmt_dist(p.global_position.distance_to(dp))], "circle")
+	# --- the pirate base (0.2.34) and a police scan of the hold
+	if world.pbase and world.pbase.core():
+		var bp: Vector3 = world.to_global_from_true(world.pbase.marker_pos())
+		_arrow_or_marker(cam, bp, UiKit.RED, "%s  %s" % [world.pbase.label(), _fmt_dist(p.global_position.distance_to(bp))], "circle")
+	if world.scan_ship and is_instance_valid(world.scan_ship):
+		var sd := world.scan_ship.global_position.distance_to(p.global_position)
+		var scol := Color(0.45, 0.65, 1.0) if sd < world.SCAN_NEAR else UiKit.RED
+		var sr := Rect2(c.x - 150, c.y + 126, 300, 12)
+		UiKit.bar(draw, sr, world.scan_frac, scol, 20)
+		_text(Vector2(c.x - 150, c.y + 118), ("Досмотр полиции: %d%%  ·  %s" if Game.lang() == "ru" else "Police scan: %d%%  ·  %s") % [int(world.scan_frac * 100.0), _fmt_dist(sd)], 16, scol)
 	# --- strange signals (Oddities): purple, nameless until you come close
 	if world.odd:
 		for s in world.odd.sites:
@@ -609,6 +619,8 @@ func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 	for d in world.derelicts:
 		if not d["active"]:
 			items.append([world.to_global_from_true(d["pos"]), DERELICT_COL, false, 4.5])
+	if world.pbase and world.pbase.core():
+		items.append([world.to_global_from_true(world.pbase.marker_pos()), UiKit.RED, false, 6.0])
 	if world.odd:
 		for s in world.odd.sites:
 			if not s["done"]:

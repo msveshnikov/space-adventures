@@ -23,6 +23,7 @@ signal npc_fire(owner: int, m: Dictionary)
 signal npc_hit(from_id: int, n: int, dmg: float)
 signal npc_died(owner: int, m: Dictionary)
 signal pirate_hit(from_id: int, n: int, dmg: float)
+signal base_hit(from_id: int, i: int, dmg: float)
 
 const DEFAULT_SERVER := "wss://severance.lol/space-ws"
 var ACCOUNT := "user://account.json"
@@ -238,6 +239,8 @@ func _on_message(m: Dictionary) -> void:
 			npc_died.emit(int(m["id"]), m)
 		"phit":
 			pirate_hit.emit(int(m["from"]), int(m["n"]), float(m["dmg"]))
+		"bhit":
+			base_hit.emit(int(m.get("id", -1)), int(m.get("i", -1)), float(m.get("dmg", 0)))
 		"where":
 			where.clear()
 			var ws = m.get("sys", {})
@@ -296,7 +299,7 @@ func send_state(true_pos: Vector3, q: Quaternion, vel: Vector3, shield: float, h
 	_send({"t": "s", "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
 		"q": [snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001)],
 		"v": [snappedf(vel.x, 0.1), snappedf(vel.y, 0.1), snappedf(vel.z, 0.1)], "sh": int(shield), "hu": int(hull), "dk": docked,
-		"ship": Game.state.get("ship", "sparrow"), "th": snappedf(thr, 0.01)})
+		"ship": Game.state.get("ship", "sparrow"), "th": snappedf(thr, 0.01), "pt": Game.paint()})
 
 
 func send_fire(true_pos: Vector3, dir: Vector3) -> void:
@@ -341,6 +344,12 @@ func send_npc_hit(owner: int, n: int, dmg: float) -> void:
 func send_pirate_hit(to: int, n: int, dmg: float) -> void:
 	if online:
 		_send({"t": "phit", "to": to, "n": n, "dmg": snappedf(dmg, 0.1)})
+
+
+## Our hit on part `i` of the pirate base (co-op: the others apply it to their copy).
+func send_base_hit(i: int, dmg: float) -> void:
+	if online:
+		_send({"t": "bhit", "i": i, "dmg": snappedf(dmg, 0.1)})
 
 
 func send_npc_die(n: int, by: int, assist: Array, bounty: int, ace: String) -> void:

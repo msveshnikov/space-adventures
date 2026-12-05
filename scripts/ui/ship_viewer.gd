@@ -128,13 +128,14 @@ func _make_pad() -> Node3D:
 	return root
 
 
-func show_ship(id: String) -> void:
+func show_ship(id: String, paint := "factory") -> void:
 	if ship and is_instance_valid(ship):
 		ship.queue_free()
 	ship = Ship.new()
 	ship.process_mode = Node.PROCESS_MODE_DISABLED   # a model on a stand: no physics
 	pivot.add_child(ship)
 	ship.setup_ship(id, "player")
+	ship.apply_paint(paint)
 	ship.collision_layer = 0
 	ship.collision_mask = 0
 	size_m = float(Game.SHIPS[id].get("length", 14.0))

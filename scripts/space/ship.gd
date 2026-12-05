@@ -84,6 +84,50 @@ func setup_ship(id: String, fac: String) -> void:
 		add_child(cs)
 
 
+## Paint scheme (Game.PAINTS): tints the hull and livery materials of the model; "factory" puts the originals back.
+var paint_id := "factory"
+var _paint_slots: Array = []     # [MeshInstance3D, surface, "hull" | "livery"]
+
+
+func apply_paint(id: String) -> void:
+	if model == null:
+		return
+	if _paint_slots.is_empty():
+		_find_paint_slots(model)
+	paint_id = id if Game.PAINTS.has(id) else "factory"
+	var p: Dictionary = Game.PAINTS[paint_id]
+	var cache := {}
+	for e in _paint_slots:
+		var mi: MeshInstance3D = e[0]
+		if not is_instance_valid(mi):
+			continue
+		if not p.has(e[2]):
+			mi.set_surface_override_material(e[1], null)
+			continue
+		var orig := mi.mesh.surface_get_material(e[1])
+		var key := orig.get_instance_id()
+		if not cache.has(key):
+			var m := orig.duplicate() as BaseMaterial3D
+			m.albedo_color = p[e[2]]
+			cache[key] = m
+		mi.set_surface_override_material(e[1], cache[key])
+
+
+func _find_paint_slots(n: Node) -> void:
+	for c in n.get_children():
+		_find_paint_slots(c)
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m is BaseMaterial3D:
+				var rn := m.resource_name
+				if rn.ends_with("_hull"):
+					_paint_slots.append([mi, s, "hull"])
+				elif rn.ends_with("_livery"):
+					_paint_slots.append([mi, s, "livery"])
+
+
 func _has_shape() -> bool:
 	for c in get_children():
 		if c is CollisionShape3D:

@@ -365,6 +365,9 @@ func _draw_map() -> void:
 	for s in Game.galaxy["systems"]:
 		by[int(s["id"])] = s
 	var jobs := Contracts.targets()
+	var news := {}
+	for e in Game.news():
+		news[int(e["sys"])] = (news.get(int(e["sys"]), []) as Array) + [str(e["kind"])]
 	# jump range
 	var cp := _p(by[cur])
 	canvas.draw_arc(cp, rng * _scale, 0, TAU, 64, Color(UiKit.ORANGE, 0.8), 2.0)
@@ -393,6 +396,25 @@ func _draw_map() -> void:
 			canvas.draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -8), jc + Vector2(8, 0), jc + Vector2(0, 8), jc + Vector2(-8, 0)]), Color(1.0, 0.86, 0.3))
 		if bool(s.get("deep", false)):
 			canvas.draw_arc(p, 11, 0, TAU, 20, Color(1.0, 0.3, 0.25, 0.5), 1.0)
+		if news.has(id):
+			# news: a green up-arrow (shortage), a teal down-arrow (glut), a red warning triangle (pirates)
+			var nx := p + Vector2(24, 10)
+			for kind in news[id]:
+				var col: Color = {"shortage": UiKit.GREEN, "glut": UiKit.TEAL, "pirates": UiKit.RED}.get(kind, UiKit.TEXT)
+				var tri := PackedVector2Array([nx + Vector2(0, -7), nx + Vector2(7, 6), nx + Vector2(-7, 6)]) if kind != "glut" else 					PackedVector2Array([nx + Vector2(0, 7), nx + Vector2(7, -6), nx + Vector2(-7, -6)])
+				canvas.draw_colored_polygon(tri, col)
+				if kind == "pirates":
+					canvas.draw_string(UiKit.bold(), nx + Vector2(-2.5, 5), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(11), Color.BLACK)
+				nx.x += 17
+		if PirateBase.has_base(id):
+			# a pirate base: a red crossed square (grey while it is being rebuilt)
+			var bc := p + Vector2(-24, 2)
+			var up := PirateBase.down_for(id) == 0
+			var bcol := Color(1.0, 0.25, 0.2) if up else Color(0.5, 0.5, 0.55)
+			canvas.draw_rect(Rect2(bc - Vector2(7, 7), Vector2(14, 14)), Color(bcol, 0.25))
+			canvas.draw_rect(Rect2(bc - Vector2(7, 7), Vector2(14, 14)), bcol, false, 2.0)
+			canvas.draw_line(bc - Vector2(5, 5), bc + Vector2(5, 5), bcol, 2.0)
+			canvas.draw_line(bc + Vector2(-5, 5), bc + Vector2(5, -5), bcol, 2.0)
 		if id == Oddities.echo_system():
 			canvas.draw_arc(p, 24, 0, TAU, 32, Color(Oddities.COL, 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.005)), 2.0)
 			canvas.draw_string(UiKit.bold(), p + Vector2(-34, -14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(26), Oddities.COL)
@@ -448,6 +470,19 @@ func _fill_info() -> void:
 		var el := UiKit.label(("? Сюда ведёт «Эхо»: %s." if ru else "? The Echo leads here: %s.") % (("Врата" if ru else "the Gate") if Oddities.echo_step() >= 4 else ("маяк" if ru else "a beacon")), 15, Oddities.COL)
 		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(el)
+	for e in Game.news():
+		if int(e["sys"]) == selected:
+			var tx := Game.news_text(e)
+			var ncol: Color = {"shortage": UiKit.GREEN, "glut": UiKit.TEAL, "pirates": UiKit.RED}.get(str(e["kind"]), UiKit.TEXT)
+			var nl := UiKit.label("%s — %s (%s)" % [tx[0], tx[1], Game.news_left(e)], 15, ncol)
+			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			info.add_child(nl)
+	if PirateBase.has_base(selected):
+		var left := PirateBase.down_for(selected)
+		var bl := UiKit.label((("Пиратская база: 4 турели, цитадель, главарь. Награда %s" if ru else "Pirate base: 4 turrets, a citadel, the chief. Bounty %s") % UiKit.money(PirateBase.CORE_BOUNTY)) if left == 0 else
+			(("Пиратская база разрушена, отстроят через %d ч %02d мин" if ru else "Pirate base destroyed, rebuilt in %dh %02dm") % [left / 3600, (left % 3600) / 60]), 15, UiKit.RED if left == 0 else UiKit.DIM)
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(bl)
 	var pilots: Array = Net.where.get(selected, [])
 	if not pilots.is_empty():
 		var pl := UiKit.label(("Пилоты здесь: %s" if ru else "Pilots here: %s") % ", ".join(PackedStringArray(pilots.slice(0, 6))), 15, Color(0.75, 1.0, 1.0))

@@ -229,7 +229,8 @@ wss.on('connection', (ws, req) => {
         c.docked = !!m.dk;
         c.ship = String(m.ship || 'sparrow').slice(0, 24);
         if (!c.ships.includes(c.ship) && c.ships.length < 8) c.ships.push(c.ship);
-        toRoom(c.sys, { t: 's', id: c.id, p: m.p, q: m.q, v: m.v, sh: m.sh, hu: m.hu, dk: c.docked, th: m.th, ship: c.ship }, c);
+        c.paint = String(m.pt || 'factory').slice(0, 16);
+        toRoom(c.sys, { t: 's', id: c.id, p: m.p, q: m.q, v: m.v, sh: m.sh, hu: m.hu, dk: c.docked, th: m.th, ship: c.ship, pt: c.paint }, c);
         return;
       }
       case 'fire': {
@@ -287,6 +288,13 @@ wss.on('connection', (ws, req) => {
         if (!owner || owner.sys !== c.sys) return;
         c.coop++;
         send(owner, { t: 'npchit', from: c.id, n: Number(m.n), dmg: Math.max(0, Math.min(Number(m.dmg) || 0, 70)) });
+        return;
+      }
+      case 'bhit': {
+        // a hit on a part of a pirate base: the other pilots in the system apply it to their copy of the base
+        if (c.sys == null || limited(c, 'bhit', 30)) return;
+        c.coop++;
+        toRoom(c.sys, { t: 'bhit', id: c.id, i: Math.max(0, Math.min(Math.floor(Number(m.i) || 0), 15)), dmg: Math.max(0, Math.min(Number(m.dmg) || 0, 70)) }, c);
         return;
       }
       case 'phit': {

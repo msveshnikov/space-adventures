@@ -8,6 +8,7 @@ const LEVELS := "res://assets/levels/"
 
 signal money_changed
 signal cargo_changed
+signal paint_changed
 signal message(text: String, kind: String)
 signal pad_mode_changed
 
@@ -35,6 +36,13 @@ const SHIPS := {
 	"drone": {"name_ru": "Учебный дрон", "name_en": "Training drone", "model": "res://assets/props/training_drone.gltf", "speed": 60.0,
 		"turn": Vector3(40, 40, 40), "shield": 0.0, "hull": 40.0, "energy": 10.0, "regen": 1.0, "cargo": 0, "lasers": 0,
 		"laser_dmg": 0.0, "missiles": 0, "length": 7.0},
+	# the pirate base (0.2.34): parts that don't move
+	"pirate_turret": {"name_ru": "Турель", "name_en": "Turret", "model": "res://assets/props/pirate_turret.gltf", "speed": 0.0,
+		"turn": Vector3(0, 0, 0), "shield": 160.0, "hull": 360.0, "energy": 220.0, "regen": 30.0, "cargo": 0, "lasers": 2,
+		"laser_dmg": 4.0, "missiles": 0, "length": 12.0},
+	"pirate_core": {"name_ru": "Цитадель", "name_en": "Citadel", "model": "res://assets/props/pirate_core.gltf", "speed": 0.0,
+		"turn": Vector3(0, 0, 0), "shield": 0.0, "hull": 3200.0, "energy": 100.0, "regen": 1.0, "cargo": 0, "lasers": 0,
+		"laser_dmg": 0.0, "missiles": 0, "length": 100.0},
 	# ships for sale at the shipyard (0.2.23); the player's stats come from upgrades x SHOP mods, these are for others' view
 	"mule": {"name_ru": "Мул", "name_en": "Mule", "speed": 190.0, "turn": Vector3(70, 45, 110), "shield": 125.0,
 		"hull": 160.0, "energy": 110.0, "regen": 12.0, "cargo": 50, "lasers": 1, "laser_dmg": 8.5, "missiles": 0, "jump": 10.0, "length": 23.0},
@@ -280,7 +288,7 @@ func _osc(sys_id: int, good: String) -> float:
 
 func price(sys_id: int, good: String) -> float:
 	var g: Dictionary = system_data(sys_id).get("market", {}).get("goods", {}).get(good, {})
-	var base := float(g.get("price", goods_by_id.get(good, {}).get("base", 100)))
+	var base := float(g.get("price", goods_by_id.get(good, {}).get("base", 100))) * event_price_mult(sys_id, good)
 	var off := float(market_offsets.get("%d:%s" % [sys_id, good], 0.0))
 	var clamp_r: Dictionary = economy.get("rules", {}).get("clamp", {})
 	var basep := float(goods_by_id.get(good, {}).get("base", base))
@@ -304,6 +312,182 @@ func stock(sys_id: int, good: String) -> int:
 
 func is_illegal(sys_id: int, good: String) -> bool:
 	return bool(system_data(sys_id).get("market", {}).get("goods", {}).get(good, {}).get("illegal", false))
+
+
+# ------------------------------------------------------------------ contraband (0.2.34)
+## Goods banned in a system still sell there - to the black market in the back rooms of the station, at a premium.
+## Police patrols scan holds in flight and customs scan some ships at docking; contraband found is confiscated
+## and fined.
+const BLACK_MULT := 1.4
+const FINE_PART := 0.5
+
+
+func black_price(sys_id: int, good: String) -> int:
+	return int(round(price(sys_id, good) * BLACK_MULT * (1.0 - float(economy.get("rules", {}).get("spread", 0.04)))))
+
+
+## Tonnes of cargo that are banned in `sys_id`.
+func contraband_t(sys_id: int) -> int:
+	var n := 0
+	for g in state.get("cargo", {}):
+		if is_illegal(sys_id, str(g)):
+			n += int(state["cargo"][g])
+	return n
+
+
+## Takes the banned cargo and the fine (half its black-market value, what the pilot can pay). Returns [tonnes, fine].
+func confiscate(sys_id: int) -> Array:
+	var t := 0
+	var val := 0
+	for g in state.get("cargo", {}).keys():
+		if is_illegal(sys_id, str(g)):
+			var q := int(state["cargo"][g])
+			t += q
+			val += black_price(sys_id, str(g)) * q
+			state["cargo"].erase(g)
+			state.get("paid", {}).erase(g)
+	var fine := mini(int(val * FINE_PART), maxi(int(state["cash"]), 0))
+	if fine > 0:
+		add_cash(-fine)
+	state["confiscated"] = int(state.get("confiscated", 0)) + t
+	cargo_changed.emit()
+	return [t, fine]
+
+
+# ------------------------------------------------------------------ galaxy news (0.2.34)
+## Three stories at a time, the same for every pilot because they come from the clock: a shortage (one good x1.6 in
+## one system), a glut (x0.6) and a pirate outbreak (more pirates, bounties x1.5). Each lasts two hours; the three
+## start 40 minutes apart, so the board changes every 40 minutes.
+const NEWS_EPOCH := 7200
+const NEWS_MULT := {"shortage": 1.6, "glut": 0.6}
+var news_override: Array = []     # the autotest pins the stories here
+var _news_cache: Array = []
+var _news_key := -1
+
+
+func news_now() -> int:
+	return int(Time.get_unix_time_from_system())
+
+
+func news() -> Array:
+	if not news_override.is_empty():
+		return news_override
+	var now := news_now()
+	if now / 30 == _news_key:
+		return _news_cache
+	_news_key = now / 30
+	var out: Array = []
+	var ids: Array = []
+	for s in galaxy.get("systems", []):
+		ids.append(int(s["id"]))
+	if ids.is_empty():
+		return out
+	var kinds := ["shortage", "glut", "pirates"]
+	for slot in 3:
+		var shift: int = slot * NEWS_EPOCH / 3
+		var ep := (now + shift) / NEWS_EPOCH
+		var r := RandomNumberGenerator.new()
+		r.seed = hash("news:%d:%d" % [slot, ep])
+		var e := {"kind": kinds[slot], "ends": (ep + 1) * NEWS_EPOCH - shift, "id": "%d:%d" % [slot, ep]}
+		if slot < 2:
+			var sid: int = ids[r.randi() % ids.size()]
+			var legal: Array = []
+			for g in economy.get("goods", []):
+				if not is_illegal(sid, str(g["id"])):
+					legal.append(str(g["id"]))
+			e["sys"] = sid
+			e["good"] = legal[r.randi() % legal.size()]
+		else:
+			var wild: Array = []
+			for s in galaxy.get("systems", []):
+				if int(s["security"]) >= 1 and int(s["id"]) != 0:
+					wild.append(int(s["id"]))
+			e["sys"] = wild[r.randi() % wild.size()]
+		out.append(e)
+	if out.size() == 3 and out[0]["sys"] == out[1]["sys"] and out[0]["good"] == out[1]["good"]:
+		out.remove_at(1)     # the same good can't be short and glutted at once
+	_news_cache = out
+	return out
+
+
+func event_price_mult(sys_id: int, good: String) -> float:
+	for e in news():
+		if int(e["sys"]) == sys_id and str(e.get("good", "")) == good:
+			return float(NEWS_MULT.get(str(e["kind"]), 1.0))
+	return 1.0
+
+
+func pirate_outbreak(sys_id: int) -> bool:
+	for e in news():
+		if str(e["kind"]) == "pirates" and int(e["sys"]) == sys_id:
+			return true
+	return false
+
+
+## "Shortage of Medicine at Kordit" and the line under it.
+func news_text(e: Dictionary) -> Array:
+	var ru := lang() == "ru"
+	var sn := sys_name(int(e["sys"]))
+	var gn := name_of(goods_by_id.get(str(e.get("good", "")), {})) if e.has("good") else ""
+	match str(e["kind"]):
+		"shortage":
+			return [("%s: дефицит — %s" if ru else "%s: shortage of %s") % [sn, gn],
+				"Цена выросла в 1,6 раза — везите туда этот товар" if ru else "The price is up 1.6 times - bring it there"]
+		"glut":
+			return [("%s: затоваривание — %s" if ru else "%s: glut of %s") % [sn, gn],
+				"Цена упала до 0,6 — дешёвая закупка" if ru else "The price is down to 0.6 - buy it cheap"]
+	return [("%s: пиратская вспышка" if ru else "%s: pirate outbreak") % sn,
+		"Пиратов больше, награды за них ×1,5" if ru else "More pirates about, bounties x1.5"]
+
+
+func news_left(e: Dictionary) -> String:
+	var s := maxi(int(e["ends"]) - news_now(), 0)
+	var ru := lang() == "ru"
+	if s >= 3600:
+		return ("ещё %d ч %02d мин" if ru else "%dh %02dm left") % [s / 3600, (s % 3600) / 60]
+	return ("ещё %d мин" if ru else "%d min left") % maxi(s / 60, 1)
+
+
+# ------------------------------------------------------------------ paint schemes (0.2.34)
+## Bought once, yours for every ship. `hull` / `livery` tint the hull and livery materials of the model.
+const PAINTS := {
+	"factory": {"name_ru": "Заводская", "name_en": "Factory", "price": 0},
+	"crimson": {"name_ru": "Багровая", "name_en": "Crimson", "price": 2500, "hull": Color(0.62, 0.16, 0.14), "livery": Color(0.95, 0.85, 0.6)},
+	"cobalt": {"name_ru": "Кобальт", "name_en": "Cobalt", "price": 2500, "hull": Color(0.2, 0.32, 0.62), "livery": Color(1.0, 0.62, 0.15)},
+	"jungle": {"name_ru": "Джунгли", "name_en": "Jungle", "price": 3500, "hull": Color(0.33, 0.42, 0.24), "livery": Color(0.15, 0.15, 0.13)},
+	"arctic": {"name_ru": "Арктика", "name_en": "Arctic", "price": 3500, "hull": Color(1.0, 1.0, 1.0), "livery": Color(0.2, 0.85, 1.0)},
+	"stealth": {"name_ru": "Стелс", "name_en": "Stealth", "price": 6000, "hull": Color(0.16, 0.17, 0.19), "livery": Color(0.85, 0.12, 0.1)},
+	"royal": {"name_ru": "Королевская", "name_en": "Royal", "price": 9000, "hull": Color(0.36, 0.17, 0.52), "livery": Color(1.0, 0.8, 0.25)},
+	"gold": {"name_ru": "Золото", "name_en": "Gold", "price": 20000, "hull": Color(1.0, 0.78, 0.3), "livery": Color(0.12, 0.12, 0.14)},
+}
+const PAINT_ORDER := ["factory", "crimson", "cobalt", "jungle", "arctic", "stealth", "royal", "gold"]
+
+
+func paint() -> String:
+	var p := str(state.get("paint", "factory"))
+	return p if PAINTS.has(p) else "factory"
+
+
+func owns_paint(id: String) -> bool:
+	return id == "factory" or id in state.get("paints", [])
+
+
+## Buys (if not owned) and applies a scheme. Returns false when the pilot can't pay.
+func choose_paint(id: String) -> bool:
+	if not PAINTS.has(id):
+		return false
+	if not owns_paint(id):
+		var pr := int(PAINTS[id]["price"])
+		if int(state["cash"]) < pr:
+			return false
+		add_cash(-pr)
+		var owned: Array = state.get("paints", [])
+		owned.append(id)
+		state["paints"] = owned
+		Sfx.play("ui_buy")
+	state["paint"] = id
+	paint_changed.emit()
+	return true
 
 
 func _impact(sys_id: int, good: String, q: int, selling: bool) -> void:
@@ -349,7 +533,7 @@ func sell(good: String, q: int) -> int:
 	q = mini(q, have)
 	if q <= 0:
 		return 0
-	var unit := sell_price(sid, good)
+	var unit := black_price(sid, good) if is_illegal(sid, good) else sell_price(sid, good)
 	var paid: Dictionary = state.get("paid", {})
 	var avg := float(paid.get(good, 0.0)) / maxf(have, 1)
 	paid[good] = maxf(float(paid.get(good, 0.0)) - avg * q, 0.0)
@@ -674,7 +858,7 @@ const STR := {
 	"play": ["ИГРАТЬ", "PLAY"], "continue": ["ПРОДОЛЖИТЬ", "CONTINUE"], "new_game": ["НОВАЯ ИГРА", "NEW GAME"],
 	"settings": ["НАСТРОЙКИ", "SETTINGS"], "exit": ["ВЫХОД", "EXIT"], "back": ["Назад", "Back"],
 	"market": ["Рынок", "Market"], "shipyard": ["Верфь", "Shipyard"], "services": ["Ремонт и топливо", "Repair & fuel"],
-	"bank": ["Банк", "Bank"], "bounties": ["Награды", "Bounties"], "jobs": ["Задания", "Jobs"], "galaxy": ["Карта галактики", "Galaxy map"],
+	"bank": ["Банк", "Bank"], "bounties": ["Награды", "Bounties"], "jobs": ["Задания", "Jobs"], "news": ["Новости", "News"], "galaxy": ["Карта галактики", "Galaxy map"],
 	"launch": ["ВЗЛЁТ", "LAUNCH"], "buy": ["Купить", "Buy"], "sell": ["Продать", "Sell"], "all": ["Всё", "All"],
 	"cargo": ["Трюм", "Cargo"], "credits": ["кр", "cr"], "cash": ["Наличные", "Cash"], "deposit": ["Положить", "Deposit"],
 	"withdraw": ["Снять", "Withdraw"], "repair": ["Починить корпус", "Repair hull"], "refuel": ["Заправить", "Refuel"],

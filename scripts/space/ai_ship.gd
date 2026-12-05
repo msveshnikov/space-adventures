@@ -150,6 +150,19 @@ func _physics_process(dt: float) -> void:
 				desired = r5[0]
 				thr = r5[1]
 				fire_at = r5[2]
+		"scan":
+			# a police scan (0.2.34): hold station 400 m behind the pilot
+			if hunt == null or not is_instance_valid(hunt) or (hunt is Ship and (hunt as Ship).dead):
+				mode = "patrol"
+			else:
+				var spot: Vector3 = hunt.global_position + hunt.global_basis.z * 400.0
+				var to_spot := spot - global_position
+				if to_spot.length() > 120.0:
+					desired = to_spot.normalized()
+					thr = clampf(to_spot.length() / 900.0, 0.25, 1.0)
+				else:
+					desired = -hunt.global_basis.z
+					thr = clampf((hunt as Ship).speed() / maxf(max_speed, 1.0), 0.0, 1.0)
 		"flee":
 			var away := forward()
 			if hunt and is_instance_valid(hunt):

@@ -32,8 +32,15 @@ var _tp_swing := Vector2.ZERO           # the chase camera lags into turns (smoo
 const AIM_PITCH_DEG := 10.0
 
 
+func _on_paint() -> void:
+	apply_paint(Game.paint())
+
+
 func setup_player() -> void:
 	setup_ship(Game.state.get("ship", "sparrow"), "player")
+	apply_paint(Game.paint())
+	if not Game.paint_changed.is_connected(_on_paint):
+		Game.paint_changed.connect(_on_paint)
 	model.visible = false
 	max_speed = Game.stat("speed")
 	max_shield = Game.stat("shield")

@@ -58,6 +58,9 @@ func apply_state(m: Dictionary, world: World) -> void:
 	shield = float(m.get("sh", shield))
 	hull = float(m.get("hu", hull))
 	net_throttle = float(m.get("th", 0.5))
+	var pt := str(m.get("pt", "factory"))
+	if pt != paint_id:
+		apply_paint(pt)
 	velocity = _vel
 	_refresh_tag()
 
