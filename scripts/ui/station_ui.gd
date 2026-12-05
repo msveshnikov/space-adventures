@@ -847,38 +847,251 @@ func _buy_missile(price: int, n := 1) -> void:
 
 
 # ------------------------------------------------------------------ services
+## The station dock: one "service everything" strip with the total, then three cards (hull, fuel, missiles), each with
+## a gauge, what it costs and a full / "as much as the money allows" button, and the price digest under them.
 func _services() -> void:
 	var ru := Game.lang() == "ru"
 	var sv: Dictionary = Game.economy["services"]
-	content.add_child(UiKit.label(Game.t("services"), 26, UiKit.ORANGE))
-	var p := World.inst.player
-	var missing := maxf(0.0, Game.stat("hull") - float(Game.state["hull"]))
-	var rc := int(ceil(missing * float(sv["repair_cr_per_hull_point"])))
-	var w := [290, 190, 110, 140]
-	content.add_child(_row([Game.t("repair"), "%d / %d" % [int(Game.state["hull"]), int(Game.stat("hull"))], UiKit.money(rc),
-		_small(Game.t("repair"), func(): _repair(rc), missing > 0.5 and int(Game.state["cash"]) >= rc)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
-	var need := maxf(0.0, Game.stat("jump") - float(Game.state["fuel_ly"]))
-	var fc := int(ceil(need * float(sv["fuel_cr_per_ly"])))
-	content.add_child(_row([Game.t("refuel"), "%.1f / %.0f %s" % [float(Game.state["fuel_ly"]), Game.stat("jump"), Game.t("ly")], UiKit.money(fc),
-		_small(Game.t("refuel"), func(): _refuel(fc), need > 0.05 and int(Game.state["cash"]) >= fc)], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+	var cash := int(Game.state["cash"])
+	content.add_child(_tab_title(Game.t("services"), "Док станции: заделать пробоины, залить баки и пополнить ракеты перед вылетом." if ru else
+		"The station dock: patch the hull, fill the tanks and restock missiles before you launch."))
+	var hull_max := Game.stat("hull")
+	var hull := float(Game.state["hull"])
+	var rate_h := float(sv["repair_cr_per_hull_point"])
+	var missing := maxf(0.0, hull_max - hull)
+	var rc := int(ceil(missing * rate_h)) if missing > 0.5 else 0
+	var fuel_max := Game.stat("jump")
+	var fuel := float(Game.state["fuel_ly"])
+	var rate_f := float(sv["fuel_cr_per_ly"])
+	var need := maxf(0.0, fuel_max - fuel)
+	var fc := int(ceil(need * rate_f)) if need > 0.05 else 0
+	var slots := int(Game.stat("missile_slots"))
+	var have := int(Game.state.get("missiles", 0))
+	var mp := int(sv["missile_cr"])
+	var mc := maxi(0, slots - have) * mp
+	var total := rc + fc + mc
+	# --- one press for everything
+	var strip := PanelContainer.new()
+	var all_ok := total == 0
+	strip.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(UiKit.GREEN if all_ok else UiKit.ORANGE, 0.55), 1))
+	var sh := UiKit.hbox(12)
+	strip.add_child(sh)
+	var sl := UiKit.label(("Корабль готов к вылету: корпус цел, баки полны, ракеты на месте." if ru else
+		"Ready to launch: the hull is sound, the tanks are full, the racks are loaded.") if all_ok else
+		(("Обслужить всё — корпус, топливо и ракеты: %s" if ru else "Service everything - hull, fuel and missiles: %s") % UiKit.money(total)),
+		19, UiKit.GREEN if all_ok else UiKit.TEXT)
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sh.add_child(sl)
+	if not all_ok:
+		var all_b := UiKit.accent_button(("Обслужить · %s" if ru else "Service · %s") % UiKit.money(total) if cash >= total else
+			(("На все деньги · %s" if ru else "All I can afford · %s") % UiKit.money(cash)), func():
+			_service_all()
+			show_tab(tab), 18)
+		all_b.disabled = cash <= 0
+		all_b.custom_minimum_size = Vector2(UiKit.px(240), UiKit.px(44))
+		sh.add_child(all_b)
+	content.add_child(strip)
+	# --- the three cards
+	var cards := UiKit.hbox(12)
+	var hf := hull / maxf(hull_max, 1.0)
+	var hcol := UiKit.GREEN if hf > 0.66 else (Color(1.0, 0.75, 0.25) if hf > 0.33 else UiKit.RED)
+	var hb: Array = []
+	if rc > 0:
+		hb.append(_small(("Починить · %s" if ru else "Repair · %s") % UiKit.money(rc), func(): _repair_by(missing, rc), cash >= rc))
+		var pts := floorf(float(cash) / rate_h)
+		if cash < rc and pts >= 1.0:
+			hb.append(_small(("На %s · +%d ед." if ru else "%s · +%d pts") % [UiKit.money(int(ceil(pts * rate_h))), int(pts)],
+				func(): _repair_by(pts, int(ceil(pts * rate_h)))))
+	cards.add_child(_service_card("hull", "Корпус" if ru else "Hull", "%d / %d" % [int(hull), int(hull_max)], hf, hcol,
+		("Без повреждений" if ru else "No damage") if rc == 0 else (("Пробоины: %d ед. · %s за единицу" if ru else "Damage: %d pts · %s per point")
+		% [int(ceil(missing)), UiKit.money(int(rate_h))]), hb))
+	var reach := _systems_within(fuel)
+	var fb: Array = []
+	if fc > 0:
+		fb.append(_small(("Заправить · %s" if ru else "Refuel · %s") % UiKit.money(fc), func(): _refuel_by(need, fc), cash >= fc))
+		var ly := floorf(float(cash) / rate_f * 10.0) / 10.0
+		if cash < fc and ly >= 0.1:
+			fb.append(_small(("На %s · +%.1f св. лет" if ru else "%s · +%.1f ly") % [UiKit.money(int(ceil(ly * rate_f))), ly],
+				func(): _refuel_by(ly, int(ceil(ly * rate_f)))))
+	var fsub := ("В досягаемости: %d %s" if ru else "In range: %d system%s") % [reach, _plural_sys(reach) if ru else ("" if reach == 1 else "s")]
+	if fc > 0:
+		var full := _systems_within(fuel_max)
+		fsub += (" · полный бак: %d" if ru else " · full tank: %d") % full
+	cards.add_child(_service_card("fuel", "Топливо" if ru else "Fuel", "%.1f / %.0f %s" % [fuel, fuel_max, Game.t("ly")],
+		fuel / maxf(fuel_max, 0.1), UiKit.TEAL, fsub, fb))
+	var mb: Array = []
+	if slots == 0:
+		mb.append(_small("Подвеска на верфи" if ru else "Racks: shipyard", func(): show_tab.call_deferred("shipyard")))
+		cards.add_child(_service_card("missile", "Ракеты" if ru else "Missiles", "—", 0.0, UiKit.ORANGE,
+			"Сначала купите ракетную подвеску" if ru else "Buy a missile rack first", mb))
+	else:
+		var fill := mini(slots - have, cash / maxi(mp, 1))
+		if have < slots:
+			mb.append(_small("+1 · %s" % UiKit.money(mp), func(): _buy_missile(mp), cash >= mp))
+			if slots - have > 1:
+				mb.append(_small(("Все +%d · %s" if ru else "Fill +%d · %s") % [maxi(fill, 0), UiKit.money(maxi(fill, 0) * mp)],
+					func(): _buy_missile(mp, fill), fill > 1))
+		cards.add_child(_service_card("missile", "Ракеты" if ru else "Missiles", "%d / %d" % [have, slots], float(have) / float(slots),
+			UiKit.ORANGE, ("Подвеска полна" if ru else "Racks full") if have >= slots else (("%s за ракету" if ru else "%s per missile") % UiKit.money(mp)), mb))
+	content.add_child(cards)
+	# --- price digest
 	var dc := int(sv["price_digest_cr"])
-	content.add_child(_row([Game.t("price_digest"), "", UiKit.money(dc), _small(Game.t("buy"), func(): _digest(dc), int(Game.state["cash"]) >= dc)], w,
-		[UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
-	content.add_child(_note("Сводка покажет цены всех систем в пределах 12 св. лет на карте галактики." if ru else
-		"The digest shows prices of all systems within 12 ly on the galaxy map.", 16, UiKit.DIM))
+	var near := 0
+	var sid := int(Game.state["system"])
+	for sy in Game.galaxy.get("systems", []):
+		if int(sy["id"]) != sid and Game.distance_ly(sid, int(sy["id"])) <= 12.0:
+			near += 1
+	var dp := PanelContainer.new()
+	dp.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(UiKit.TEAL, 0.3), 1))
+	var dh := UiKit.hbox(12)
+	dp.add_child(dh)
+	dh.add_child(_service_icon("digest", UiKit.TEAL))
+	var dv := UiKit.vbox(2)
+	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dv.add_child(UiKit.label(Game.t("price_digest"), 20, UiKit.TEAL))
+	var dn := _note(("Цены всех %d систем в пределах 12 св. лет появятся на карте галактики — видно, где что выгодно продать." if ru else
+		"Prices of all %d systems within 12 ly go onto the galaxy map, so you can see where to sell.") % near, 15, UiKit.DIM)
+	dv.add_child(dn)
+	dh.add_child(dv)
+	var db := _small(("Купить · %s" if ru else "Buy · %s") % UiKit.money(dc), func(): _digest(dc), cash >= dc)
+	db.custom_minimum_size.x = UiKit.px(170)
+	dh.add_child(db)
+	content.add_child(dp)
 
 
-func _repair(c: int) -> void:
-	Game.add_cash(-c)
-	Game.state["hull"] = Game.stat("hull")
+## A service card: icon and title, a big value, a gauge, one line of detail and its buttons.
+func _service_card(icon: String, title: String, value: String, frac: float, col: Color, sub: String, buttons: Array) -> Control:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.size_flags_stretch_ratio = 1.0
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(col, 0.5), 1))
+	var v := UiKit.vbox(6)
+	pc.add_child(v)
+	var head := UiKit.hbox(8)
+	head.add_child(_service_icon(icon, col))
+	var hl := UiKit.label(title, 20, col)
+	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(hl)
+	v.add_child(head)
+	v.add_child(UiKit.label(value, 28, UiKit.TEXT))
+	var bar := Control.new()
+	bar.custom_minimum_size = Vector2(0, UiKit.px(12))
+	var f := clampf(frac, 0.0, 1.0)
+	bar.draw.connect(func(): UiKit.bar(bar, Rect2(Vector2.ZERO, bar.size), f, col, 16))
+	v.add_child(bar)
+	var sl := UiKit.label(sub, 15, UiKit.DIM)
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sl.custom_minimum_size.x = UiKit.px(200)
+	v.add_child(sl)
+	if buttons.is_empty():
+		var ok := UiKit.label("✓ " + ("В порядке" if Game.lang() == "ru" else "All good"), 17, UiKit.GREEN)
+		ok.custom_minimum_size.y = UiKit.px(40)
+		ok.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		v.add_child(ok)
+	for b in buttons:
+		(b as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(b)
+	return pc
+
+
+## Line icons for the dock cards: a hull plate with a weld seam, a fuel canister, a missile, a price chart.
+func _service_icon(kind: String, col: Color) -> Control:
+	var c := Control.new()
+	var s := float(UiKit.px(30))
+	c.custom_minimum_size = Vector2(s, s)
+	c.draw.connect(_draw_service_icon.bind(c, kind, col, s))
+	return c
+
+
+func _draw_service_icon(c: Control, kind: String, col: Color, s: float) -> void:
+	var w := 2.0
+	var k := s / 30.0
+	match kind:
+		"hull":
+			var pts := PackedVector2Array([Vector2(15, 2), Vector2(27, 8), Vector2(25, 22), Vector2(15, 28), Vector2(5, 22), Vector2(3, 8), Vector2(15, 2)])
+			for i in pts.size():
+				pts[i] *= k
+			c.draw_polyline(pts, col, w)
+			c.draw_line(Vector2(9, 15) * k, Vector2(21, 15) * k, col, w)
+			for x in [10, 14, 18]:
+				c.draw_line(Vector2(x, 12) * k, Vector2(x + 2, 18) * k, Color(col, 0.7), 1.5)
+		"fuel":
+			c.draw_rect(Rect2(Vector2(7, 7) * k, Vector2(16, 21) * k), col, false, w)
+			c.draw_line(Vector2(11, 7) * k, Vector2(11, 3) * k, col, w)
+			c.draw_line(Vector2(11, 3) * k, Vector2(19, 3) * k, col, w)
+			c.draw_rect(Rect2(Vector2(10, 17) * k, Vector2(10, 8) * k), Color(col, 0.6))
+		"missile":
+			c.draw_line(Vector2(6, 24) * k, Vector2(22, 8) * k, col, w * 1.6)
+			c.draw_colored_polygon(PackedVector2Array([Vector2(22, 8) * k, Vector2(27, 3) * k, Vector2(24, 11) * k]), col)
+			c.draw_line(Vector2(6, 24) * k, Vector2(4, 18) * k, col, w)
+			c.draw_line(Vector2(6, 24) * k, Vector2(12, 26) * k, col, w)
+		"digest":
+			for i in 4:
+				var hgt: float = [8.0, 15.0, 11.0, 21.0][i]
+				c.draw_rect(Rect2(Vector2(4 + i * 6, 26 - hgt) * k, Vector2(4, hgt) * k), Color(col, 0.75))
+			c.draw_line(Vector2(3, 27) * k, Vector2(28, 27) * k, col, 1.5)
+
+
+func _systems_within(ly: float) -> int:
+	var sid := int(Game.state["system"])
+	var n := 0
+	for sy in Game.galaxy.get("systems", []):
+		if int(sy["id"]) != sid and Game.distance_ly(sid, int(sy["id"])) <= ly + 0.01:
+			n += 1
+	return n
+
+
+func _plural_sys(n: int) -> String:
+	if n % 100 >= 11 and n % 100 <= 14:
+		return "систем"
+	if n % 10 == 1:
+		return "система"
+	if n % 10 in [2, 3, 4]:
+		return "системы"
+	return "систем"
+
+
+func _repair_by(points: float, cost: int) -> void:
+	if points <= 0.0 or int(Game.state["cash"]) < cost:
+		return
+	Game.add_cash(-cost)
+	Game.state["hull"] = minf(Game.stat("hull"), float(Game.state["hull"]) + points)
 	World.inst.player.refresh_stats()
 	Sfx.play("ui_buy")
 
 
-func _refuel(c: int) -> void:
-	Game.add_cash(-c)
-	Game.state["fuel_ly"] = Game.stat("jump")
+func _refuel_by(ly: float, cost: int) -> void:
+	if ly <= 0.0 or int(Game.state["cash"]) < cost:
+		return
+	Game.add_cash(-cost)
+	Game.state["fuel_ly"] = minf(Game.stat("jump"), float(Game.state["fuel_ly"]) + ly)
 	Sfx.play("ui_buy")
+
+
+## Everything the money allows, in order of need: the hull, then fuel, then missiles.
+func _service_all() -> void:
+	var sv: Dictionary = Game.economy["services"]
+	var rate_h := float(sv["repair_cr_per_hull_point"])
+	var missing := maxf(0.0, Game.stat("hull") - float(Game.state["hull"]))
+	var pts := minf(missing, floorf(float(Game.state["cash"]) / rate_h)) if missing > 0.5 else 0.0
+	if pts >= missing - 0.001 and missing > 0.5:
+		_repair_by(missing, int(ceil(missing * rate_h)))
+	elif pts >= 1.0:
+		_repair_by(pts, int(ceil(pts * rate_h)))
+	var rate_f := float(sv["fuel_cr_per_ly"])
+	var need := maxf(0.0, Game.stat("jump") - float(Game.state["fuel_ly"]))
+	if need > 0.05:
+		var ly := minf(need, floorf(float(Game.state["cash"]) / rate_f * 10.0) / 10.0)
+		if ly >= need - 0.001:
+			_refuel_by(need, int(ceil(need * rate_f)))
+		elif ly >= 0.1:
+			_refuel_by(ly, int(ceil(ly * rate_f)))
+	var mp := int(sv["missile_cr"])
+	var n := mini(int(Game.stat("missile_slots")) - int(Game.state.get("missiles", 0)), int(Game.state["cash"]) / maxi(mp, 1))
+	if n > 0:
+		_buy_missile(mp, n)
 
 
 func _digest(c: int) -> void:

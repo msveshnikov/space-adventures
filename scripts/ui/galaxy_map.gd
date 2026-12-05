@@ -29,6 +29,9 @@ var _touches: Dictionary = {}
 var _touch0 := Vector2.INF     # where the first finger went down (a tap selects, a drag pans)
 var _root: Control
 var _pad_hint: Label
+var info_scroll: ScrollContainer
+var actions: VBoxContainer     # route / jump under the scrolling info, always on screen
+var back_btn: Button
 
 
 func _ready() -> void:
@@ -74,13 +77,22 @@ func _ready() -> void:
 	root.add_child(side)
 	var sv := UiKit.vbox(6)
 	side.add_child(sv)
+	# the system's text (prices, pilots, SOS, jobs) scrolls; the route / jump buttons and Back stay pinned at the
+	# bottom, so a long text can no longer push Back off the screen
+	info_scroll = ScrollContainer.new()
+	info_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sv.add_child(info_scroll)
 	info = UiKit.vbox(4)
-	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sv.add_child(info)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_scroll.add_child(info)
+	actions = UiKit.vbox(6)
+	sv.add_child(actions)
 	_pad_hint = UiKit.label("", 15, UiKit.DIM)
 	_pad_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sv.add_child(_pad_hint)
-	sv.add_child(UiKit.button(Game.t("back"), func(): closed.emit(), 22))
+	back_btn = UiKit.button(Game.t("back"), func(): closed.emit(), 22)
+	sv.add_child(back_btn)
 
 
 ## Margins clear the rounded corners and the camera cut-out of phones (safe area), at least 5% (sides) and 4% (top, bottom) of the screen, like the station screen.
@@ -410,6 +422,8 @@ func _draw_map() -> void:
 func _fill_info() -> void:
 	for c in info.get_children():
 		c.queue_free()
+	for c in actions.get_children():
+		c.queue_free()
 	if selected < 0:
 		return
 	var ru := Game.lang() == "ru"
@@ -489,6 +503,6 @@ func _fill_info() -> void:
 				World.inst.start_jump(selected), 20)
 			jb.disabled = d > Game.stat("jump")
 			row.add_child(jb)
-		info.add_child(row)
+		actions.add_child(row)
 		if d > Game.stat("jump"):
-			info.add_child(UiKit.label(Game.t("out_of_range"), 16, UiKit.RED))
+			actions.add_child(UiKit.label(Game.t("out_of_range"), 16, UiKit.RED))

@@ -1140,6 +1140,29 @@ func _run() -> void:
 	check(int(Game.state["missiles"]) == 2, "buy 2 missiles")
 	main.station_ui.show_tab("services")
 	await shot("03_services")
+	# the dock: damage, low fuel, empty racks -> one "service everything" press fixes all of it
+	Game.state["hull"] = Game.stat("hull") * 0.4
+	Game.state["fuel_ly"] = 2.5
+	Game.state["missiles"] = 0
+	main.station_ui.show_tab("services")
+	await wait(0.3)
+	await shot("03b_services_needed")
+	var cash_dock := int(Game.state["cash"])
+	main.station_ui._service_all()
+	check(float(Game.state["hull"]) >= Game.stat("hull") - 0.01 and float(Game.state["fuel_ly"]) >= Game.stat("jump") - 0.01
+		and int(Game.state["missiles"]) == int(Game.stat("missile_slots")) and int(Game.state["cash"]) < cash_dock, "service everything: hull, fuel, missiles")
+	# short of money: the hull is patched as far as the cash goes, nothing goes negative
+	Game.state["hull"] = Game.stat("hull") * 0.5
+	var keep_cash := int(Game.state["cash"])
+	Game.state["cash"] = 300
+	main.station_ui._service_all()
+	check(int(Game.state["cash"]) >= 0 and float(Game.state["hull"]) > Game.stat("hull") * 0.5 and float(Game.state["hull"]) < Game.stat("hull"),
+		"service on a small budget: part of the hull (%.0f, %d cr left)" % [float(Game.state["hull"]), int(Game.state["cash"])])
+	Game.state["cash"] = keep_cash
+	Game.state["hull"] = Game.stat("hull")
+	main.station_ui.show_tab("services")
+	await wait(0.3)
+	await shot("03c_services_ready")
 	main.station_ui.show_tab("market")
 	# ---- 2. launch
 	main.launch()
@@ -1171,6 +1194,13 @@ func _run() -> void:
 	main.open_map(true)
 	await wait(0.6)
 	await shot("06_galaxy_map")
+	# a system with a lot of text (prices, pilots, SOS, jobs): the text scrolls, Back and JUMP stay on the screen
+	for i in 30:
+		main.gmap.info.add_child(UiKit.label("filler line %d of a very long system description" % i, 16))
+	await wait(0.3)
+	check(_on_screen(main.gmap.back_btn) and main.gmap.actions.get_child_count() > 0 and _on_screen(main.gmap.actions),
+		"galaxy map: Back and the jump buttons stay on screen under a long text")
+	await shot("06e_galaxy_long_info")
 	main.close_map()
 	# the hyperdrive needs only 5 km from a station (the cruise drive still drops at 9 km)
 	var st0_true: Vector3 = w().true_pos(w().stations[0])
