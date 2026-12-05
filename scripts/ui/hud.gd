@@ -328,6 +328,8 @@ func _draw_flat_gauges(vp: Vector2, p: PlayerShip) -> void:
 	var ws: Array[float] = [h * 2.3, h * 1.7, h * 2.3]
 	var gap := h * 0.08
 	var x: float = (vp.x - (ws[0] + ws[1] + ws[2] + gap * 2.0)) * 0.5
+	if Game.use_touch():
+		x = maxf(x, vp.x * 0.272)   # right of the power buttons (they end at 26 %)
 	var y := vp.y - h - maxf(10.0, UiKit.safe_insets(self).w)
 	var names := ["SCREEN_left", "SCREEN_radar", "SCREEN_right"]
 	for i in 3:

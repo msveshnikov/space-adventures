@@ -1187,6 +1187,9 @@ func _run() -> void:
 	await wait(0.4)
 	check(p().third_person and p().model.visible and not p().cockpit.visible and p().cam.position.z > 5.0, "third-person view: ship shown, camera behind")
 	await shot("06d_third_person")
+	if Game.use_touch():
+		var pr: Rect2 = main.touch._rect(main.touch._buttons.filter(func(b): return b[0] == "pip_reset")[0][1])
+		check(pr.end.x < main.hud.draw.size.x * 0.272, "power buttons end left of the outside gauges (%s)" % str(pr))
 	var tl: Rect2 = main.hud.top_label.get_global_rect()
 	var vw: float = main.hud.top_label.get_viewport_rect().size.x
 	check(tl.position.x < vw * 0.06 and (not Game.use_touch() or tl.end.x <= vw * 0.675 + 1.0), "the system line is top-left, clear of the touch buttons (%s)" % str(tl))
