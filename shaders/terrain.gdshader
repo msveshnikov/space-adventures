@@ -11,7 +11,7 @@ uniform sampler2D t_top : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D t_beach : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D n_low : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D n_rock : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D mask : filter_linear, repeat_disable;   // r = forest density, g = mid-layer amount
+uniform sampler2D mask : filter_linear, repeat_disable;   // r = forest density, g = mid-layer amount, b = dry, a = light
 uniform vec4 mask_rect = vec4(-14000.0, -14000.0, 28000.0, 28000.0);
 uniform vec3 c_low : source_color = vec3(1.0);
 uniform vec3 c_mid : source_color = vec3(1.0);
@@ -19,6 +19,10 @@ uniform vec3 c_rock : source_color = vec3(1.0);
 uniform vec3 c_top : source_color = vec3(1.0);
 uniform vec3 c_beach : source_color = vec3(1.0);
 uniform vec3 c_forest : source_color = vec3(0.18, 0.28, 0.12);
+uniform vec3 c_dry : source_color = vec3(1.0);   // 0.2.38: tint of the dry areas
+uniform sampler2D t_canopy : source_color, filter_linear_mipmap_anisotropic, repeat_enable;   // woods seen from above
+uniform vec3 c_canopy : source_color = vec3(1.0);
+uniform bool canopy_on = false;
 uniform float forest_dark = 0.65;
 uniform float top_h = 600.0;
 uniform float top_amount = 1.0;
@@ -53,8 +57,24 @@ void fragment() {
 	vec3 rock = two_scale(t_rock, p * 0.8) * c_rock;
 	vec3 top = two_scale(t_top, p) * c_top;
 	vec3 col = mix(low, mid, smoothstep(0.35, 0.75, m.g));
+	// 0.2.38: wide swings so the land is not one carpet: dry and lush areas, lighter and darker patches, and the
+	// mid layer sampled at 300 m (relative to its own average, the last mip) against visible tiling from above
+	col = mix(col, col * c_dry, smoothstep(0.3, 0.85, m.b) * 0.85);
+	float lum_avg = max(dot(textureLod(t_mid, vec2(0.5), 14.0).rgb, vec3(0.333)), 0.03);
+	float macro = dot(texture(t_mid, p / 310.0 + vec2(0.13, 0.57)).rgb, vec3(0.333)) / lum_avg;
+	col *= mix(1.0, macro, 0.5) * (0.8 + 0.4 * m.a);
 	// forests: darker, greener ground (and from afar the woods themselves)
-	col = mix(col, col * c_forest * 2.2, m.r * forest_dark);
+	if (canopy_on) {
+		// 0.2.38: the woods are a canopy photo on the ground (the drawn trees stand on it near the camera)
+		vec3 can = texture(t_canopy, p / 150.0).rgb * c_canopy;
+		can = mix(can, texture(t_canopy, p / 610.0 + vec2(0.41, 0.17)).rgb * c_canopy, 0.35);
+		// near the camera the drawn trees take over and the woods' floor shows (darker ground) instead
+		float far = smoothstep(500.0, 1800.0, length(VERTEX));
+		vec3 floor_col = col * c_forest * 2.2;
+		col = mix(col, mix(floor_col, can, far), smoothstep(0.05, 0.6, m.r));
+	} else {
+		col = mix(col, col * c_forest * 2.2, m.r * forest_dark);
+	}
 	float beach = 1.0 - smoothstep(2.0, 14.0, wpos.y - water_h);
 	col = mix(col, two_scale(t_beach, p) * c_beach, beach);
 	float wr = smoothstep(0.22, 0.42, slope + (m.g - 0.5) * 0.08);

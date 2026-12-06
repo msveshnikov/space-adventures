@@ -28,45 +28,45 @@ const GATE_H := 46.0
 const BIOMES := {
 	"terran": {"low": "grass", "mid": "dirt", "rock": "rock", "top": "snow", "beach": "sand",
 		"c_low": Color(1, 1, 1), "c_mid": Color(0.95, 0.9, 0.85), "c_rock": Color(0.95, 0.95, 0.97), "c_top": Color(1, 1, 1),
-		"c_beach": Color(1.0, 0.96, 0.88), "c_forest": Color(0.26, 0.36, 0.17), "hills": 230.0, "mountains": 1350.0, "top_h": 950.0,
+		"c_beach": Color(1.0, 0.96, 0.88), "c_forest": Color(0.26, 0.36, 0.17), "c_dry": Color(1.18, 1.06, 0.72), "canopy": Color(0.9, 1.0, 0.9), "hills": 230.0, "mountains": 1350.0, "top_h": 950.0,
 		"water": -55.0, "water_kind": 0, "deep": Color(0.03, 0.16, 0.3), "shallow": Color(0.12, 0.5, 0.55),
 		"sky_top": Color(0.2, 0.42, 0.82), "sky_hor": Color(0.66, 0.79, 0.95), "fog": Color(0.67, 0.78, 0.9),
 		"sun": Color(1.0, 0.95, 0.86), "clouds": Color(1, 1, 1), "forest": 0.6,
-		"props": [["pine", 2200, 0.7, 1.35, Color(1, 1, 1), "tree", 5200.0], ["broadleaf", 500, 0.7, 1.2, Color(1, 1, 1), "tree", 4500.0],
+		"props": [["pine", 7500, 1.0, 2.0, Color(1, 1, 1), "tree", 5200.0], ["broadleaf", 2600, 1.1, 1.9, Color(1, 1, 1), "tree", 4500.0],
 			["boulder_a", 420, 0.6, 2.2, Color(0.85, 0.85, 0.86), "rock", 3000.0], ["boulder_c", 160, 0.8, 2.6, Color(0.8, 0.8, 0.8), "rock", 3500.0],
-			["bush", 900, 0.7, 1.5, Color(1, 1, 1), "small", 1800.0]]},
-	"ocean": {"low": "grass", "mid": "sand", "rock": "rock", "top": "grass", "beach": "sand",
-		"c_low": Color(0.85, 1.05, 0.75), "c_mid": Color(1.0, 0.96, 0.86), "c_rock": Color(0.85, 0.8, 0.72), "c_top": Color(0.7, 0.95, 0.6),
-		"c_beach": Color(1.08, 1.04, 0.95), "c_forest": Color(0.18, 0.4, 0.15), "hills": 160.0, "mountains": 700.0, "top_h": 5000.0,
+			["bush", 1600, 0.8, 1.8, Color(1, 1, 1), "small", 1800.0]]},
+	"ocean": {"low": "grass", "mid": "grass", "rock": "rock", "top": "grass", "beach": "sand",
+		"c_low": Color(0.85, 1.05, 0.75), "c_mid": Color(0.72, 0.95, 0.66), "c_rock": Color(0.85, 0.8, 0.72), "c_top": Color(0.7, 0.95, 0.6),
+		"c_beach": Color(1.1, 1.22, 1.5), "c_forest": Color(0.18, 0.4, 0.15), "c_dry": Color(1.12, 1.08, 0.8), "canopy": Color(0.85, 1.1, 0.8), "hills": 160.0, "mountains": 700.0, "top_h": 5000.0,
 		"water": -12.0, "water_kind": 0, "deep": Color(0.02, 0.17, 0.38), "shallow": Color(0.08, 0.62, 0.66),
 		"sky_top": Color(0.16, 0.44, 0.9), "sky_hor": Color(0.62, 0.82, 0.98), "fog": Color(0.64, 0.8, 0.95),
 		"sun": Color(1.0, 0.97, 0.9), "clouds": Color(1, 1, 1), "forest": 0.7,
-		"props": [["palm", 1500, 0.8, 1.4, Color(1, 1, 1), "tree", 4500.0], ["broadleaf", 450, 0.7, 1.1, Color(0.9, 1.1, 0.85), "tree", 4500.0],
-			["bush", 900, 0.8, 1.6, Color(0.9, 1.1, 0.8), "small", 1800.0], ["boulder_b", 300, 0.8, 2.0, Color(0.85, 0.8, 0.72), "rock", 2500.0]]},
+		"props": [["palm", 4500, 1.0, 1.8, Color(1, 1, 1), "tree", 4500.0], ["broadleaf", 1400, 1.0, 1.7, Color(0.9, 1.1, 0.85), "tree", 4500.0],
+			["bush", 1600, 0.8, 1.9, Color(0.9, 1.1, 0.8), "small", 1800.0], ["boulder_b", 300, 0.8, 2.0, Color(0.85, 0.8, 0.72), "rock", 2500.0]]},
 	"desert": {"low": "sand", "mid": "dirt", "rock": "rock", "top": "rock", "beach": "sand",
-		"c_low": Color(1.08, 0.85, 0.62), "c_mid": Color(1.25, 0.8, 0.55), "c_rock": Color(1.15, 0.66, 0.45), "c_top": Color(1.2, 0.72, 0.5),
-		"c_beach": Color(1, 0.85, 0.65), "c_forest": Color(0.5, 0.38, 0.22), "hills": 120.0, "mountains": 900.0, "top_h": 99999.0,
+		"c_low": Color(1.0, 0.93, 0.86), "c_mid": Color(1.08, 0.9, 0.78), "c_rock": Color(1.12, 0.85, 0.7), "c_top": Color(1.12, 0.88, 0.74),
+		"c_beach": Color(1, 0.92, 0.84), "c_forest": Color(0.5, 0.42, 0.32), "c_dry": Color(1.06, 1.0, 0.95), "hills": 120.0, "mountains": 900.0, "top_h": 99999.0,
 		"water": -9999.0, "water_kind": -1, "deep": Color(0, 0, 0), "shallow": Color(0, 0, 0),
 		"sky_top": Color(0.42, 0.52, 0.72), "sky_hor": Color(0.95, 0.75, 0.55), "fog": Color(0.92, 0.74, 0.56),
 		"sun": Color(1.0, 0.88, 0.72), "clouds": Color(1.0, 0.92, 0.82), "forest": 0.25, "terraces": 110.0,
-		"props": [["cactus", 700, 0.7, 1.4, Color(1, 1, 1), "tree", 3500.0], ["shrub", 1300, 0.8, 1.8, Color(1, 1, 1), "small", 1800.0],
+		"props": [["cactus", 1300, 0.9, 1.7, Color(1, 1, 1), "tree", 3500.0], ["shrub", 2200, 0.9, 2.0, Color(1, 1, 1), "small", 1800.0],
 			["pillar", 160, 1.0, 3.2, Color(1.25, 0.62, 0.42), "rock", 9000.0], ["boulder_a", 500, 0.6, 2.2, Color(1.2, 0.68, 0.48), "rock", 3000.0],
-			["deadtree", 120, 0.7, 1.1, Color(0.9, 0.8, 0.7), "tree", 3000.0]]},
+			["deadtree", 220, 0.9, 1.5, Color(0.9, 0.8, 0.7), "tree", 3000.0]]},
 	"ice": {"low": "snow", "mid": "snow", "rock": "rock", "top": "snow", "beach": "snow",
 		"c_low": Color(1, 1, 1), "c_mid": Color(0.82, 0.9, 1.0), "c_rock": Color(0.62, 0.7, 0.82), "c_top": Color(1, 1, 1),
-		"c_beach": Color(0.9, 0.95, 1.0), "c_forest": Color(0.75, 0.85, 1.0), "hills": 200.0, "mountains": 1500.0, "top_h": 99999.0,
+		"c_beach": Color(0.9, 0.95, 1.0), "c_forest": Color(0.75, 0.85, 1.0), "c_dry": Color(0.9, 0.95, 1.05), "hills": 200.0, "mountains": 1500.0, "top_h": 99999.0,
 		"water": -30.0, "water_kind": 2, "deep": Color(0, 0, 0), "shallow": Color(0, 0, 0),
 		"sky_top": Color(0.32, 0.55, 0.85), "sky_hor": Color(0.78, 0.88, 0.97), "fog": Color(0.8, 0.88, 0.96),
 		"sun": Color(0.95, 0.97, 1.0), "clouds": Color(1, 1, 1), "forest": 0.0,
 		"props": [["ice_shards", 600, 0.8, 3.0, Color(1, 1, 1), "rock", 4000.0], ["boulder_c", 350, 0.7, 2.4, Color(0.62, 0.7, 0.82), "rock", 3000.0],
 			["boulder_a", 300, 0.6, 2.0, Color(0.7, 0.76, 0.86), "rock", 2500.0]]},
-	"volcanic": {"low": "basalt", "mid": "dirt", "rock": "basalt", "top": "rock", "beach": "basalt",
-		"c_low": Color(1, 1, 1), "c_mid": Color(0.42, 0.36, 0.34), "c_rock": Color(1.2, 1.1, 1.1), "c_top": Color(0.5, 0.42, 0.4),
-		"c_beach": Color(0.8, 0.6, 0.5), "c_forest": Color(0.5, 0.45, 0.42), "hills": 200.0, "mountains": 1200.0, "top_h": 99999.0,
+	"volcanic": {"low": "basalt", "mid": "rock", "rock": "basalt", "top": "rock", "beach": "basalt",
+		"c_low": Color(1.35, 1.3, 1.3), "c_mid": Color(0.62, 0.5, 0.45), "c_rock": Color(1.2, 1.1, 1.1), "c_top": Color(0.5, 0.42, 0.4),
+		"c_beach": Color(0.8, 0.6, 0.5), "c_forest": Color(0.5, 0.45, 0.42), "c_dry": Color(1.15, 0.95, 0.85), "hills": 200.0, "mountains": 1200.0, "top_h": 99999.0,
 		"water": -35.0, "water_kind": 1, "deep": Color(0, 0, 0), "shallow": Color(0, 0, 0),
 		"sky_top": Color(0.22, 0.13, 0.12), "sky_hor": Color(0.62, 0.36, 0.26), "fog": Color(0.45, 0.3, 0.26),
 		"sun": Color(1.0, 0.78, 0.6), "clouds": Color(0.35, 0.32, 0.32), "forest": 0.2, "lava": Color(2.2, 0.6, 0.1),
-		"props": [["basalt_cols", 600, 0.8, 2.4, Color(1, 1, 1), "rock", 4000.0], ["deadtree", 500, 0.7, 1.3, Color(1, 1, 1), "tree", 3500.0],
+		"props": [["basalt_cols", 600, 0.8, 2.4, Color(1, 1, 1), "rock", 4000.0], ["deadtree", 900, 0.9, 1.6, Color(1, 1, 1), "tree", 3500.0],
 			["boulder_b", 450, 0.6, 2.2, Color(0.35, 0.32, 0.32), "rock", 2500.0]]},
 }
 
@@ -90,6 +90,7 @@ var _n_base: FastNoiseLite
 var _n_ridge: FastNoiseLite
 var _n_forest: FastNoiseLite
 var _n_mid: FastNoiseLite
+var _n_dry: FastNoiseLite
 var _wind: AudioStreamPlayer
 var _ground_warn := 0.0
 var takeoff_phase := 0
@@ -112,6 +113,7 @@ func build(sp: Spaceport) -> void:
 	_n_ridge = _noise(seed + 1, 1.0 / 5200.0, 4, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
 	_n_forest = _noise(seed + 2, 1.0 / 1500.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
 	_n_mid = _noise(seed + 3, 1.0 / 700.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
+	_n_dry = _noise(seed + 4, 1.0 / 3800.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
 	_build_mask()
 	_build_terrain()
 	if int(B["water_kind"]) >= 0:
@@ -197,7 +199,7 @@ func _warp(u: float) -> float:
 
 
 func _build_mask() -> void:
-	var S := 160
+	var S := 256
 	mask_img = Image.create(S, S, false, Image.FORMAT_RGBA8)
 	var fz := float(B["forest"])
 	for j in S:
@@ -205,12 +207,16 @@ func _build_mask() -> void:
 			var x := CENTER.x - L + (i + 0.5) / S * 2.0 * L
 			var z := CENTER.z - L + (j + 0.5) / S * 2.0 * L
 			var h := height(x, z)
-			var f := _ss(0.05, 0.35, _n_forest.get_noise_2d(x, z) + fz * 0.35 - 0.2) * fz
+			# 0.2.38: woods with clear edges at full density; the biome's "forest" sets how much land they cover
+			var f := _ss(0.0, 0.12, _n_forest.get_noise_2d(x, z) + fz * 0.35 - 0.2) if fz > 0.0 else 0.0
 			f *= 1.0 - _ss(float(B["top_h"]) - 250.0, float(B["top_h"]) - 60.0, h)
 			f *= _ss(water_h + 4.0, water_h + 20.0, h)
 			f *= _ss(150.0, 400.0, _flat_dist(x, z).x)
 			var m := _n_mid.get_noise_2d(x, z) * 0.5 + 0.5
-			mask_img.set_pixel(i, j, Color(f, m, 0, 1))
+			# b: wide lush / dry swing of the ground colour; a: brightness patches (both against a uniform carpet)
+			var dry := clampf(_n_dry.get_noise_2d(x, z) * 0.9 + 0.5, 0.0, 1.0)
+			var br := clampf(_n_mid.get_noise_2d(x * 2.7 + 913.0, z * 2.7 - 377.0) * 0.8 + 0.5, 0.0, 1.0)
+			mask_img.set_pixel(i, j, Color(f, m, dry, br))
 
 
 func forest_at(x: float, z: float) -> float:
@@ -278,6 +284,12 @@ func _build_terrain() -> void:
 	m.set_shader_parameter("mask_rect", Vector4(CENTER.x - L, CENTER.z - L, 2.0 * L, 2.0 * L))
 	for c in ["c_low", "c_mid", "c_rock", "c_top", "c_beach", "c_forest"]:
 		m.set_shader_parameter(c, B[c])
+	m.set_shader_parameter("c_dry", B.get("c_dry", Color(1, 1, 1)))
+	if B.has("canopy"):
+		m.set_shader_parameter("t_canopy", load(G % ["canopy", "albedo"]))
+		m.set_shader_parameter("c_canopy", B["canopy"])
+		m.set_shader_parameter("canopy_on", true)
+	m.set_shader_parameter("tile", float(B.get("tile", 9.0)))
 	m.set_shader_parameter("top_h", float(B["top_h"]))
 	m.set_shader_parameter("water_h", water_h)
 	m.set_shader_parameter("detail_normals", not lite)
@@ -369,8 +381,15 @@ func _prepare(n: Node) -> void:
 
 
 # ------------------------------------------------------------------ nature
+## 0.2.38: crowns get leaves: the canopy photo mapped triplanar over them, tinted per kind (the flat colours of the
+## models looked like toys).
+const LEAF_TINT := {"leaf_round": Color(0.95, 1.0, 0.8), "leaf_pine": Color(0.68, 0.82, 0.62), "leaf_palm": Color(1.2, 1.25, 0.7),
+	"leaf_bush": Color(0.95, 1.05, 0.75)}
+
+
 func _prop_meshes() -> Dictionary:
 	var out := {}
+	var leaves: Texture2D = load("res://assets/textures/ground/canopy_albedo.png")
 	var sc: Node = (load("res://assets/props/planet_props.gltf") as PackedScene).instantiate()
 	for mi in sc.find_children("*", "MeshInstance3D", true, false):
 		var m: Mesh = (mi as MeshInstance3D).mesh.duplicate()
@@ -379,6 +398,11 @@ func _prop_meshes() -> Dictionary:
 			if mt is BaseMaterial3D:
 				var d := (mt as BaseMaterial3D).duplicate() as BaseMaterial3D
 				d.vertex_color_use_as_albedo = true   # MultiMesh instance colours tint each copy
+				if LEAF_TINT.has(mt.resource_name) and leaves:
+					d.albedo_texture = leaves
+					d.albedo_color = LEAF_TINT[mt.resource_name]
+					d.uv1_triplanar = true
+					d.uv1_scale = Vector3.ONE * 0.09
 				m.surface_set_material(s, d)
 		out[String(mi.name)] = m
 	sc.free()
@@ -400,8 +424,8 @@ func _build_props(seed: int) -> void:
 	var meshes := _prop_meshes()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var scale_n := 0.45 if Game.low_quality() or OS.get_name() == "Android" else 1.0
-	var CH := 1500.0
+	var scale_n := 0.3 if lite else 1.0
+	var CH := 900.0 if lite else 1000.0   # 0.2.38: smaller chunks: the far ones drop to a low LOD or out of range sooner
 	for spec in B["props"]:
 		var mesh: Mesh = meshes.get(str(spec[0]))
 		if mesh == null:
@@ -412,12 +436,16 @@ func _build_props(seed: int) -> void:
 		var cells: Dictionary = {}
 		var tries := 0
 		var placed := 0
-		while placed < count and tries < count * 8:
+		while placed < count and tries < count * 14:
 			tries += 1
 			var a := rng.randf() * TAU
 			var r := sqrt(rng.randf()) * reach
 			var x := cos(a) * r
 			var z := CENTER.z + sin(a) * r
+			if kind == "tree" and rng.randf() < 0.6:
+				# 0.2.38: most trees where they are seen: along the glide path and round the runway
+				x = rng.randf_range(-3800.0, 3800.0)
+				z = rng.randf_range(-3800.0, 9800.0)
 			var fd := _flat_dist(x, z)
 			if fd.x < (90.0 if kind == "small" else 140.0) or fd.y < 40.0:
 				continue
@@ -448,29 +476,60 @@ func _build_props(seed: int) -> void:
 			var br := rng.randf_range(0.82, 1.1)
 			cells[key].append([Transform3D(bas.scaled(Vector3.ONE * s), Vector3(x, h - 0.2 * s, z)), Color(tint.r * br, tint.g * br, tint.b * br)])
 			placed += 1
+		# 0.2.38: chunks beyond NEAR_LOD draw a simplified copy of the mesh (MultiMesh does not pick the imported LODs)
+		var range_end := float(spec[6]) * (0.55 if lite else 1.0)
+		var far_mesh: Mesh = _far_mesh(mesh) if kind != "small" and range_end > NEAR_LOD + 300.0 else null
 		for key in cells:
 			var list: Array = cells[key]
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.mesh = mesh
-			mm.instance_count = list.size()
 			var c := Vector3((key.x + 0.5) * CH, 0, (key.y + 0.5) * CH)
-			for i in list.size():
-				var t: Transform3D = list[i][0]
-				t.origin -= c
-				mm.set_instance_transform(i, t)
-				mm.set_instance_color(i, list[i][1])
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.position = c
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind != "small" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mmi.visibility_range_end = float(spec[6]) * (0.75 if scale_n < 1.0 else 1.0)
-			mmi.visibility_range_end_margin = 300.0
-			# fading turns a whole 1.5 km chunk into a transparent draw: only where it is cheap
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED if lite else GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			mmi.layers = LAND_LAYER
-			add_child(mmi)
+			for lod in ([0, 1] if far_mesh else [0]):
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_colors = true
+				mm.mesh = mesh if lod == 0 else far_mesh
+				mm.instance_count = list.size()
+				for i in list.size():
+					var t: Transform3D = list[i][0]
+					t.origin -= c
+					mm.set_instance_transform(i, t)
+					mm.set_instance_color(i, list[i][1])
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.position = c
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind != "small" and lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if far_mesh and lod == 0:
+					mmi.visibility_range_end = NEAR_LOD
+				else:
+					mmi.visibility_range_begin = NEAR_LOD if lod == 1 else 0.0
+					mmi.visibility_range_end = range_end
+					mmi.visibility_range_end_margin = 300.0
+					# fading turns a whole chunk into a transparent draw: only where it is cheap
+					mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED if lite else GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				mmi.layers = LAND_LAYER
+				add_child(mmi)
+
+
+const NEAR_LOD := 1300.0
+
+
+## A copy of a prop mesh with roughly a tenth of the triangles (meshoptimizer through ImporterMesh), for far chunks.
+func _far_mesh(m: Mesh) -> Mesh:
+	var im := ImporterMesh.new()
+	for s in m.get_surface_count():
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(s), [], {}, m.surface_get_material(s))
+	im.generate_lods(25.0, 60.0, [])
+	var out := ArrayMesh.new()
+	for s in im.get_surface_count():
+		var arr := im.get_surface_arrays(s)
+		var full: int = (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+		for l in im.get_surface_lod_count(s):
+			var ix := im.get_surface_lod_indices(s, l)
+			if ix.size() < full / 12 and l > 0:
+				break          # not below ~1/12: a crown must stay a crown
+			arr[Mesh.ARRAY_INDEX] = ix
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(s, im.get_surface_material(s))
+	return out
 
 
 func _build_clouds(seed: int) -> void:
@@ -565,7 +624,7 @@ func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 	_saved_env = {"sky": env.sky.sky_material, "amb": env.ambient_light_color, "amb_e": env.ambient_light_energy,
 		"fog": env.fog_enabled, "sun_c": sun.light_color, "sun_e": sun.light_energy, "sun_b": sun.global_basis,
 		"shadow": sun.shadow_enabled, "glow": env.glow_intensity, "exp": env.tonemap_exposure}
-	var sun_pos := Vector3(-0.55, 0.62, -0.56).normalized()
+	var sun_pos := Vector3(-0.6, 0.48, -0.55).normalized()   # 0.2.38: lower sun, the hills get some shading
 	sun.global_basis = Basis.looking_at(-sun_pos, Vector3.UP)
 	sun.light_color = B["sun"]
 	sun.light_energy = 1.25
@@ -592,7 +651,7 @@ func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 		env.fog_depth_curve = 1.2
 		env.fog_sky_affect = 0.0
 		env.ambient_light_color = (B["sky_hor"] as Color).lerp(Color.WHITE, 0.2)
-		env.ambient_light_energy = 0.55
+		env.ambient_light_energy = 0.45
 	else:
 		env.fog_enabled = false
 		env.ambient_light_color = Color(0.5, 0.55, 0.65)

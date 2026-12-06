@@ -1,10 +1,12 @@
 """Tileable ground textures for planet surfaces (0.2.36: landing on planets) and the spaceport concrete.
 
 Run: python blender/scripts/make_ground.py [--only grass,dirt,rock,sand,snow,basalt,concrete]
+     python blender/scripts/make_ground.py --photo [--only ...]   # 0.2.38: from the ChatGPT photos in concept/ground
 Out: assets/textures/ground/<set>_{albedo,normal}.png, 512 x 512 (concrete 1024).
 The terrain shader (shaders/terrain.gdshader) tints the sets per biome, so the albedos are kept fairly plain:
 grass is green, sand is light buff, rock is mid grey, snow is white, basalt is near black.
 """
+import os
 import sys
 import numpy as np
 from lib_tex import fbm, ridged, value_noise, blur_wrap, normal_from_height, save, ramp, smoothstep, hexc
@@ -145,6 +147,87 @@ def concrete():
     h = 0.4 * big + 0.2 * fine - 0.5 * joint
     save(col, "ground/concrete_albedo.png")
     save(normal_from_height(h, 2.5), "ground/concrete_normal.png")
+
+
+# ------------------------------------------------------------------ 0.2.38: photo sets from ChatGPT references
+# concept/ground/<name>.png (painted by ChatGPT as "seamless top-down photo") -> 1024 px tiles. The pictures are never
+# quite seamless and have soft light gradients, so: square crop, light flattened (divided by a wide blur), then
+# made seamless in two passes (a half-width roll blended in near the left/right edges, a half-height roll near the
+# top/bottom: each roll's own seam lies in the middle, where it is not used), and a normal map from the luminance.
+PHOTO = {   # name: (normal strength, light flattening 0..1, colour saturation)
+    "grass": (2.5, 0.85, 1.0), "dirt": (3.0, 0.8, 1.0), "rock": (4.0, 0.7, 0.9), "sand": (2.0, 0.85, 1.0),
+    "snow": (2.0, 0.6, 0.8), "basalt": (4.0, 0.7, 1.0), "concrete": (2.0, 0.9, 0.6),
+    "canopy": (3.0, 0.5, 1.0),   # forest seen from above: the ground of the woods beyond the drawn trees
+}
+CONCEPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "concept", "ground")
+
+
+def _gauss_wrap(a, sigma):
+    from scipy import ndimage
+    return ndimage.gaussian_filter(a, sigma=(sigma, sigma) + (0,) * (a.ndim - 2), mode="wrap")
+
+
+def _seam_pass(img, axis):
+    n = img.shape[axis]
+    rolled = np.roll(img, n // 2, axis=axis)
+    t = np.abs(np.arange(n, dtype=np.float32) / (n - 1) * 2.0 - 1.0)       # 0 in the middle, 1 at the edges
+    w = smoothstep(0.55, 0.92, t)
+    shape = [1, 1, 1]
+    shape[axis] = n
+    w = w.reshape(shape[:img.ndim])
+    return img * (1 - w) + rolled * w
+
+
+def photo(name, size=1024):
+    from PIL import Image
+    src = os.path.join(CONCEPT, name + ".png")
+    if not os.path.exists(src):
+        print("no reference for", name, "- keeping the procedural set")
+        return False
+    im = Image.open(src).convert("RGB")
+    w, h = im.size
+    m = min(w, h)
+    im = im.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m)).resize((size, size), Image.LANCZOS)
+    col = np.asarray(im, np.float32) / 255.0
+    nstr, flat, sat = PHOTO[name]
+    # flatten the light: divide by a wide blur of the luminance (keeps local detail, removes big bright/dark areas
+    # that would show as a grid when tiled)
+    lum = col @ np.array([0.299, 0.587, 0.114], np.float32)
+    low = _gauss_wrap(lum, size / 10.0)
+    gain = (lum.mean() / np.maximum(low, 1e-3)) ** flat
+    col = np.clip(col * gain[..., None], 0, 1)
+    grey = (col @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+    col = np.clip(grey + (col - grey) * sat, 0, 1)
+    col = _seam_pass(_seam_pass(col, 1), 0)
+    if name == "concrete":
+        # 5 m slabs (the texture tiles every 20 m): dark joints and a slight tone per slab
+        yy, xx = np.mgrid[0:size, 0:size]
+        slab = size // 4
+        joint = (((xx % slab) < 3) | ((yy % slab) < 3)).astype(np.float32)
+        pid = (xx // slab) * 7 + (yy // slab) * 13
+        pv = ((np.sin(pid * 12.9898) * 43758.5453) % 1.0).astype(np.float32)
+        col = col * (0.92 + 0.12 * pv)[..., None] * (1 - 0.5 * joint[..., None])
+    lum = col @ np.array([0.299, 0.587, 0.114], np.float32)
+    height = lum - _gauss_wrap(lum, 6.0)
+    if name == "concrete":
+        height = height * 0.5 - 0.3 * joint
+    save(col, f"ground/{name}_albedo.png")
+    if name != "canopy":   # the canopy is seen from afar only: no normal map
+        save(normal_from_height(height * 4.0, nstr), f"ground/{name}_normal.png")
+    if name == "concrete":   # the spaceport model reads its own copies (written by the glTF export)
+        save(col, "concrete_albedo.png")
+        save(normal_from_height(height * 4.0, nstr), "concrete_normal.png")
+    if name == "rock":       # the boulders of the planet props too
+        save(col, "rock_albedo.png")
+        save(normal_from_height(height * 4.0, nstr), "rock_normal.png")
+    return True
+
+
+if "--photo" in ARGV:
+    for name in PHOTO:
+        if (ONLY is None or name in ONLY) and os.path.exists(os.path.join(CONCEPT, name + ".png")):
+            photo(name)
+    sys.exit(0)
 
 
 for name, fn in [("grass", grass), ("dirt", dirt), ("rock", rock), ("sand", sand), ("snow", snow), ("basalt", basalt),

@@ -1438,8 +1438,16 @@ func _landing() -> void:
 	Game.state["upgrades"]["docking_computer"] = maxi(dc, 1)
 	w().leave_surface()
 	await wait(0.5)
-	# every biome on the approach
-	for biome in ["desert", "ocean", "ice", "volcanic"]:
+	await _biome_tour(["desert", "ocean", "ice", "volcanic"])
+	w().load_system(0, "docked")
+	main._on_docked(w().docked_at)
+	await wait(0.5)
+
+
+
+## The approach to a spaceport on each biome: screenshots (49_*) and fps. --landshots adds low and high views.
+func _biome_tour(biomes: Array) -> void:
+	for biome in biomes:
 		var sid := -1
 		for sy in Game.galaxy["systems"]:
 			for pl in Game.system_data(int(sy["id"])).get("planets", []):
@@ -1457,6 +1465,14 @@ func _landing() -> void:
 		for st in w().stations:
 			if st is Spaceport and (st as Spaceport).biome() == biome:
 				bp = st
+		if Game.has_arg("--landshots"):
+			# the spaceport (its beacon) seen from orbit: it must sit on land
+			var R := bp.planet_radius()
+			var S := w().true_pos(bp)
+			teleport_true(S + bp.up * (R * 0.6) + bp.up.cross(Vector3.UP).normalized() * R * 0.5, S)
+			_clear_pirates()
+			await wait(0.5)
+			await shot("49_%s_orbit" % biome)
 		var t0 := Time.get_ticks_msec()
 		w().enter_surface(bp, false)
 		check(w().surface != null and w().surface.biome == biome, "%s surface built (%d ms)" % [biome, Time.get_ticks_msec() - t0])
@@ -1468,6 +1484,19 @@ func _landing() -> void:
 		p().velocity = p().forward() * 90.0
 		await wait(0.6)
 		await shot("49_%s_final" % biome)
+		if Game.has_arg("--landshots"):
+			# low over the land, looking across it (trees, ground texture), and the view out of a climb; chase camera
+			Game.settings["third_person"] = true
+			p().global_position = Vector3(-900, w().surface.ground_at(-900, 2600) + 60.0, 2600)
+			p().global_basis = Basis.looking_at(Vector3(-0.6, -0.12, -1).normalized(), Vector3.UP)
+			p().velocity = p().forward() * 60.0
+			await wait(0.6)
+			await shot("49_%s_low" % biome)
+			p().global_position = Vector3(300, w().surface.ground_at(300, 5000) + 700.0, 5000)
+			p().global_basis = Basis.looking_at(Vector3(0.5, -0.35, -1).normalized(), Vector3.UP)
+			await wait(0.6)
+			await shot("49_%s_high" % biome)
+			Game.settings["third_person"] = false
 		await wait(2.0)
 		say("  %s fps on the final approach: %d (draw calls %d, primitives %d)" % [biome, Engine.get_frames_per_second(),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
@@ -1475,10 +1504,6 @@ func _landing() -> void:
 		p().auto_input = false
 		w().leave_surface()
 		await wait(0.3)
-	w().load_system(0, "docked")
-	main._on_docked(w().docked_at)
-	await wait(0.5)
-
 
 
 ## --surfperf: fps on the final approach of each biome with parts of the land hidden in turn (finding what costs).
@@ -1568,6 +1593,14 @@ func _run() -> void:
 		w().enter_surface(_port_of(0), false)
 		await wait(0.5)
 		await _ground_hit()
+		get_tree().quit()
+		return
+	if Game.has_arg("--landshots"):
+		await wait(1.5)
+		if w().docked_at:
+			main.launch()
+			await wait(1.0)
+		await _biome_tour(["terran", "desert", "ocean", "ice", "volcanic"])
 		get_tree().quit()
 		return
 	if Game.has_arg("--landtest"):

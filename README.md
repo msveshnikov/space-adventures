@@ -305,14 +305,19 @@ blender -b --factory-startup -P blender/scripts/populate_render.py   # renders/p
 Planet landings (0.2.36): ground textures, the spaceport, the land props, the entry and wind sounds:
 
 ```
-python blender/scripts/make_ground.py [--only grass,dirt,rock,sand,snow,basalt,concrete]   # assets/textures/ground/
+python blender/scripts/make_ground.py [--only grass,dirt,rock,sand,snow,basalt,concrete]   # assets/textures/ground/ (procedural)
+python blender/scripts/make_ground.py --photo [--only ...]   # 0.2.38: the same from the ChatGPT photos in concept/ground/ (+ canopy)
+python blender/scripts/place_spaceports.py                  # moves each spaceport_latlon onto dry land (after galaxy_gen + make_planets)
 blender -b --factory-startup -P blender/scripts/build_spaceport.py -- [--no-render]       # assets/architecture/spaceport.gltf
 blender -b --factory-startup -P blender/scripts/build_planet_props.py -- [--no-render]    # assets/props/planet_props.gltf
 python blender/scripts/make_audio.py atmosphere                                         # atmo_entry.wav, wind_loop.wav
 ```
 
 The land itself is not a file: `scripts/space/planet_surface.gd` builds it from noise when the ship enters the
-atmosphere (a 28 km square, finer near the runway), with the biome table at its top. Concept art: `concept/planet/`.
+atmosphere (a 28 km square, finer near the runway), with the biome table at its top. Concept art: `concept/planet/`,
+ground photos: `concept/ground/`. The ground textures in use are the `--photo` ones (0.2.38); the procedural ones are
+the fallback. Check the look with `godot --path . -- --autotest --landshots` (renders/game/at_49_<biome>_*.png: orbit,
+approach, final, low, high) and the cost with `--surfperf`.
 
 Note: `build_stations.py --only X` overwrites `blender/stations.blend` with station X alone, so build both before
 running style_check. After adding new files, run `godot --headless --path . --import`. Planet and sky textures are

@@ -54,8 +54,8 @@
    "solid": true,
    "spaceport": true,
    "spaceport_latlon": [
-    -45.4,
-    6.9
+    -46.0,
+    18.0
    ]
   },
   {
@@ -79,8 +79,8 @@
    "solid": true,
    "spaceport": true,
    "spaceport_latlon": [
-    30.8,
-    7.1
+    24.0,
+    -2.0
    ]
   }
  ],

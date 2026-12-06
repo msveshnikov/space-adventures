@@ -26,7 +26,7 @@ NO_RENDER = "--no-render" in ARGV
 def mats():
     G.mat("bark", "#5e4430", rough=0.95)
     G.mat("leaf_pine", "#3d6b31", rough=0.9)
-    G.mat("leaf_round", "#4f9a7a", rough=0.85)
+    G.mat("leaf_round", "#4a8a3c", rough=0.85)   # 0.2.38: was teal (#4f9a7a)
     G.mat("leaf_palm", "#7da23e", rough=0.8)
     G.mat("leaf_bush", "#5d9440", rough=0.85)
     G.mat("cactus", "#6a9442", rough=0.8)
