@@ -75,7 +75,7 @@ populate → make_fx → make_audio. После новых файлов — `god
   должна быть видна: скрытая панель не рисует формы Play и стопорит публикацию на YouTube.
 
 ## itch.io
-С 0.2.41 сборки идут через butler (официальный CLI itch; вход уже сохранён в `%APPDATA%\itchutler_creds`;
+С 0.2.41 сборки идут через butler (официальный CLI itch; вход уже сохранён в `%APPDATA%\itch\butler_creds`;
 сам butler скачивается с https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default):
 `butler push --userversion X.Y.Z build/web extender777/space-adventures:html5` (так же `build/windows/SpaceAdventures.exe` →
 `:windows`, `build/android/SpaceAdventures.apk` → `:android`); проверка — `butler status extender777/space-adventures`.
