@@ -143,7 +143,8 @@ To dock by hand, fly into the rotating slot along its axis; roll assist switches
 of the slot, the Dock button calls traffic control. The docking computer, sold at the shipyard, flies you in
 from 20 km.
 
-**Landing on a planet.** A pulsing green light on a planet marks its spaceport. Press Dock near the planet: the
+**Landing on a planet.** A pulsing green light on a planet marks its spaceport. Near the planet the HUD also shows a
+green diamond with the spaceport's name and distance, and the galaxy map lists a system's spaceports. Point the nose at the spaceport and press Dock: the
 docking computer flies to the spaceport and down. Without it, dive into the atmosphere yourself. You come out 9 km
 from the runway. Fly through the cyan gates. The ILS cross next to the crosshair shows where the glide path is: steer
 toward the needles until they cross in the middle. Keep to the landing speed (SPD x / y) and a sink rate below about

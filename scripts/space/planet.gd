@@ -43,8 +43,9 @@ func setup(d: Dictionary, low: bool) -> void:
 		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		bm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		bm.billboard_keep_scale = true   # without it the billboard ignores the node scale: a 1 m dot nobody sees
 		bm.no_depth_test = false
-		bm.albedo_color = Color(0.45, 1.0, 0.75)
+		bm.albedo_color = Color(0.25, 1.0, 0.5)
 		bm.albedo_texture = _glow_tex()
 		beacon.material_override = bm
 		beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -136,9 +137,10 @@ func update_far(cam_global: Vector3, cam_true: Vector3, sun_dir_world: Vector3, 
 	if beacon:
 		_beacon_t += dt
 		var pulse := 0.55 + 0.45 * absf(sin(_beacon_t * 2.2))
-		beacon.position = _port_dir * r * 1.004
-		# a fixed share of the view: a few pixels from far away, ~350 m wide close in
-		var bs := clampf(dist * 0.012, 40.0, 1.0e9) * s * pulse
+		# a fixed share of the view (~2.5 degrees, a bright blob on any screen), at least 150 m across close in;
+		# lifted off the ground by a third of its size so the planet does not cut it in half
+		var bs := maxf(dist * 0.07, 200.0) * s * pulse
+		beacon.position = _port_dir * (r * 1.002 + bs * 0.35)
 		beacon.scale = Vector3.ONE * bs
 		beacon.visible = dist > radius * 1.02
 	surface.basis = (_tilt * Basis(Vector3.UP, _spin)).scaled(Vector3.ONE * r)
@@ -167,8 +169,8 @@ static func _glow_tex() -> Texture2D:
 	for y in 64:
 		for x in 64:
 			var d := Vector2(x - 31.5, y - 31.5).length() / 31.5
-			var a := clampf(1.0 - d, 0.0, 1.0)
-			a = a * a * (0.4 + 0.6 * clampf(1.0 - d * 3.0, 0.0, 1.0) * 1.5)
+			# a wide soft halo plus a solid core
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), 1.4) * 0.75 + (1.0 - smoothstep(0.12, 0.28, d))
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
 	_glow = ImageTexture.create_from_image(img)
 	return _glow

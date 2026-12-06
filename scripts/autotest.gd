@@ -1419,6 +1419,8 @@ func _landing() -> void:
 	var dc := Game.upgrade_level("docking_computer")
 	Game.state["upgrades"]["docking_computer"] = 0
 	p().auto_input = false
+	if w().surface:
+		w().leave_surface()
 	w().enter_surface(sp, false)
 	await wait(0.5)
 	p().request_dock()
@@ -1522,6 +1524,7 @@ func _surfperf() -> void:
 
 func _ground_hit() -> void:
 	var sf := w().surface
+	sf._ground_warn = 0.0
 	# a hard landing off the runway: damage, no crash through the ground
 	p().autopilot = ""
 	p().global_position = Vector3(400, sf.ground_at(400, 3000) + sf.hover + 12.0, 3000)

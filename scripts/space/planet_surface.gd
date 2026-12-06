@@ -94,6 +94,8 @@ var _wind: AudioStreamPlayer
 var _ground_warn := 0.0
 var takeoff_phase := 0
 var _saved_env: Dictionary = {}
+var lite := false              # phones and Graphics = Low: cheaper terrain shading, no light passes on the land
+const LAND_LAYER := 8          # render layer of the land, water, plants and clouds: the spaceport's lamps skip it
 
 
 # ------------------------------------------------------------------ build
@@ -102,6 +104,7 @@ func build(sp: Spaceport) -> void:
 	name = "Surface"
 	biome = sp.biome() if BIOMES.has(sp.biome()) else "terran"
 	B = BIOMES[biome]
+	lite = Game.low_quality() or OS.get_name() == "Android"
 	atmosphere = bool(sp.data.get("atmosphere", true))
 	water_h = float(B["water"])
 	var seed := hash(str(sp.data.get("name_en", "")))
@@ -259,8 +262,10 @@ func _build_terrain() -> void:
 	mi.name = "Terrain"
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = LAND_LAYER
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/terrain.gdshader")
+	m.shader = _terrain_shader()
+	m.set_shader_parameter("one_scale", lite)
 	var G := "res://assets/textures/ground/%s_%s.png"
 	m.set_shader_parameter("t_low", load(G % [B["low"], "albedo"]))
 	m.set_shader_parameter("t_mid", load(G % [B["mid"], "albedo"]))
@@ -275,7 +280,7 @@ func _build_terrain() -> void:
 		m.set_shader_parameter(c, B[c])
 	m.set_shader_parameter("top_h", float(B["top_h"]))
 	m.set_shader_parameter("water_h", water_h)
-	m.set_shader_parameter("detail_normals", not Game.low_quality())
+	m.set_shader_parameter("detail_normals", not lite)
 	m.set_shader_parameter("lava_glow", B.get("lava", Color(0, 0, 0)))
 	mi.material_override = m
 	add_child(mi)
@@ -288,6 +293,7 @@ func _build_water() -> void:
 	pm.size = Vector2(2.0 * L, 2.0 * L)
 	mi.mesh = pm
 	mi.position = Vector3(CENTER.x, water_h, CENTER.z)
+	mi.layers = LAND_LAYER
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/surface_water.gdshader")
 	m.set_shader_parameter("kind", int(B["water_kind"]))
@@ -301,6 +307,7 @@ func _build_water() -> void:
 	m.set_shader_parameter("noise_tex", nt)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = LAND_LAYER
 	add_child(mi)
 
 
@@ -354,6 +361,9 @@ func _prepare(n: Node) -> void:
 		l.omni_range = 80.0
 		l.light_energy = 2.5
 		l.shadow_enabled = false
+		# the hangar lamps light the hangar and the ship, never the land: on the Compatibility renderer every lamp
+		# touching the 28 km terrain would draw it once more
+		l.light_cull_mask = 0xFFFFF & ~LAND_LAYER
 	for c in n.get_children():
 		_prepare(c)
 
@@ -373,6 +383,17 @@ func _prop_meshes() -> Dictionary:
 		out[String(mi.name)] = m
 	sc.free()
 	return out
+
+
+## Phones: the same terrain shader with plain trilinear filtering instead of anisotropic (8x anisotropic on ten
+## textures per pixel is a lot for a mobile GPU), one texture scale instead of two.
+func _terrain_shader() -> Shader:
+	var sh: Shader = load("res://shaders/terrain.gdshader")
+	if not lite:
+		return sh
+	var lo := Shader.new()
+	lo.code = sh.code.replace("filter_linear_mipmap_anisotropic", "filter_linear_mipmap")
+	return lo
 
 
 func _build_props(seed: int) -> void:
@@ -446,7 +467,9 @@ func _build_props(seed: int) -> void:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind != "small" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.visibility_range_end = float(spec[6]) * (0.75 if scale_n < 1.0 else 1.0)
 			mmi.visibility_range_end_margin = 300.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			# fading turns a whole 1.5 km chunk into a transparent draw: only where it is cheap
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED if lite else GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			mmi.layers = LAND_LAYER
 			add_child(mmi)
 
 
@@ -456,6 +479,8 @@ func _build_clouds(seed: int) -> void:
 	var tex: Texture2D = load("res://assets/textures/fx/smoke_puff.png")
 	var col: Color = B["clouds"]
 	for i in 46:
+		if lite and i % 2 == 1:
+			continue   # half the puffs on phones: the descent goes through the cloud deck, layer on layer of blending
 		var q := QuadMesh.new()
 		var sz := rng.randf_range(260.0, 620.0)
 		q.size = Vector2(sz * 1.6, sz)
@@ -479,6 +504,7 @@ func _build_clouds(seed: int) -> void:
 		var x := rng.randf_range(-900.0, 900.0) if along else rng.randf_range(-9000.0, 9000.0)
 		var z := s if along else rng.randf_range(-11000.0, 9000.0)
 		mi.position = Vector3(x, rng.randf_range(780.0, 1080.0) if along else rng.randf_range(900.0, 1900.0), z)
+		mi.layers = LAND_LAYER
 		add_child(mi)
 
 

@@ -466,6 +466,15 @@ func _fill_info() -> void:
 		var dl := UiKit.label("Дальняя система: богатые астероиды, обломки, пиратские асы." if ru else "Far system: rich asteroids, derelicts, pirate aces.", 15, UiKit.ORANGE)
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(dl)
+	# 0.2.36: planets you can land on
+	var ports: Array = []
+	for st in Game.system_data(selected).get("stations", []):
+		if str(st.get("kind", "")) == "spaceport":
+			ports.append(Game.name_of(st))
+	if not ports.is_empty():
+		var pl0 := UiKit.label(("Космодромы: %s" if ru else "Spaceports: %s") % ", ".join(PackedStringArray(ports)), 15, UiKit.GREEN)
+		pl0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(pl0)
 	if selected == Oddities.echo_system():
 		var el := UiKit.label(("? Сюда ведёт «Эхо»: %s." if ru else "? The Echo leads here: %s.") % (("Врата" if ru else "the Gate") if Oddities.echo_step() >= 4 else ("маяк" if ru else "a beacon")), 15, Oddities.COL)
 		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

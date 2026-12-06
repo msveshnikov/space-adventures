@@ -25,6 +25,7 @@ uniform float top_amount = 1.0;
 uniform float water_h = -1000.0;
 uniform float tile = 9.0;
 uniform bool detail_normals = true;
+uniform bool one_scale = false;   // phones: one sample per layer instead of two
 uniform vec3 lava_glow : source_color = vec3(0.0);
 
 varying vec3 wpos;
@@ -36,6 +37,9 @@ void vertex() {
 }
 
 vec3 two_scale(sampler2D t, vec2 p) {
+	if (one_scale) {
+		return texture(t, p / (tile * 2.2)).rgb;
+	}
 	return mix(texture(t, p / tile).rgb, texture(t, p / (tile * 5.3) + vec2(0.37, 0.71)).rgb, 0.45);
 }
 

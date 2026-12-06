@@ -787,6 +787,9 @@ func _draw_glass(c: Vector2, vp: Vector2, p: PlayerShip) -> void:
 	_text(Vector2(c.x - 40, y - 14), "%03d" % int(fposmod(rad_to_deg(heading), 360.0)), 14, col, HORIZONTAL_ALIGNMENT_CENTER, 80)
 
 ## Everything that points into space (other ships, the nav target, signals, the pirate base): not on a planet.
+const PORT_COL := Color(0.45, 1.0, 0.75)
+
+
 func _draw_space_marks(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
 	# --- hostile markers (other enemies)
 	for s in world.ships:
@@ -810,6 +813,12 @@ func _draw_space_marks(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
 		nav_name = Game.name_of(world.stations[0].data)
 	if nav_pos != Vector3.INF:
 		_arrow_or_marker(cam, nav_pos, UiKit.GREEN, "%s  %s" % [nav_name, _fmt_dist(p.global_position.distance_to(nav_pos))], "diamond")
+	# --- spaceports (0.2.36): marked within 6 planet radii of their planet
+	for st in world.stations:
+		if st is Spaceport and st != world.nav_target:
+			var sp := st as Spaceport
+			if sp.planet_center().distance_to(p.global_position) < sp.planet_radius() * 6.0:
+				_arrow_or_marker(cam, sp.global_position, PORT_COL, "%s  %s" % [Game.name_of(sp.data), _fmt_dist(p.global_position.distance_to(sp.global_position))], "diamond")
 	# --- distress signals (derelicts in the deep)
 	for d in world.derelicts:
 		if not d["active"]:
@@ -852,7 +861,9 @@ func _draw_landing(cam: Camera3D, c: Vector2, vp: Vector2, p: PlayerShip) -> voi
 		var th := sf.threshold()
 		_arrow_or_marker(cam, th, UiKit.GREEN, ("ВПП  %s" if ru else "Runway  %s") % _fmt_dist(p.global_position.distance_to(th)), "diamond")
 	var col := UiKit.TEAL
-	var box := Rect2(c.x + 150, c.y - 30, 120, 120)
+	# phones: the touch buttons fill the right side, so the ILS goes left of the crosshair (readouts further left)
+	var left := Game.use_touch()
+	var box := Rect2(c.x - 270 if left else c.x + 150, c.y - 30, 120, 120)
 	if ap != "taxi" and ap != "takeoff" and float(info["s"]) > -100.0:
 		draw.draw_rect(box, Color(0, 0.05, 0.08, 0.35))
 		draw.draw_rect(box, Color(col, 0.6), false, 1.5)
@@ -872,7 +883,7 @@ func _draw_landing(cam: Camera3D, c: Vector2, vp: Vector2, p: PlayerShip) -> voi
 		draw.draw_line(bc - Vector2(10, 0), bc + Vector2(10, 0), Color.WHITE, 2.0)
 		draw.draw_line(bc - Vector2(0, 10), bc + Vector2(0, 10), Color.WHITE, 2.0)
 		_text(box.position + Vector2(0, -8), "ILS", 15, col)
-	var tx := box.end.x + 12
+	var tx := box.position.x - 172 if left else box.end.x + 12
 	var ty := box.position.y + 14
 	var spd := float(info["speed"])
 	var vt := float(info["v_target"])

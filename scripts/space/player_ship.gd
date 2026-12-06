@@ -23,6 +23,7 @@ var aim_dir := Vector3.FORWARD
 var lead_pos := Vector3.ZERO
 var has_lead := false
 var _was_overheated := false
+var hand_input := 0.0                    # deliberate stick: keys, gamepad, touch (not the resting mouse, not tilt)
 var auto_input := false                  # autotest drives input directly
 var third_person := false               # the chase camera behind the ship (Game.settings "third_person")
 var _cam_eye := Transform3D()           # the cockpit camera's place
@@ -172,7 +173,7 @@ func _physics_process(dt: float) -> void:
 	var surf := World.inst.surface
 	if surf:
 		# 0.2.36: on a planet. The stick takes the ship back from the autoland / the climb (not while on the ground).
-		if autopilot in ["land", "takeoff"] and not auto_input and Vector2(input_vec.x, input_vec.y).length() > 0.35 and not (autopilot == "takeoff" and surf.takeoff_phase == 0):
+		if autopilot in ["land", "takeoff"] and not auto_input and hand_input > 0.35 and not (autopilot == "takeoff" and surf.takeoff_phase == 0):
 			Game.notify(World.inst._t("land_off" if autopilot == "land" else "manual"), "info")
 			autopilot = ""
 		if surf.drive(self, dt):
@@ -208,6 +209,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _read_input(dt: float) -> void:
+	hand_input = 0.0
 	if auto_input:
 		input_vec = Vector3.ZERO   # the autotest steers by setting the basis directly
 		return
@@ -219,6 +221,7 @@ func _read_input(dt: float) -> void:
 	var p := Input.get_axis("pitch_down", "pitch_up")
 	var y := Input.get_axis("yaw_left", "yaw_right")
 	var r := Input.get_axis("roll_left", "roll_right")
+	var hand := Vector2(p, y)
 	# mouse virtual stick (desktop): offset from the screen centre
 	var vp := get_viewport().get_visible_rect().size
 	var mp := get_viewport().get_mouse_position()
@@ -241,6 +244,7 @@ func _read_input(dt: float) -> void:
 		y += ls.x
 		r += ls.x * 0.3
 		p += -ls.y * inv
+		hand += Vector2(-ls.y, ls.x)
 	r += Input.get_axis("stick_roll_left", "stick_roll_right")
 	var thr := Input.get_axis("stick_throttle_down", "stick_throttle_up")
 	if absf(thr) > 0.2:
@@ -251,6 +255,8 @@ func _read_input(dt: float) -> void:
 		y += ts.x
 		r += ts.x * 0.35
 		p += -ts.y * inv
+		hand += Vector2(-ts.y, ts.x)
+	hand_input = hand.length()
 	if Game.use_touch() and bool(Game.settings.get("gyro", true)):
 		var g := Input.get_gyroscope()
 		p += clampf(g.x * 0.35, -0.3, 0.3)
