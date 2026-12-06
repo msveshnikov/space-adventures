@@ -97,6 +97,15 @@ var takeoff_phase := 0
 var _saved_env: Dictionary = {}
 var lite := false              # phones and Graphics = Low: cheaper terrain shading, no light passes on the land
 const LAND_LAYER := 8          # render layer of the land, water, plants and clouds: the spaceport's lamps skip it
+## 0.2.41: the autoland is fast-forwarded (time scale) far out and on the taxiway, real time round the touchdown, so
+## the whole landing from the surface spawn to the hangar takes about 20 s instead of 2 minutes.
+const WARP_FAR := 6.0
+const WARP_TAXI := 4.0
+var _warp_on := false
+var _sky: ProceduralSkyMaterial   # 0.2.41: darkens to space with height (and lightens on the way down)
+var _sky_base := {}
+var _env: Environment
+var _td_t := 99.0              # seconds (game time) since the touchdown
 
 
 # ------------------------------------------------------------------ build
@@ -641,6 +650,9 @@ func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 		sky.sun_angle_max = 8.0
 		sky.sky_energy_multiplier = 1.0
 		env.sky.sky_material = sky
+		_sky = sky
+		_env = env
+		_sky_base = {"top": sky.sky_top_color, "hor": sky.sky_horizon_color, "amb": 0.45}
 		env.fog_enabled = true
 		env.fog_mode = Environment.FOG_MODE_DEPTH
 		env.fog_light_color = B["fog"]
@@ -732,14 +744,18 @@ func tick(dt: float, p: PlayerShip) -> void:
 			e = 7.0 if fmod(_t + float(a[2]) * 0.3, 1.4) < 0.18 else 0.15
 		m.emission_energy_multiplier = e
 	if p == null or not is_instance_valid(p) or p.dead:
+		_set_warp(1.0, dt)
 		return
 	var docked := World.inst.docked_at == port
+	_td_t += dt
+	_set_warp(1.0 if docked else _autoland_warp(p), dt)
 	_tick_gates(p, docked)
 	if _wind:
 		_wind.volume_db = -80.0 if docked else Sfx._vol_db(-22.0 + clampf(p.speed() / 160.0, 0.0, 1.0) * 14.0)
 	if docked:
 		return
 	var g := p.global_position
+	_tick_sky(g, p)
 	if g.y > EXIT_ALT or Vector2(g.x - CENTER.x, g.z - CENTER.z).length() > EXIT_R:
 		World.inst.leave_surface.call_deferred()
 		return
@@ -773,6 +789,67 @@ func tick(dt: float, p: PlayerShip) -> void:
 			_ground_warn = 1.5
 
 
+## How fast the autoland runs: x6 far out, easing to x2.5 near the runway and to real time for the last 200 m and the
+## touchdown, then x4 on the taxiway after a second on the wheels. Flying by hand (or no autopilot) is always x1.
+func _autoland_warp(p: PlayerShip) -> float:
+	if p.autopilot == "land":
+		var s := p.global_position.z
+		if s > 1300.0:
+			return WARP_FAR
+		if s > 300.0:
+			return lerpf(3.0, WARP_FAR, (s - 300.0) / 1000.0)
+		if s > 0.0:
+			return lerpf(1.0, 3.0, s / 300.0)
+		return 1.0
+	if p.autopilot == "taxi":
+		return 1.0 if _td_t < 1.0 else WARP_TAXI
+	return 1.0
+
+
+func _set_warp(w: float, dt: float) -> void:
+	if not _warp_on and w <= 1.0:
+		return
+	var pl := World.inst.player if World.inst else null
+	if pl == null or not (pl.autopilot in ["land", "taxi"]):
+		_end_warp()   # the pilot took the stick (or the ship docked / died): real time at once, no slow-down tail
+		return
+	var real_dt := dt / maxf(Engine.time_scale, 0.01)
+	Engine.time_scale = move_toward(Engine.time_scale, w, real_dt * (6.0 if w > Engine.time_scale else 12.0))
+	_warp_on = Engine.time_scale > 1.001 or w > 1.0
+	# a slow device would hit the 8-steps-a-frame cap and never reach x6: allow more physics steps while warping
+	Engine.max_physics_steps_per_frame = 24 if _warp_on else 8
+	if not _warp_on:
+		Engine.time_scale = 1.0
+
+
+func _end_warp() -> void:
+	if _warp_on:
+		Engine.time_scale = 1.0
+		Engine.max_physics_steps_per_frame = 8
+		_warp_on = false
+
+
+func _exit_tree() -> void:
+	_end_warp()
+
+
+## Climbing out: the sky goes from the biome's blue to a black space with a thin glowing limb at the horizon, the
+## air glow and the haze thin out; over the last few hundred metres a dark veil comes up and the ship shudders as it
+## punches through, so the swap to orbit happens in the dark and the veil then clears over the stars (0.2.41).
+func _tick_sky(g: Vector3, p: PlayerShip) -> void:
+	var k := _ss(EXIT_ALT * 0.3, EXIT_ALT * 0.97, g.y)
+	if _sky:
+		_sky.sky_top_color = (_sky_base["top"] as Color).lerp(Color(0.004, 0.006, 0.018), k)
+		_sky.sky_horizon_color = (_sky_base["hor"] as Color).lerp((_sky_base["hor"] as Color).darkened(0.55), k)
+		_env.ambient_light_energy = lerpf(float(_sky_base["amb"]), 0.28, k)
+		_env.fog_light_energy = lerpf(1.0, 0.55, k)
+	var climbing := p.velocity.y > 5.0
+	var v := _ss(EXIT_ALT * 0.82, EXIT_ALT, g.y) if climbing else 0.0
+	World.inst.set_exit_fade(v * 0.92)
+	if climbing and atmosphere:
+		p._shake = maxf(p._shake, _ss(EXIT_ALT * 0.6, EXIT_ALT * 0.9, g.y) * (1.0 - v) * 0.5)
+
+
 func _tick_gates(p: PlayerShip, docked: bool) -> void:
 	var cam := p.cam.global_position if p.cam else p.global_position
 	var show := not docked and p.autopilot != "taxi" and p.autopilot != "takeoff"
@@ -793,6 +870,7 @@ func touchdown(p: PlayerShip) -> void:
 	# 0.2.39: the wheels hit the concrete: a jolt by the sink rate (a firm landing shakes more)
 	Game.rumble(clampf(0.35 + absf(p.velocity.y) / 12.0, 0.35, 1.0), 0.18)
 	p.autopilot = "taxi"
+	_td_t = 0.0
 	p.input_vec = Vector3.ZERO
 	Sfx.play("dock", -10.0, 0.6)
 	Game.notify(World.inst._t("touchdown"), "reward")
@@ -805,11 +883,11 @@ func drive(p: PlayerShip, dt: float) -> bool:
 	if p.autopilot == "taxi":
 		var g := p.global_position
 		var v := p.velocity.dot(Vector3.FORWARD)   # speed along -Z
-		var want := 38.0
-		if g.z < RUNWAY_END + 120.0:
-			want = 14.0
+		var want := 70.0   # 0.2.41: was 38, 14, 10
+		if g.z < RUNWAY_END + 260.0:
+			want = 22.0
 		if g.z < DOOR_Z + 10.0:
-			want = clampf((g.z - PAD_Z) * 0.25, 1.5, 10.0)
+			want = clampf((g.z - PAD_Z) * 0.35, 1.5, 14.0)
 		v = move_toward(v, want, (16.0 if v > want else 6.0) * dt)
 		g.x = move_toward(g.x, 0.0, maxf(absf(g.x) * 0.9, 1.0) * dt)
 		g.y = move_toward(g.y, 0.25 + hover + 0.6, 6.0 * dt)
@@ -821,6 +899,7 @@ func drive(p: PlayerShip, dt: float) -> bool:
 		if g.z <= PAD_Z + 1.0:
 			tt_angle = 0.0
 			tt_target = PI
+			_end_warp()   # docked: the surface tick stops here, so real time comes back now
 			World.inst.dock(port)
 		return true
 	if p.autopilot == "takeoff" and takeoff_phase == 0:
@@ -866,11 +945,14 @@ func guide(p: PlayerShip, dt: float) -> void:
 	var la := clampf(s * 0.12, 160.0, 650.0)
 	var tgt := Vector3(0, path_y(maxf(s - la, 0.0)), s - la)
 	if s < 260.0:
-		# flare: level off just above the concrete
-		tgt = Vector3(0, hover + 1.0, s - 400.0)
+		# flare: level off and settle onto the concrete (0.2.41: aimed a little below it, so the wheels touch within
+		# ~150 m instead of floating half a kilometre down the runway)
+		tgt = Vector3(0, hover - 2.5, s - 300.0)
 	p._steer_to(tgt, Vector3.UP, dt, 0.6)
 	var top := p.max_speed * (0.85 + 0.075 * p.pips.y)
-	p.throttle_target = clampf(landing_speed(s) / maxf(top, 1.0), 0.15, 1.0)
+	# the computer flies faster than the speeds a pilot is shown: up to 175 m/s far out, 85 m/s over the threshold
+	var vt := lerpf(85.0, 175.0, clampf((s - 300.0) / 3500.0, 0.0, 1.0))
+	p.throttle_target = clampf(vt / maxf(top, 1.0), 0.15, 1.0)
 
 
 ## The dock command (F / A / DOCK) on the surface: the docking computer lands from anywhere; without it the tower takes over only

@@ -236,6 +236,15 @@ static func pictogram(kind: String, sz: int, col: Color) -> Texture2D:
 				var a0 := -PI / 2 + k * TAU / 10.0
 				var a1 := -PI / 2 + (k + 1) * TAU / 10.0
 				lines.append([0.5 + cos(a0) * r0, 0.53 + sin(a0) * r0, 0.5 + cos(a1) * r1, 0.53 + sin(a1) * r1])
+		"clock":
+			circles = [[0.5, 0.5, 0.38, false], [0.5, 0.5, 0.05, true]]
+			lines = [[0.5, 0.5, 0.5, 0.24], [0.5, 0.5, 0.7, 0.6]]
+		"chat":
+			lines = [[0.12, 0.18, 0.88, 0.18], [0.88, 0.18, 0.88, 0.66], [0.88, 0.66, 0.42, 0.66], [0.42, 0.66, 0.22, 0.86],
+				[0.22, 0.86, 0.26, 0.66], [0.26, 0.66, 0.12, 0.66], [0.12, 0.66, 0.12, 0.18]]
+			circles = [[0.32, 0.42, 0.05, true], [0.5, 0.42, 0.05, true], [0.68, 0.42, 0.05, true]]
+		"cross":
+			lines = [[0.22, 0.22, 0.78, 0.78], [0.78, 0.22, 0.22, 0.78]]
 		"galaxy":
 			for k in 2:
 				var off := PI * k
@@ -287,6 +296,12 @@ static func glow_texture() -> Texture2D:
 
 ## A hexagon badge (dark glass, coloured rim, a pictogram inside) drawn on a canvas: economy marks on the map.
 static func draw_hex_badge(ci: CanvasItem, c: Vector2, r: float, col: Color, kind: String) -> void:
+	draw_hex_body(ci, c, r, col)
+	draw_hex_icon(ci, c, r, col, kind)
+
+
+## The badge in two halves, so a map with many badges can draw all bodies, then all icons (they batch).
+static func draw_hex_body(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	var pts := PackedVector2Array()
 	for k in 6:
 		var an := PI / 6.0 + k * TAU / 6.0
@@ -294,6 +309,9 @@ static func draw_hex_badge(ci: CanvasItem, c: Vector2, r: float, col: Color, kin
 	ci.draw_colored_polygon(pts, Color(col.r * 0.25, col.g * 0.2, col.b * 0.15, 0.92))
 	pts.append(pts[0])
 	ci.draw_polyline(pts, col, maxf(1.5, r * 0.14), true)
+
+
+static func draw_hex_icon(ci: CanvasItem, c: Vector2, r: float, col: Color, kind: String) -> void:
 	var isz := int(r * 1.15)
 	ci.draw_texture_rect(pictogram(kind, isz, col.lightened(0.25)), Rect2(c - Vector2(isz, isz) * 0.5, Vector2(isz, isz)), false)
 
@@ -382,9 +400,9 @@ static func money(v: int) -> String:
 	var s := str(absi(v))
 	var out := ""
 	while s.length() > 3:
-		out = " " + s.substr(s.length() - 3) + out
+		out = " " + s.substr(s.length() - 3) + out   # no-break spaces: "1 500 cr" never splits over two lines
 		s = s.substr(0, s.length() - 3)
-	return ("-" if v < 0 else "") + s + out + " " + Game.t("credits")
+	return ("-" if v < 0 else "") + s + out + " " + Game.t("credits")
 
 
 static func bar(ci: CanvasItem, r: Rect2, frac: float, col: Color, segments: int = 12) -> void:

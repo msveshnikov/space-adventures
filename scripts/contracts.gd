@@ -254,19 +254,19 @@ static func targets() -> Dictionary:
 
 const ERRAND_HOPS := 3
 const ERRANDS := [
-	{"good": "medicine", "qty": 4, "ambush": 0.3,
+	{"good": "medicine", "qty": 4, "ambush": 0.3, "tag": ["МЕДИЦИНА · СРОЧНО", "MEDICAL · URGENT"],
 		"ru": "Пилот, это Марта! Беда: на станции «%s» вспышка лихорадки, а лекарства застряли здесь. Отвези 4 т медикаментов — люди ждут!",
 		"en": "Pilot, it's Marta! Trouble: a fever outbreak on %s, and the medicine is stuck here. Take 4 t of it over - people are waiting!"},
-	{"good": "machinery", "qty": 5, "ambush": 0.3,
+	{"good": "machinery", "qty": 5, "ambush": 0.3, "tag": ["ЖИЗНЕОБЕСПЕЧЕНИЕ", "LIFE SUPPORT"],
 		"ru": "Марта на связи. На станции «%s» отказало жизнеобеспечение. Запчасти — 5 т машин — уже грузят тебе в трюм. Лети быстрее!",
 		"en": "Marta here. Life support failed on %s. The spare parts - 5 t of machinery - are going into your hold. Hurry!"},
-	{"good": "electronics", "qty": 3, "ambush": 0.35,
+	{"good": "electronics", "qty": 3, "ambush": 0.35, "tag": ["НАВИГАЦИЯ · СРОЧНО", "NAVIGATION · URGENT"],
 		"ru": "Это Марта. У станции «%s» сгорел навигационный компьютер — корабли не могут сесть. Нужны 3 т электроники, срочно!",
 		"en": "Marta here. The navigation computer of %s burnt out - ships can't dock. They need 3 t of electronics, fast!"},
-	{"good": "uranium", "qty": 2, "ambush": 0.4,
+	{"good": "uranium", "qty": 2, "ambush": 0.4, "tag": ["ЭНЕРГИЯ · СРОЧНО", "POWER · URGENT"],
 		"ru": "Пилот, выручай! Реактор станции «%s» глохнет. Довези 2 т урана, пока они не остались без света и тепла.",
 		"en": "Pilot, help! The reactor of %s is dying. Bring them 2 t of uranium before the lights and heat go out."},
-	{"good": "weapons", "qty": 3, "ambush": 1.0,
+	{"good": "weapons", "qty": 3, "ambush": 1.0, "tag": ["ОБОРОНА · ЗАСАДА", "DEFENCE · AMBUSH"],
 		"ru": "Марта на связи. Пираты осадили станцию «%s». Отвези им 3 т оружия для обороны. Будь готов — по дороге тебя попытаются перехватить.",
 		"en": "Marta here. Pirates are besieging %s. Take them 3 t of weapons. Be ready - they will try to intercept you on the way."},
 ]
@@ -330,10 +330,53 @@ static func errand_offer(sid: int, st: int) -> Dictionary:
 
 
 static func errand_text(o: Dictionary) -> String:
-	var e: Dictionary = ERRANDS[int(o["scen"]) % ERRANDS.size()]
-	var s := str(e["ru" if _ru() else "en"]) % station_name(int(o["sys"]), int(o["to_st"]))
-	return s + ("\n%s · %.0f км · награда %s" if _ru() else "\n%s · %.0f km · reward %s") % [
+	return errand_story(o) + ("\n%s · %.0f км · награда %s" if _ru() else "\n%s · %.0f km · reward %s") % [
 		_clock(float(o["time"])), float(o["km"]), UiKit.money(int(o["reward"]))]
+
+
+## Marta's call itself, without the clock / distance / fee line.
+static func errand_story(o: Dictionary) -> String:
+	var e: Dictionary = ERRANDS[int(o["scen"]) % ERRANDS.size()]
+	return str(e["ru" if _ru() else "en"]) % station_name(int(o["sys"]), int(o["to_st"]))
+
+
+## The tag in the corner of Marta's dialog ("MEDICAL · URGENT").
+static func errand_tag(o: Dictionary) -> String:
+	var e: Dictionary = ERRANDS[int(o["scen"]) % ERRANDS.size()]
+	return str(e["tag"][0 if _ru() else 1])
+
+
+## How likely pirates wait on the way: the scenario's odds (not the roll itself).
+static func errand_risk(o: Dictionary) -> float:
+	return float(ERRANDS[int(o["scen"]) % ERRANDS.size()]["ambush"])
+
+
+## A good's name in the current language.
+static func good_name(id: String) -> String:
+	for g in Game.economy["goods"]:
+		if str(g["id"]) == id:
+			return Game.name_of(g)
+	return id
+
+
+## "Tell me more": what is carried, where, how long, what happens on a miss, and the danger.
+static func errand_details(o: Dictionary) -> String:
+	var g := good_name(str(o["good"]))
+	var dest := station_name(int(o["sys"]), int(o["to_st"]))
+	var risk := errand_risk(o)
+	if _ru():
+		return ("Груз — %d т, «%s» — выдаём бесплатно, его уже грузят. Доставь его на «%s» в этой же системе: %.0f км, "
+			+ "на всё %s. Не успеешь или уйдёшь прыжком — поручение сорвётся, груз оставишь себе.
+%s") % [int(o["qty"]), g,
+			dest, float(o["km"]), _clock(float(o["time"])),
+			"Тебя почти наверняка попытаются перехватить: проверь щиты и ракеты." if risk >= 0.9 else
+			"Пираты тут бывают — держи сенсоры включёнными, а двигатель наготове."]
+	return ("The load - %d t of %s - is free, it's going aboard now. Take it to %s in this system: %.0f km, %s in all. "
+		+ "Miss the clock or jump out and the errand is off; the load is yours to keep.
+%s") % [int(o["qty"]), g, dest,
+		float(o["km"]), _clock(float(o["time"])),
+		"They will almost surely try to intercept you: check your shields and missiles." if risk >= 0.9 else
+		"Pirates are seen around here - keep your sensors hot and your engines ready."]
 
 
 static func _clock(s: float) -> String:
@@ -391,6 +434,7 @@ static func errand_dock(sid: int, st: int) -> String:
 	Game.add_cash(r)
 	Game.state["errands_done"] = int(Game.state.get("errands_done", 0)) + 1
 	Game.state["jobs_done"] = int(Game.state.get("jobs_done", 0)) + 1
+	Game.state["marta_paid"] = e.duplicate()   # for the thank-you dialog
 	_errand_end(1800.0)
 	Game.notify(("Поручение Марты выполнено! +%s" if _ru() else "Marta's errand done! +%s") % UiKit.money(r), "reward")
 	return ("Успел! Станция «%s» спасена — спасибо, пилот. Перевела тебе %s. Я ещё позвоню, когда будет горячо." if _ru() else

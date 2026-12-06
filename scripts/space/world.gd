@@ -77,6 +77,7 @@ var _uni_saved := Vector3.ZERO       # where the space part of the system was pu
 var entry_t := -1.0                  # atmospheric entry in progress (s), -1 = none
 var _entry_port: Spaceport = null
 var _plasma: ColorRect
+var _exit_fade: ColorRect             # 0.2.41: the climb out of the atmosphere dims into space, then clears in orbit
 var _plasma_k := 0.0
 const UNI_ASIDE := Vector3(0, 3.0e7, 0)
 const ENTRY_TIME := 1.3
@@ -131,6 +132,12 @@ func _ready() -> void:
 	_plasma.material = pm
 	_plasma.visible = false
 	cl.add_child(_plasma)
+	_exit_fade = ColorRect.new()
+	_exit_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_exit_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_exit_fade.color = Color(0.01, 0.015, 0.04, 0.0)
+	_exit_fade.visible = false
+	cl.add_child(_exit_fade)
 	Net.player_state.connect(_on_net_state)
 	Net.player_left.connect(_on_net_left)
 	Net.player_fire.connect(_on_net_fire)
@@ -389,6 +396,8 @@ func _physics_process(dt: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	_tick_entry(dt)
+	if surface == null and _exit_fade.visible:
+		set_exit_fade(_exit_fade.color.a - dt / maxf(Engine.time_scale, 0.01) / 1.4)
 	if surface:
 		_physics_surface(dt)
 		return
@@ -1388,6 +1397,13 @@ func leave_surface() -> void:
 	update_far(0.0)
 	nav_target = null
 	Game.notify(_t("orbit"), "info")
+
+
+## The dark veil over the screen at the top of the climb (0..1); in orbit it clears by itself.
+func set_exit_fade(a: float) -> void:
+	a = clampf(a, 0.0, 1.0)
+	_exit_fade.color.a = a
+	_exit_fade.visible = a > 0.005
 
 
 ## Tear the surface down and bring the space part of the system back (also on a system reload or death down there).

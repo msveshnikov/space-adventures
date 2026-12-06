@@ -210,8 +210,9 @@ func _on_pad_mode() -> void:
 
 
 func _process(dt: float) -> void:
+	var rdt := dt / maxf(Engine.time_scale, 0.01)   # messages stay up as long in a fast-forwarded autoland (0.2.41)
 	for i in range(_msgs.size() - 1, -1, -1):
-		_msgs[i][1] -= dt
+		_msgs[i][1] -= rdt
 		var l: Label = _msgs[i][0]
 		if _msgs[i][1] < 1.0:
 			l.modulate.a = maxf(0.0, _msgs[i][1])

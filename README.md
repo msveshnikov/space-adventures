@@ -76,7 +76,9 @@
   and the docking computer. Six ships, from the Sparrow to the Titan, and seven paint schemes that other pilots
   see too.
 - **A tutorial with an instructor.** Marta Kell walks you through undocking, the beacon, a training drone, your
-  first jump and your first sale.
+  first jump and your first sale. Later, three or more jumps from home, she calls with urgent errands: a window
+  with her portrait, the story, Take it / Tell me more / Not now, and the reward (fee, clock, the load, the route,
+  the risk of an ambush).
 - **Phone, gamepad, mouse, Android TV.** The game has touch controls with an optional gyro, a full gamepad layout
   (every menu works with the D-pad and A/B), mouse flight with a virtual stick, and an Android TV build with a
   launcher banner that also flies with the plain TV remote. The interface is in English and Russian.
@@ -149,8 +151,9 @@ docking computer flies to the spaceport and down. Without it, dive into the atmo
 from the runway. Fly through the cyan gates. The ILS cross next to the crosshair shows where the glide path is: steer
 toward the needles until they cross in the middle. Keep to the landing speed (SPD x / y) and a sink rate below about
 14 m/s near the ground. Touch down on the concrete, and the ship taxis into the hangar by itself. Inside the gates,
-Dock hands the landing to the tower. Hitting the ground off the runway damages the ship. Launch rolls you out of
-the hangar, down the runway and up. You are back in orbit at 2.6 km.
+Dock hands the landing to the tower. An autopilot landing runs fast-forward (up to 6x, back to
+real time for the touchdown) and takes about 20 seconds. Hitting the ground off the runway damages the ship. Launch rolls you out of
+the hangar, down the runway and up. The sky darkens to black as you climb, and you are back in orbit at 2.6 km.
 
 ## Multiplayer (shared galaxy)
 

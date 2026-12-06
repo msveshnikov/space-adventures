@@ -421,6 +421,222 @@ static func _loss_panel(kind: String, title: String) -> PanelContainer:
 	return p
 
 
+## 0.2.41, after concept/ui/dialogue.png: Marta's call as a window of its own over the hangar. Her portrait on the left;
+## her name, what happened and three answers (take it / tell me more / not now) in the middle; on the right the reward
+## panel (fee, clock, the load, the route, the danger) and a big Accept. `o` is the offer (Contracts.errand_offer), or
+## with `paid` set the finished errand: then it is her thank-you with what was paid and one button.
+static func marta(o: Dictionary, need: int, paid: bool, text: String, on_take: Callable, on_no: Callable) -> Control:
+	var ru := Game.lang() == "ru"
+	var root := Control.new()
+	root.theme = UiKit.theme()
+	UiKit.full(root)
+	root.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.set_meta("marta", "thanks" if paid else "offer")
+	root.set_meta("on_cancel", on_no)
+	var bg := ColorRect.new()
+	bg.color = Color(0.0, 0.02, 0.05, 0.45)
+	UiKit.full(bg)
+	root.add_child(bg)
+	var touch := Game.use_touch() or Game.is_mobile()
+	var win := PanelContainer.new()
+	win.anchor_left = 0.04
+	win.anchor_right = 0.96
+	win.anchor_top = 0.04 if touch else 0.14
+	win.anchor_bottom = 0.96 if touch else 0.92
+	var wst := UiKit.glow_style(Color(0.01, 0.06, 0.09, 0.93), UiKit.TEAL, 2, 16, 0.5)
+	wst.set_content_margin_all(UiKit.px(12))
+	win.add_theme_stylebox_override("panel", wst)
+	root.add_child(win)
+	var wv := UiKit.vbox(UiKit.px(8))
+	win.add_child(wv)
+	# title bar: /// URGENT CALL ......... [target] MEDICAL · URGENT
+	var hb := UiKit.hbox(UiKit.px(10))
+	hb.add_child(_stripes(26))
+	var tl := UiKit.label(("ПОРУЧЕНИЕ ВЫПОЛНЕНО" if ru else "ERRAND DONE") if paid else ("СРОЧНЫЙ ВЫЗОВ" if ru else "URGENT CALL"), 28, UiKit.TEXT)
+	tl.add_theme_font_override("font", UiKit.bold())
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(tl)
+	var tag := PanelContainer.new()
+	tag.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.12, 0.06, 0.01, 0.9), UiKit.ORANGE, 2, 10, 0.3))
+	var tgh := UiKit.hbox(UiKit.px(8))
+	tgh.add_child(_picto("star" if paid else "target", 22, UiKit.ORANGE.lightened(0.2)))
+	tgh.add_child(UiKit.label(("СТАНЦИЯ СПАСЕНА" if ru else "STATION SAVED") if paid else Contracts.errand_tag(o), 17, UiKit.TEXT))
+	tag.add_child(tgh)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(tag)
+	wv.add_child(hb)
+	wv.add_child(_hline(UiKit.TEAL))
+	var body := UiKit.hbox(UiKit.px(14))
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	wv.add_child(body)
+	# the portrait
+	var pf := PanelContainer.new()
+	var pst := UiKit.glow_style(Color(0, 0, 0, 0.6), UiKit.TEAL, 2, 12, 0.35)
+	pst.set_content_margin_all(3)
+	pf.add_theme_stylebox_override("panel", pst)
+	pf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pf.size_flags_stretch_ratio = 0.62
+	var por := TextureRect.new()
+	var full := "res://assets/ui/portraits/instructor_full.jpg"
+	por.texture = load(full if ResourceLoader.exists(full) else "res://assets/ui/portraits/instructor.jpg")
+	por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	por.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	por.custom_minimum_size = Vector2(UiKit.px(120), 0)
+	pf.add_child(por)
+	body.add_child(pf)
+	# the middle: name, words, answers
+	var mid := UiKit.vbox(UiKit.px(6))
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_stretch_ratio = 1.3
+	body.add_child(mid)
+	var nh := UiKit.hbox(UiKit.px(8))
+	nh.add_child(_stripes(20))
+	var nl := UiKit.label(Game.name_of(Game.tutorial_data.get("instructor", {})).to_upper(), 22, UiKit.TEXT)
+	nl.add_theme_font_override("font", UiKit.bold())
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nh.add_child(nl)
+	mid.add_child(nh)
+	mid.add_child(_hline(UiKit.TEAL))
+	var tsc := ScrollContainer.new()
+	tsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_child(tsc)
+	var say := UiKit.label(text, 19, UiKit.TEXT)
+	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	say.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tsc.add_child(say)
+	root.set_meta("text", say)
+	var focus: Control = null
+	if paid:
+		var ok := _answer("chat", "Спасибо, Марта!" if ru else "Thanks, Marta!", on_no, true)
+		mid.add_child(ok)
+		focus = ok
+	else:
+		var take := _answer("jump", "Берусь!" if ru else "I'll take it!", on_take, true)
+		take.disabled = need > 0
+		take.name = "Take"
+		mid.add_child(take)
+		var story := text
+		# (a lambda copies the locals it sees when it is made, so the button is looked up through the root)
+		var more := _answer("chat", "Расскажи подробнее" if ru else "Tell me more", func():
+			var det := Contracts.errand_details(o)
+			var mb: Button = root.get_meta("more")
+			if say.text == det:
+				say.text = story
+				mb.text = "Расскажи подробнее" if ru else "Tell me more"
+			else:
+				say.text = det
+				mb.text = "А что случилось?" if ru else "What happened again?", false)
+		more.name = "More"
+		mid.add_child(more)
+		var no := _answer("cross", "Не сейчас" if ru else "Not right now", on_no, false)
+		no.name = "No"
+		mid.add_child(no)
+		focus = take if need <= 0 else more
+		root.set_meta("take", take)
+		root.set_meta("more", more)
+	# the right: the reward
+	var rp := PanelContainer.new()
+	rp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.01, 0.05, 0.08, 0.92), Color(UiKit.TEAL, 0.8), 2, 12, 0.25))
+	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rp.size_flags_stretch_ratio = 0.95
+	body.add_child(rp)
+	var rv := UiKit.vbox(UiKit.px(6))
+	rp.add_child(rv)
+	var rh := UiKit.hbox(UiKit.px(8))
+	rh.add_child(_stripes(20))
+	var rt := UiKit.label(("НАГРАДА ПОЛУЧЕНА" if ru else "REWARD PAID") if paid else ("НАГРАДА" if ru else "MISSION REWARD"), 21, UiKit.TEXT)
+	rt.add_theme_font_override("font", UiKit.bold())
+	rh.add_child(rt)
+	rv.add_child(rh)
+	rv.add_child(_hline(UiKit.ORANGE))
+	var tons := "т" if ru else "t"
+	var gold := Color(1.0, 0.84, 0.35)
+	if paid:
+		rv.add_child(_reward_row(UiKit.pictogram("coins", UiKit.px(30), gold), "+" + UiKit.money(int(o.get("reward", 0))), UiKit.GREEN, 23))
+		rv.add_child(_reward_row(StationUi.good_icon(str(o.get("good", ""))), "%s · %d %s %s" % [Contracts.good_name(str(o.get("good", ""))),
+			int(o.get("qty", 0)), tons, "доставлено" if ru else "delivered"], UiKit.TEXT))
+		rv.add_child(_reward_row(UiKit.pictogram("station", UiKit.px(30), UiKit.TEAL),
+			Contracts.station_name(int(o.get("sys", 0)), int(o.get("to_st", 0))), UiKit.TEXT))
+		rv.add_child(_reward_row(UiKit.pictogram("star", UiKit.px(30), gold), ("Поручений Марты: %d" if ru else "Marta's errands: %d") %
+			int(Game.state.get("errands_done", 0)), UiKit.TEXT))
+	else:
+		rv.add_child(_reward_row(UiKit.pictogram("coins", UiKit.px(30), gold), UiKit.money(int(o["reward"])), gold, 23))
+		rv.add_child(_reward_row(UiKit.pictogram("clock", UiKit.px(30), UiKit.TEAL), ("%s на доставку" if ru else "%s to deliver") %
+			Contracts._clock(float(o["time"])), UiKit.TEXT))
+		rv.add_child(_reward_row(StationUi.good_icon(str(o["good"])), "%s · %d %s %s" % [Contracts.good_name(str(o["good"])), int(o["qty"]),
+			tons, "бесплатно" if ru else "free"], UiKit.TEXT))
+		rv.add_child(_reward_row(UiKit.pictogram("route", UiKit.px(30), UiKit.TEAL), "%.0f %s → %s" % [float(o["km"]), "км" if ru else "km",
+			Contracts.station_name(int(o["sys"]), int(o["to_st"]))], UiKit.TEXT))
+		var hi := Contracts.errand_risk(o) >= 0.9
+		rv.add_child(_reward_row(UiKit.pictogram("skull", UiKit.px(30), UiKit.RED if hi else UiKit.ORANGE),
+			(("Засада почти наверняка" if hi else "Засада возможна") if ru else ("Ambush almost certain" if hi else "Ambush possible")),
+			UiKit.RED.lightened(0.2) if hi else UiKit.ORANGE))
+		if need > 0:
+			rv.add_child(_reward_row(UiKit.pictogram("box", UiKit.px(30), UiKit.ORANGE), ("Освободи в трюме ещё %d т" if ru else
+				"Free %d more t in your hold") % need, UiKit.ORANGE))
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rv.add_child(gap)
+	if not paid:
+		var acc := UiKit.big_button("ПРИНЯТЬ" if ru else "ACCEPT", on_take, UiKit.ORANGE, "jump", 24)
+		acc.disabled = need > 0
+		acc.name = "Accept"
+		rv.add_child(acc)
+		root.set_meta("accept", acc)
+	root.set_meta("focus", focus)
+	return root
+
+
+## The orange "///" in front of a title.
+static func _stripes(size: int) -> Label:
+	var l := UiKit.label("///", size, UiKit.ORANGE)
+	l.add_theme_font_override("font", UiKit.bold())
+	return l
+
+
+## An answer in Marta's dialog: a wide glass button with a pictogram on the left (the first one rimmed in orange).
+static func _answer(kind: String, text: String, cb: Callable, main: bool) -> Button:
+	var b := UiKit.button(text, cb, 20)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var rim := UiKit.ORANGE if main else Color(UiKit.TEAL, 0.55)
+	b.add_theme_stylebox_override("normal", UiKit.glow_style(Color(0.02, 0.12 if main else 0.07, 0.15 if main else 0.1, 0.92), rim, 2, 8, 0.35 if main else 0.0))
+	var hov := UiKit.glow_style(Color(0.04, 0.2, 0.24, 0.96), UiKit.ORANGE.lightened(0.2) if main else UiKit.TEAL, 2, 8, 0.6)
+	b.add_theme_stylebox_override("hover", hov)
+	b.add_theme_stylebox_override("focus", hov)
+	b.add_theme_stylebox_override("disabled", UiKit.panel_style(Color(0.02, 0.05, 0.07, 0.6), Color(rim, 0.3), 2, 8))
+	b.icon = UiKit.pictogram(kind, UiKit.px(24), UiKit.ORANGE.lightened(0.2) if main else UiKit.TEAL)
+	b.add_theme_constant_override("h_separation", UiKit.px(12))
+	b.custom_minimum_size.y = UiKit.px(48)
+	return b
+
+
+## A reward line: an icon and a text on dark glass.
+static func _reward_row(icon: Texture2D, text: String, col: Color, size: int = 18) -> PanelContainer:
+	var p := PanelContainer.new()
+	var st := UiKit.panel_style(Color(0.02, 0.09, 0.12, 0.85), Color(UiKit.TEAL, 0.3), 1, 6)
+	st.content_margin_top = UiKit.px(4)
+	st.content_margin_bottom = UiKit.px(4)
+	p.add_theme_stylebox_override("panel", st)
+	var h := UiKit.hbox(UiKit.px(10))
+	var t := TextureRect.new()
+	t.texture = icon
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(UiKit.px(30), UiKit.px(30))
+	h.add_child(t)
+	var l := UiKit.label(text, size, col)
+	if size > 18:
+		l.add_theme_font_override("font", UiKit.bold())
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(l)
+	p.add_child(h)
+	return p
+
+
 ## Crashed into an asteroid, a station or a planet: Marta's rescue crew tows you home, nothing but the cargo is lost.
 static func crashed(cargo_lost: int, on_continue: Callable) -> Control:
 	var root := _modal(Color(0.01, 0.07, 0.09, 0.88))

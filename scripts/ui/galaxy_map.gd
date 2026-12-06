@@ -33,6 +33,7 @@ var _pad_hint: Label
 var info_scroll: ScrollContainer
 var actions: VBoxContainer     # route / jump under the scrolling info, always on screen
 var back_btn: Button
+var _fx: Control               # the animated marks over the map (redrawn every frame; the map itself only on changes)
 
 
 func _ready() -> void:
@@ -43,6 +44,10 @@ func _ready() -> void:
 	theme = UiKit.theme()
 	UiKit.full(self)
 	_font = ThemeDB.fallback_font
+	# the map covers the whole screen: the station or space behind it need not be rendered (0.2.41, phones)
+	visibility_changed.connect(func():
+		if is_inside_tree():
+			get_viewport().disable_3d = visible)
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/textures/sky/sky_nebula.png")
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -63,6 +68,11 @@ func _ready() -> void:
 	canvas.gui_input.connect(_on_input)
 	canvas.clip_contents = true
 	root.add_child(canvas)
+	_fx = Control.new()
+	UiKit.full(_fx)
+	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx.draw.connect(_draw_fx)
+	canvas.add_child(_fx)
 	# 0.2.39 (concept/ui/galaxy_map.png): the title tab top left, the zoom column bottom left above the legend
 	var tp := PanelContainer.new()
 	tp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.3, 0.13, 0.02, 0.95), UiKit.ORANGE, 2, 8, 0.45))
@@ -203,8 +213,7 @@ func _process(dt: float) -> void:
 	if _where_t <= 0.0:
 		_where_t = 8.0
 		Net.request_where()
-	if not Net.recent_sos().is_empty() or not Net.where.is_empty():
-		canvas.queue_redraw()
+	_fx.queue_redraw()
 	var v := Input.get_vector("stick_roll_left", "stick_roll_right", "stick_throttle_up", "stick_throttle_down", 0.2)
 	if v != Vector2.ZERO:
 		_pan(-v * canvas.size.y * 0.8 * dt)
@@ -412,30 +421,43 @@ func _draw_map() -> void:
 		var ok := d <= rng
 		canvas.draw_line(_p(a), _p(b), Color(UiKit.TEAL, 0.12 if ok else 0.05), 6.0 if ok else 4.0, true)
 		canvas.draw_line(_p(a), _p(b), Color(0.6, 0.95, 1.0, 0.75) if ok else Color(UiKit.TEAL, 0.22), 1.6 if ok else 1.0, true)
+	# 0.2.41: only the systems on screen, drawn in passes by kind (all halos, all cores, all badges, all plates, all
+	# names) so the renderer can batch them - one system at a time it was ~1100 draw calls a frame. The animated
+	# marks (you-are-here pulse, SOS, the Echo) are on _fx, which redraws every frame on its own.
+	var jtg := int(Game.state.get("jump_target", -1))
+	if jtg >= 0 and jtg != cur and by.has(jtg):
+		canvas.draw_line(cp, _p(by[jtg]), UiKit.ORANGE, 3.0)   # the plotted jump, even to a system off screen
 	var glow := UiKit.glow_texture()
 	var fs := UiKit.px(17)
 	var plate := UiKit.panel_style(Color(0.01, 0.04, 0.07, 0.78), Color(UiKit.TEAL, 0.28), 1, 4)
 	var plate_cur := UiKit.panel_style(Color(0.08, 0.05, 0.01, 0.85), Color(1.0, 0.8, 0.3, 0.8), 1, 4)
-	var plates: Array = []   # name plates go on top of every star and lane, the current and selected ones last
+	var view := Rect2(Vector2.ZERO, canvas.size).grow(60.0)
+	var vis: Array = []
 	for s in Game.galaxy["systems"]:
+		if view.has_point(_p(s)):
+			vis.append(s)
+	for s in vis:
+		var stc: Color = STAR_COL.get(str(s["star"]), Color.WHITE)
+		canvas.draw_texture_rect(glow, Rect2(_p(s) - Vector2(22, 22), Vector2(44, 44)), false, Color(stc, 0.85))
+	for s in vis:
+		var p := _p(s)
+		canvas.draw_circle(p, 6.5, STAR_COL.get(str(s["star"]), Color.WHITE))
+		canvas.draw_circle(p, 3.2, Color(1, 1, 1, 0.95))
+	for s in vis:
+		if int(s["security"]) > 0:
+			canvas.draw_arc(_p(s), 10, 0, TAU, 20, Color(SEC_COL[int(s["security"])], 0.45), 1.2, true)
+	var br := 11.0 * UiKit.scale()
+	for s in vis:   # badge bodies, then their pictograms (one texture per economy)
+		UiKit.draw_hex_body(canvas, _p(s) + Vector2(20, -20), br, ECON_COL.get(str(s["economy"]), Color.WHITE))
+	for s in vis:
+		UiKit.draw_hex_icon(canvas, _p(s) + Vector2(20, -20), br, ECON_COL.get(str(s["economy"]), Color.WHITE), ECON_ICON.get(str(s["economy"]), "star"))
+	var plates: Array = []   # name plates go on top of every star and lane, the current and selected ones last
+	for s in vis:
 		var id := int(s["id"])
 		var p := _p(s)
-		var stc: Color = STAR_COL.get(str(s["star"]), Color.WHITE)
-		# the star: a soft halo in its colour, a bright core
-		canvas.draw_texture_rect(glow, Rect2(p - Vector2(22, 22), Vector2(44, 44)), false, Color(stc, 0.85))
-		canvas.draw_circle(p, 6.5, stc)
-		canvas.draw_circle(p, 3.2, Color(1, 1, 1, 0.95))
-		var sc: Color = SEC_COL[int(s["security"])]
-		if int(s["security"]) > 0:
-			canvas.draw_arc(p, 10, 0, TAU, 20, Color(sc, 0.45), 1.2, true)
-		UiKit.draw_hex_badge(canvas, p + Vector2(20, -20), 11.0 * UiKit.scale(), ECON_COL.get(str(s["economy"]), Color.WHITE), ECON_ICON.get(str(s["economy"]), "star"))
-		var name := Game.name_of(s)
-		var visited: bool = Game.state["visited"].has(id)
-		plates.append([id, name, p, visited])
+		plates.append([id, Game.name_of(s), p, Game.state["visited"].has(id)])
 		if id == cur:
-			# you are here: a gold double ring and a chevron above
-			var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
-			canvas.draw_texture_rect(glow, Rect2(p - Vector2(34, 34), Vector2(68, 68)), false, Color(1.0, 0.75, 0.3, 0.55 + 0.25 * k))
+			# you are here: a gold ring and a chevron above (the pulsing halo is on _fx)
 			canvas.draw_arc(p, 13, 0, TAU, 28, Color(1.0, 0.8, 0.35), 2.5, true)
 			var ch := p + Vector2(0, -24)
 			canvas.draw_colored_polygon(PackedVector2Array([ch + Vector2(-8, -9), ch + Vector2(8, -9), ch + Vector2(0, 2)]), Color(1.0, 0.75, 0.3))
@@ -467,10 +489,7 @@ func _draw_map() -> void:
 			canvas.draw_line(bc - Vector2(5, 5), bc + Vector2(5, 5), bcol, 2.0)
 			canvas.draw_line(bc + Vector2(-5, 5), bc + Vector2(5, -5), bcol, 2.0)
 		if id == Oddities.echo_system():
-			canvas.draw_arc(p, 24, 0, TAU, 32, Color(Oddities.COL, 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.005)), 2.0)
 			canvas.draw_string(UiKit.bold(), p + Vector2(-34, -14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(26), Oddities.COL)
-		if id == int(Game.state.get("jump_target", -1)) and id != cur:
-			canvas.draw_line(cp, p, UiKit.ORANGE, 3.0)
 		var pilots: Array = Net.where.get(id, [])
 		if not pilots.is_empty():
 			# other pilots here: a little ship and how many
@@ -479,17 +498,22 @@ func _draw_map() -> void:
 			canvas.draw_string(UiKit.bold(), q + Vector2(9, 6), str(pilots.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(16), Color(0.75, 1.0, 1.0))
 		var sos := Net.recent_sos()
 		if not sos.is_empty() and int(sos["sys"]) == id:
-			var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-			canvas.draw_arc(p, 28 + 6 * k, 0, TAU, 32, Color(UiKit.RED, 0.5 + 0.5 * k), 3.0)
 			canvas.draw_string(UiKit.bold(), p + Vector2(-26, 40), "SOS", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18), UiKit.RED)
-	plates.sort_custom(func(x, y): return int(x[0] == cur or x[0] == selected) < int(y[0] == cur or y[0] == selected))
+	var on_top: Array = []
+	var below: Array = []
 	for pl in plates:
-		var tw := UiKit.bold().get_string_size(pl[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var np: Vector2 = pl[2] + Vector2(14, 8)
-		var on := int(pl[0]) == cur or int(pl[0]) == selected
-		canvas.draw_style_box(plate_cur if on else plate, Rect2(np, Vector2(tw + 16, fs + 8)))
-		canvas.draw_string(UiKit.bold(), np + Vector2(8, fs * 0.95 + 2), pl[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
-			Color(1, 0.92, 0.7) if on else (UiKit.TEXT if pl[3] else UiKit.DIM))
+		(on_top if int(pl[0]) == cur or int(pl[0]) == selected else below).append(pl)
+	for group in [below, on_top]:
+		var rects: Array = []
+		for pl in group:
+			var tw := UiKit.bold().get_string_size(pl[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			rects.append(Rect2(pl[2] + Vector2(14, 8), Vector2(tw + 16, fs + 8)))
+		for i in group.size():
+			canvas.draw_style_box(plate_cur if group == on_top else plate, rects[i])
+		for i in group.size():
+			var pl: Array = group[i]
+			canvas.draw_string(UiKit.bold(), rects[i].position + Vector2(8, fs * 0.95 + 2), pl[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+				Color(1, 0.92, 0.7) if group == on_top else (UiKit.TEXT if pl[3] else UiKit.DIM))
 	# legend (economy badges) bottom left, the jump range top right, a frame round it all
 	var ru := Game.lang() == "ru"
 	var lh := float(UiKit.px(44))
@@ -519,6 +543,23 @@ func _draw_map() -> void:
 			canvas.draw_arc(jc, lh * 0.28, k * TAU / 10, k * TAU / 10 + TAU / 20, 3, UiKit.TEAL, 1.5, true)
 		canvas.draw_string(_font, Vector2(jc.x + lh * 0.5, jr.get_center().y + lfs * 0.35), jt, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, UiKit.TEAL)
 	canvas.draw_style_box(UiKit.glow_style(Color(0, 0, 0, 0), Color(UiKit.TEAL, 0.7), 2, 10, 0.0), Rect2(Vector2(1, 1), canvas.size - Vector2(2, 2)))
+
+
+## The animated marks: the pulsing halo over the current system, the Echo's ring, a fresh SOS.
+func _draw_fx() -> void:
+	var t := Time.get_ticks_msec()
+	var cs := Game.system_brief(int(Game.state["system"]))
+	var glow := UiKit.glow_texture()
+	var p := _p(cs)
+	var k := 0.5 + 0.5 * sin(t * 0.004)
+	_fx.draw_texture_rect(glow, Rect2(p - Vector2(34, 34), Vector2(68, 68)), false, Color(1.0, 0.75, 0.3, 0.3 + 0.25 * k))
+	var echo := Oddities.echo_system()
+	if echo >= 0:
+		_fx.draw_arc(_p(Game.system_brief(echo)), 24, 0, TAU, 32, Color(Oddities.COL, 0.6 + 0.4 * sin(t * 0.005)), 2.0)
+	var sos := Net.recent_sos()
+	if not sos.is_empty():
+		var k2 := 0.5 + 0.5 * sin(t * 0.008)
+		_fx.draw_arc(_p(Game.system_brief(int(sos["sys"]))), 28 + 6 * k2, 0, TAU, 32, Color(UiKit.RED, 0.5 + 0.5 * k2), 3.0)
 
 
 func _fill_info() -> void:

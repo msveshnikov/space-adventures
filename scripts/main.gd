@@ -265,6 +265,10 @@ func _start_world() -> void:
 	station_ui.visible = false
 	station_ui.launch.connect(launch)
 	station_ui.open_map.connect(func(): open_map(false))
+	station_ui.dialog_open.connect(_set_overlay)
+	station_ui.dialog_close.connect(func():
+		if overlay != null and overlay == station_ui.marta_dlg:
+			_clear_overlay())
 	gmap = GalaxyMap.new()
 	ui.add_child(gmap)
 	gmap.visible = false
@@ -294,6 +298,8 @@ func _on_docked(st: Station) -> void:
 func launch() -> void:
 	if world.docked_at == null:
 		return
+	if overlay != null and is_instance_valid(overlay) and overlay == station_ui.marta_dlg:
+		_clear_overlay()
 	state = "flight"
 	station_ui.visible = false
 	hud.visible = true

@@ -704,7 +704,7 @@ func _oddities() -> void:
 			break
 		var at: Vector3 = cs["pos"]
 		teleport_true(at - side * 600.0, at)
-		await wait(0.3)
+		await until(func(): return (cs["pos"] as Vector3).distance_to(at) > 2000.0, 3.0, 0.1)   # (a slow frame can delay the tick)
 		check((cs["pos"] as Vector3).distance_to(at) > 2000.0, "the object blinks away when you come close (%d left)" % int(cs["blinks"]))
 	var pay1 := int(Oddities.st()["pay"])
 	teleport_true(cs["pos"] - side * 100.0, cs["pos"])
@@ -783,8 +783,11 @@ func _oddities() -> void:
 	await shot("17i_odd_storm")
 	var l1 := w().loot.size() + Game.cargo_used()
 	od._storm_t = 25.5
-	await wait(1.0)
-	check(od._storm_t < 0.0 and w().loot.size() + Game.cargo_used() >= l1 + 6, "the storm passes and leaves crystals")
+	# half a second of game time is left; a slow frame (capped physics steps) can stretch it past a fixed real second
+	await until(func(): return od._storm_t < 0.0, 5.0, 0.1)
+	await wait(0.2)
+	check(od._storm_t < 0.0 and w().loot.size() + Game.cargo_used() >= l1 + 6, "the storm passes and leaves crystals (t=%.1f, loot+cargo %d -> %d, hold %d/%d)" % [
+		od._storm_t, l1, w().loot.size() + Game.cargo_used(), Game.cargo_used(), int(Game.stat("cargo"))])
 	main.hud._tx_queue.clear()
 	od._hail()
 	await wait(0.3)
@@ -914,12 +917,22 @@ func _marta_errand() -> void:
 	main._on_docked(w().docked_at)
 	await wait(1.0)
 	var ui: StationUi = main.station_ui
-	check(ui.tut_box.visible and ui.marta_yes.visible and not ui.marta_yes.disabled, "Marta calls with an errand")
+	check(ui.marta_dlg != null and main.overlay == ui.marta_dlg and ui.marta_yes != null and not ui.marta_yes.disabled
+		and not ui._margin.visible, "Marta calls with an errand, in a window of her own over the hangar")
 	await shot("16e_marta_offer")
+	var say: Label = ui.marta_dlg.get_meta("text")
+	var story := say.text
+	(ui.marta_dlg.get_meta("more") as Button).pressed.emit()
+	await wait(0.3)
+	check(say.text != story and say.text.contains(Contracts.station_name(sid, int(ui._offer["to_st"]))), "Tell me more: the route, the clock, the danger")
+	await shot("16e2_marta_more")
+	(ui.marta_dlg.get_meta("more") as Button).pressed.emit()
+	check(say.text == story, "and back to her call")
 	var o: Dictionary = ui._offer.duplicate()
 	check(int(o.get("reward", 0)) >= 10000, "errand pays well (%d)" % int(o.get("reward", 0)))
 	ui._marta_take()
 	await wait(0.3)
+	check(main.overlay == null and ui._margin.visible and ui.tut_box.visible, "taking it closes her window, the station is back")
 	var e := Contracts.errand()
 	check(not e.is_empty() and int(Game.state["cargo"].get(str(o["good"]), 0)) == int(o["qty"]), "errand load in the hold")
 	check(Contracts.errand_offer(sid, 0).is_empty(), "one errand at a time")
@@ -936,8 +949,10 @@ func _marta_errand() -> void:
 	w().dock(dest)
 	await wait(1.0)
 	check(int(Game.state["cash"]) == cash0 + int(o["reward"]) and Contracts.errand().is_empty(), "errand paid on arrival")
-	check(ui.tut_box.visible and ui.tut_bye.visible, "Marta says thanks")
+	check(ui.marta_dlg != null and str(ui.marta_dlg.get_meta("marta")) == "thanks", "Marta says thanks")
 	await shot("16f_marta_thanks")
+	ui._marta_close()
+	await wait(0.3)
 	# a second one: the ambush, then the clock runs out
 	Contracts.errand_take(o)
 	main.launch()
@@ -1371,30 +1386,39 @@ func _landing() -> void:
 	check(not w().universe.visible and w().mass_lock() == "planet", "space set aside, no jump from the ground")
 	await wait(1.0)
 	await shot("42_approach")
-	Engine.time_scale = 3.0
+	# 0.2.41: no test speed-up here - the autoland fast-forwards itself, and the whole run is timed
+	Engine.time_scale = 1.0
 	var shot_s := [3000.0, 900.0]
 	var hull0 := p().hull
 	var touched := false
+	var max_warp := 1.0
+	var phase := {}
 	t_real = Time.get_ticks_msec()
+	var t_game := 0.0
 	while Time.get_ticks_msec() - t_real < 90000 and w().docked_at == null and w().surface:
 		await get_tree().process_frame
+		max_warp = maxf(max_warp, Engine.time_scale)
+		if p().autopilot == "land" and p().global_position.z < 1300.0 and not phase.has("near"):
+			phase["near"] = (Time.get_ticks_msec() - t_real) / 1000.0
 		if not shot_s.is_empty() and p().global_position.z < float(shot_s[0]) and p().autopilot == "land":
-			Engine.time_scale = 1.0
 			await shot("43_glide_%d" % int(shot_s[0]))
 			shot_s.pop_front()
-			Engine.time_scale = 3.0
 		if Engine.get_physics_frames() % 120 == 0 and w().surface:
 			var ai := w().surface.approach_info(p())
 			say("  ap=%s s=%.0f lat=%.0f vert=%.0f alt=%.0f vs=%.1f v=%.0f/%.0f fwd=%s" % [p().autopilot, ai["s"], ai["lat"],
 				ai["vert"], ai["alt"], ai["vs"], ai["speed"], ai["v_target"], str(p().forward().snapped(Vector3.ONE * 0.01))])
 		if p().autopilot == "taxi" and not touched:
 			touched = true
-			Engine.time_scale = 1.0
-			await wait(0.4)
+			phase["touch"] = (Time.get_ticks_msec() - t_real) / 1000.0
+			check(Engine.time_scale < 1.05, "the touchdown itself is in real time (x%.1f)" % Engine.time_scale)
+			await get_tree().create_timer(0.4, true, false, true).timeout
 			await shot("44_touchdown")
-			Engine.time_scale = 3.0
-	Engine.time_scale = 1.0
+	var land_s := (Time.get_ticks_msec() - t_real) / 1000.0
 	check(touched, "touchdown on the runway")
+	check(max_warp > 3.0, "the autoland fast-forwards far out and on the taxiway (up to x%.1f)" % max_warp)
+	check(Engine.time_scale == 1.0 or w().docked_at == null, "real time again in the hangar (x%.1f)" % Engine.time_scale)
+	say("autoland from the surface spawn to the hangar: %.1f s real (1.3 km out at %.1f s, touchdown at %.1f s, %d fps)" % [land_s,
+		float(phase.get("near", -1)), float(phase.get("touch", -1)), Engine.get_frames_per_second()])
 	check(p().hull >= hull0 - 1.0, "no ground hit on the way down (hull %.0f -> %.0f)" % [hull0, p().hull])
 	check(w().docked_at == sp, "taxied into the hangar and docked (%.0f s)" % ((Time.get_ticks_msec() - t_real) / 1000.0))
 	if w().docked_at == null:
@@ -1416,9 +1440,26 @@ func _landing() -> void:
 	await wait(4.0)
 	await shot("46_takeoff_roll")
 	Engine.time_scale = 3.0
-	var ok := await until(func(): return w().surface == null, 60.0, 0.2)
+	# 0.2.41: the sky darkens on the way up, a veil comes up at the top, then clears in orbit
+	var climb_shots := [1300.0, 2450.0]
+	var t_up := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t_up < 60000 and w().surface != null:
+		await get_tree().process_frame
+		if not climb_shots.is_empty() and w().surface and p().global_position.y > float(climb_shots[0]):
+			Engine.time_scale = 1.0
+			await shot("46b_climb_%d" % int(climb_shots[0]))
+			if float(climb_shots[0]) > 2000.0:
+				check(w()._exit_fade.visible and w()._exit_fade.color.a > 0.2, "the veil comes up at the top of the climb (%.2f)" % w()._exit_fade.color.a)
+			climb_shots.pop_front()
+			Engine.time_scale = 3.0
+	var ok := w().surface == null
 	Engine.time_scale = 1.0
 	check(ok, "climbed back to orbit")
+	if ok:
+		await wait(0.3)
+		await shot("46c_orbit_veil")
+		await wait(2.0)
+		check(not w()._exit_fade.visible, "the veil clears in orbit")
 	if ok:
 		var alt := w().true_pos(p()).distance_to(sp.planet.true_pos) - R
 		check(alt > R * 0.05 and p().autopilot == "", "in orbit above the spaceport (%.0f m up)" % alt)
@@ -1617,6 +1658,13 @@ func _run() -> void:
 		await wait(0.3)
 		await shot("50_market_ores")
 		main.station_ui._m_cat = "all"
+		main.station_ui.show_tab("market")
+		await wait(0.3)
+		main.station_ui._select_good("uranium")
+		main.station_ui._set_qty("uranium", 5)
+		await wait(0.3)
+		await shot("50b_market_cash_limit")
+		main.station_ui._m_cat = "all"
 		Game.state["jump_target"] = 1
 		main.open_map(true)
 		await wait(0.8)
@@ -1653,6 +1701,26 @@ func _run() -> void:
 		main.station_ui.show_tab("shipyard")
 		await wait(0.5)
 		await shot("53c_shipyard_paint")
+		# 0.2.41: Marta's call in a window of its own
+		var su: StationUi = main.station_ui
+		var fo := {"sys": 0, "from_st": 0, "to_st": 1, "km": 259.0, "scen": 0, "good": "medicine", "qty": 4, "reward": 11500, "time": 279.0}
+		su._show_marta(Screens.marta(fo, 0, false, Contracts.errand_story(fo), func(): pass, su._marta_close))
+		await wait(0.6)
+		await shot("54_marta_offer")
+		(su.marta_dlg.get_meta("more") as Button).pressed.emit()
+		await wait(0.3)
+		await shot("54a_marta_more")
+		main._clear_overlay()
+		fo["scen"] = 4
+		fo["good"] = "weapons"
+		fo["qty"] = 3
+		su._show_marta(Screens.marta(fo, 2, false, Contracts.errand_story(fo), func(): pass, su._marta_close))
+		await wait(0.6)
+		await shot("54b_marta_hold_full")
+		main._clear_overlay()
+		su._show_marta(Screens.marta(fo, 0, true, "Успел! Станция спасена — спасибо, пилот. Перевела тебе 11 500 кр.", func(): pass, su._marta_close))
+		await wait(0.6)
+		await shot("54c_marta_thanks")
 		get_tree().quit()
 		return
 	if Game.has_arg("--landshots"):
@@ -1661,6 +1729,12 @@ func _run() -> void:
 			main.launch()
 			await wait(1.0)
 		await _biome_tour(["terran", "desert", "ocean", "ice", "volcanic"])
+		get_tree().quit()
+		return
+	if Game.has_arg("--oddtest"):
+		await wait(1.5)
+		await _oddities()
+		say("DONE fails=%d" % fails)
 		get_tree().quit()
 		return
 	if Game.has_arg("--landtest"):
@@ -1691,6 +1765,18 @@ func _run() -> void:
 	var bought := Game.buy("iron", 2)
 	check(bought == 2 and int(Game.state["cash"]) < cash0, "buy 2 t iron")
 	check(Game.sell("iron", 2) == 2, "sell iron back")
+	# 0.2.41: + stops where the money (or hold space, or stock) runs out, and the market says which
+	var msu = main.station_ui
+	main.station_ui.show_tab("market")
+	await wait(0.2)
+	var msid := int(Game.state["system"])
+	var ulim: Array = msu._buy_limit(msid, "uranium")
+	var uexp := mini(mini(Game.stock(msid, "uranium"), Game.cargo_free()), int(Game.state["cash"]) / Game.buy_price(msid, "uranium"))
+	check(int(ulim[0]) == uexp and msu._max_buy(msid, "uranium") == uexp, "buy limit = min(stock, hold space, cash / price) (%d, %s)" % [int(ulim[0]), str(ulim[1])])
+	msu._select_good("uranium")
+	msu._set_qty("uranium", int(msu._m_qty.get("uranium", 0)) + 999)
+	check(int(msu._m_qty["uranium"]) == maxi(uexp, int(Game.state["cargo"].get("uranium", 0))), "+ past the cap stays at the cap")
+	check(msu._f_limit != null and msu._f_limit.text != "", "the footer says what caps the purchase (%s)" % (msu._f_limit.text if msu._f_limit else ""))
 	main.station_ui.show_tab("shipyard")
 	await shot("02_shipyard")
 	Game.add_cash(60000)

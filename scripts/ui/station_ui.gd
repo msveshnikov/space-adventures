@@ -4,6 +4,8 @@ extends Control
 
 signal launch
 signal open_map
+signal dialog_open(c: Control)   # Marta's window: Main shows it as the overlay
+signal dialog_close
 
 var station: Station
 var tab := "market"
@@ -26,6 +28,7 @@ var _tab_btns: Array[Button] = []
 var _left_h := 0.0
 var marta_no: Button
 var _offer: Dictionary = {}
+var marta_dlg: Control
 var _toast_id := 0
 # finger scrolling of the tab content (see _input)
 var _sc: ScrollContainer
@@ -255,18 +258,6 @@ func _build_tutor() -> Control:
 	tut_bye.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tut_bye.visible = false
 	h.add_child(tut_bye)
-	# Marta's errand offer (far systems): take it / not now
-	var mb := UiKit.vbox(6)
-	mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	marta_yes = UiKit.accent_button("Берусь!" if Game.lang() == "ru" else "On my way!", _marta_take, 20)
-	marta_no = UiKit.button("Не сейчас" if Game.lang() == "ru" else "Not now", func():
-		Contracts.errand_decline(_offer)
-		tut_box.visible = false, 18)
-	mb.add_child(marta_yes)
-	mb.add_child(marta_no)
-	marta_yes.visible = false
-	marta_no.visible = false
-	h.add_child(mb)
 	tut_box.add_child(h)
 	tut_box.visible = false
 	return tut_box
@@ -348,44 +339,54 @@ func open(st: Station) -> void:
 	_fit_left.call_deferred()   # the header just got this station's name (one or two lines)
 
 
-## Marta calls in far systems: her thanks for a finished errand, or a new urgent one.
+## Marta calls in far systems: her thanks for a finished errand, or a new urgent one - since 0.2.41 in a window of
+## its own (Screens.marta, after concept/ui/dialogue.png) instead of the strip over the tabs.
 func _marta() -> void:
-	marta_yes.visible = false
-	marta_no.visible = false
 	var says := str(Game.state.get("marta_says", ""))
 	if says != "":
 		Game.state["marta_says"] = ""
-		tut_text.text = says
-		tut_bye.visible = true
-		tut_box.visible = true
+		var paid: Dictionary = Game.state.get("marta_paid", {})
+		Game.state.erase("marta_paid")
+		_show_marta(Screens.marta(paid, 0, true, says, func(): pass, _marta_close))
 		return
 	if station == null:
 		return
 	_offer = Contracts.errand_offer(int(Game.state["system"]), station.id)
 	if _offer.is_empty():
 		return
-	var ru := Game.lang() == "ru"
-	var txt := Contracts.errand_text(_offer)
 	var need := int(_offer["qty"]) - Game.cargo_free()
-	if need > 0:
-		txt += ("\nОсвободи в трюме ещё %d т — и груз твой." if ru else "\nFree %d more t in your hold and the load is yours.") % need
-	tut_text.text = txt
-	marta_yes.visible = true
-	marta_yes.disabled = need > 0
-	marta_no.visible = true
-	tut_box.visible = true
+	_show_marta(Screens.marta(_offer, need, false, Contracts.errand_story(_offer), _marta_take, func():
+		Contracts.errand_decline(_offer)
+		_marta_close()))
 	Sfx.play("ui_click")
+
+
+func _show_marta(c: Control) -> void:
+	marta_dlg = c
+	marta_yes = c.get_meta("accept") if c.has_meta("accept") else null
+	marta_no = c.find_child("No", true, false) as Button
+	_margin.visible = false   # the hangar shows behind her window, as in the concept
+	c.tree_exited.connect(func():
+		if marta_dlg == c:
+			marta_dlg = null
+			_margin.visible = true)
+	dialog_open.emit(c)
+
+
+func _marta_close() -> void:
+	dialog_close.emit()
+	focus_default()
 
 
 func _marta_take() -> void:
 	if not Contracts.errand_take(_offer):
 		return
-	marta_yes.visible = false
-	marta_no.visible = false
+	_marta_close()
 	tut_text.text = ("Груз в трюме. Лети на «%s» — у тебя %s. Метка на стекле покажет путь. Удачи!" if Game.lang() == "ru" else
 		"The load is aboard. Fly to %s - you have %s. The marker on the glass shows the way. Good luck!") % [
 		Contracts.station_name(int(_offer["sys"]), int(_offer["to_st"])), Contracts._clock(float(_offer["time"]))]
 	tut_bye.visible = true
+	tut_box.visible = true
 	show_tab(tab)
 
 
@@ -512,6 +513,7 @@ var _f_total: Label
 var _f_cost: Label
 var _f_buy: Button
 var _f_sell: Button
+var _f_limit: Label
 
 const CATS := [["all", "Все товары", "All goods"], ["ore", "Руды", "Ores"], ["industrial", "Промышленные", "Industrial"],
 	["tech", "Техника", "Tech"], ["bio", "Медицина", "Medical"], ["contraband", "Оружие", "Weapons"]]
@@ -523,6 +525,55 @@ static func good_icon(id: String) -> Texture2D:
 		var path := "res://assets/ui/goods/%s.png" % id
 		_goods_icons[id] = load(path) if ResourceLoader.exists(path) else null
 	return _goods_icons[id]
+
+
+## What caps a purchase of this good here: [tonnes, "illegal" | "stock" | "hold" | "cash"] (0.2.41).
+func _buy_limit(sid: int, id: String) -> Array:
+	if Game.is_illegal(sid, id):
+		return [0, "illegal"]
+	var st := Game.stock(sid, id)
+	var free := Game.cargo_free()
+	var afford := int(Game.state["cash"]) / maxi(Game.buy_price(sid, id), 1)
+	var n := maxi(0, mini(mini(st, free), afford))
+	if n == afford and afford < mini(st, free):
+		return [n, "cash"]
+	if n == free and free < st:
+		return [n, "hold"]
+	return [n, "stock"]
+
+
+## The same in words, for the footer (short) and for the message when + hits the cap (long).
+func _limit_text(sid: int, id: String, long: bool) -> String:
+	var ru := Game.lang() == "ru"
+	var lim := _buy_limit(sid, id)
+	var n: int = lim[0]
+	var t := "т" if ru else "t"
+	if not long:
+		match lim[1]:
+			"illegal": return "запрещено здесь" if ru else "banned here"
+			"cash": return ("макс. %d %s — деньги" if ru else "max %d %s - cash") % [n, t]
+			"hold": return ("макс. %d %s — трюм" if ru else "max %d %s - hold") % [n, t]
+			_: return ("макс. %d %s — склад" if ru else "max %d %s - stock") % [n, t]
+	var g := {}
+	for e in Game.economy.get("goods", []):
+		if str(e["id"]) == id:
+			g = e
+	var nm := Game.name_of(g)
+	var txt := ""
+	match lim[1]:
+		"illegal":
+			txt = ("%s здесь запрещён — купить нельзя." if ru else "%s is banned here - you can't buy it.") % nm
+		"cash":
+			txt = ("Денег хватает на %d %s: %s стоит %s за тонну, наличными у вас %s." if ru else
+				"You can afford %d %s: %s costs %s a tonne, you have %s in cash.") % [n, t, nm.to_lower(), UiKit.money(Game.buy_price(sid, id)), UiKit.money(int(Game.state["cash"]))]
+			if int(Game.state.get("bank", 0)) > 0:
+				txt += (" Деньги со счёта снимите во вкладке «Банк»." if ru else " Withdraw your savings in the Bank tab.")
+		"hold":
+			txt = ("В трюме места на %d %s. Продайте что-нибудь или купите трюм побольше на верфи." if ru else
+				"The hold has room for %d %s. Sell something or buy a bigger hold at the shipyard.") % [n, t]
+		_:
+			txt = ("На складе станции только %d %s." if ru else "The station has only %d %s in stock.") % [n, t]
+	return txt
 
 
 func _max_buy(sid: int, id: String) -> int:
@@ -730,7 +781,11 @@ func _set_qty(id: String, v: int, move_slider := true) -> void:
 	if not _m_rows.has(id):
 		return
 	var sl: HSlider = _m_rows[id][1]
-	v = clampi(v, 0, int(sl.max_value) if sl.editable else 0)
+	var cap := int(sl.max_value) if sl.editable else 0
+	if v > cap and move_slider:
+		# + at the cap: say what stops it (money, hold space, stock) instead of just not moving
+		Game.notify(_limit_text(int(Game.state["system"]), id, true), "warn")
+	v = clampi(v, 0, cap)
 	_m_qty[id] = v
 	(_m_rows[id][2] as Label).text = str(v)
 	if move_slider and int(sl.value) != v:
@@ -772,6 +827,9 @@ func _market_footer(sid: int, ru: bool) -> void:
 	gauge.draw.connect(func():
 		UiKit.bar(gauge, Rect2(Vector2.ZERO, gauge.size), float(Game.cargo_used()) / maxf(Game.stat("cargo"), 1.0), UiKit.TEAL, 16))
 	cv.add_child(gauge)
+	_f_limit = UiKit.label("", 14, UiKit.DIM)
+	_f_limit.clip_text = true
+	cv.add_child(_f_limit)
 	footer.add_child(cp)
 	# the deal
 	var tp := PanelContainer.new()
@@ -815,6 +873,10 @@ func _market_footer_refresh() -> void:
 	_f_cost.text = ("купить −%s
 продать +%s" if ru else "buy −%s
 sell +%s") % [UiKit.money(nb * Game.buy_price(sid, id)), UiKit.money(ns * unit_s)]
+	if _f_limit and is_instance_valid(_f_limit):
+		var lim := _buy_limit(sid, id)
+		_f_limit.text = _limit_text(sid, id, false)
+		_f_limit.add_theme_color_override("font_color", UiKit.ORANGE if lim[1] in ["cash", "hold", "illegal"] else UiKit.DIM)
 	_f_buy.disabled = nb <= 0
 	_f_sell.disabled = ns <= 0
 	_f_buy.text = ("КУПИТЬ %d" if ru else "BUY %d") % nb if nb > 0 else ("КУПИТЬ" if ru else "BUY")
