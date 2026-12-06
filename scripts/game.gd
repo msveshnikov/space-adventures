@@ -556,6 +556,27 @@ func tick_market(dt: float) -> void:
 	for k in market_offsets.keys():
 		if not str(k).begins_with("stock:"):
 			market_offsets[k] = float(market_offsets[k]) * f
+	regen_stock(dt)
+
+
+## Station stock drifts back to the system's normal amount (economy.json rules.stock.regen_per_min of the normal
+## amount a minute, at least 0.5 t): a hold you emptied refills in about 50 minutes, a glut you sold drains away
+## (0.2.35; until then stock never came back). Stock is kept per device, prices are shared.
+func regen_stock(dt: float) -> void:
+	var rate := float(economy.get("rules", {}).get("stock", {}).get("regen_per_min", 0.02)) / 60.0
+	for k in market_offsets.keys():
+		var ks := str(k)
+		if not ks.begins_with("stock:"):
+			continue
+		var p := ks.split(":")
+		var norm := float(system_data(int(p[1])).get("market", {}).get("goods", {}).get(p[2], {}).get("stock", 0))
+		var cur := float(market_offsets[k])
+		# an emptied hold refills at a steady pace; a big glut (far above normal) drains faster at first
+		var step := maxf(maxf(norm, absf(cur - norm)) * rate, 0.5 / 60.0) * dt
+		if absf(norm - cur) <= step:
+			market_offsets.erase(k)
+		else:
+			market_offsets[k] = cur + signf(norm - cur) * step
 
 
 func remember_prices(sys_id: int) -> void:
@@ -614,7 +635,7 @@ func ransom_now() -> int:
 # ------------------------------------------------------------------ save / load
 func save_game() -> void:
 	state["time"] = play_time
-	var d := {"state": state, "market": market_offsets}
+	var d := {"state": state, "market": market_offsets, "saved_at": Time.get_unix_time_from_system()}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
@@ -659,6 +680,11 @@ func load_game() -> bool:
 	state = d["state"]
 	market_offsets = d.get("market", {})
 	play_time = float(state.get("time", 0.0))
+	# the stations kept trading while the game was closed: refill their stock for the time away (up to a day)
+	# (saves from before 0.2.35 have no time: their stock never refilled, so it all comes back at once)
+	var away := Time.get_unix_time_from_system() - float(d.get("saved_at", 0.0)) if d.has("saved_at") else 86400.0
+	if away > 0.0:
+		regen_stock(minf(away, 86400.0))
 	# JSON numbers come back as floats
 	for k in ["system", "station", "cash", "bank", "kills", "trade_profit", "earned", "pending_bounty", "bounty_total", "jobs_done", "jump_target", "deaths", "missiles"]:
 		if state.has(k):

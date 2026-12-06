@@ -969,6 +969,27 @@ func _marta_errand() -> void:
 ## then back to the Sparrow for the rest of the test.
 ## 0.2.34: galaxy news, the black market and police scans, the pirate base, paint schemes.
 func _features_034() -> void:
+	# ---- 0.2.35: an emptied station hold refills to the system's normal stock (and a glut drains back)
+	var sk := "stock:0:machinery"
+	var norm := int(Game.system_data(0)["market"]["goods"]["machinery"]["stock"])
+	var keep = Game.market_offsets.get(sk)
+	var keep1 = Game.market_offsets.get("stock:1:machinery")
+	Game.market_offsets[sk] = 0
+	Game.regen_stock(25 * 60.0)
+	var half := Game.stock(0, "machinery")
+	Game.regen_stock(30 * 60.0)
+	var full_back := not Game.market_offsets.has(sk) and Game.stock(0, "machinery") == norm
+	Game.market_offsets["stock:1:machinery"] = 300
+	for i in 60:
+		Game.regen_stock(60.0)
+	var drained := Game.stock(1, "machinery")
+	check(half > norm * 0.4 and half < norm * 0.6 and full_back and drained < 120 and drained > 11,
+		"stock refills: Helios machinery 0 -> %d t in 25 min -> %d t (normal %d); a 300 t glut in Kordit -> %d t in an hour" % [half, Game.stock(0, "machinery"), norm, drained])
+	if keep != null:
+		Game.market_offsets[sk] = keep
+	Game.market_offsets.erase("stock:1:machinery")
+	if keep1 != null:
+		Game.market_offsets["stock:1:machinery"] = keep1
 	say("0.2.34 features")
 	# ---- news: the clock gives 2-3 stories; pinned ones move prices and pirates
 	Game.news_override = []
