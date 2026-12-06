@@ -203,6 +203,25 @@ def dock():
     save("dock", x, 0.7)
 
 
+def atmosphere():
+    """0.2.36, landing on planets: the roar of atmospheric entry (plasma rumble swelling then dying away) and a soft
+    wind loop for flight inside an atmosphere (its volume follows the speed)."""
+    r = np.random.default_rng(21)
+    sec = 4.5
+    t = t_(sec)
+    n = len(t)
+    shape = np.minimum(t / 0.8, 1) ** 1.5 * np.exp(-np.maximum(t - 1.4, 0) / 1.2)
+    rumble = lp_fast(r.uniform(-1, 1, n), 60) * 3.0 + 0.6 * np.sin(2 * np.pi * 38 * t) * lp_fast(r.uniform(0.3, 1, n), 2000)
+    roar = lp_fast(r.uniform(-1, 1, n), 9) * (0.6 + 0.4 * lp_fast(r.uniform(0, 1, n), 4000))
+    crackle = (r.random(n) < 0.002) * r.uniform(-1, 1, n)
+    crackle = lp_fast(crackle, 3) * 4.0
+    save("atmo_entry", np.tanh((rumble + roar * 0.8 + crackle * shape) * 1.6) * shape, 0.85)
+    tl = t_(6.0)
+    gust = 0.6 + 0.4 * np.sin(2 * np.pi * tl / 6.0) ** 2
+    wind = lp_fast(r.uniform(-1, 1, len(tl)), 14) * gust + 0.4 * lp_fast(r.uniform(-1, 1, len(tl)), 40)
+    save("wind_loop", loop_fade(wind, 0.4), 0.5)
+
+
 def pad(freqs, sec, detune=0.3, bright=0.3):
     t = t_(sec)
     x = np.zeros_like(t)
@@ -264,6 +283,9 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["lasers"]:
         lasers()
+        raise SystemExit
+    if sys.argv[1:] == ["atmosphere"]:
+        atmosphere()
         raise SystemExit
     if sys.argv[1:] == ["dock"]:
         dock()

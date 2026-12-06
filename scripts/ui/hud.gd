@@ -525,54 +525,10 @@ func _draw_hud() -> void:
 			_text(tp + Vector2(-40, size + 20), "ЗАХВАТ" if Game.lang() == "ru" else "LOCKED", 16, UiKit.RED, HORIZONTAL_ALIGNMENT_CENTER, 80)
 	elif p.target and is_instance_valid(p.target):
 		_arrow_or_marker(cam, p.target.global_position, UiKit.ORANGE, _fmt_dist(p.global_position.distance_to(p.target.global_position)), "circle")
-	# --- hostile markers (other enemies)
-	for s in world.ships:
-		if is_instance_valid(s) and s != p.target and (s as AiShip).hostile_to_player():
-			var sp: Vector3 = (s as Node3D).global_position
-			if not cam.is_position_behind(sp) and sp.distance_to(p.global_position) < 12000.0:
-				var q := cam.unproject_position(sp)
-				draw.draw_rect(Rect2(q - Vector2(7, 7), Vector2(14, 14)), Color(UiKit.RED, 0.7), false, 1.5)
-	# --- nav target (station / tutorial marker)
-	var nav_pos := Vector3.INF
-	var nav_name := ""
-	var step := str(Game.state.get("tutorial", ""))
-	if not bool(Game.state.get("tutorial_done", false)) and step in ["beacon", "target"] and world.markers.has("tutorial_beacon") and world.sys_id == 0:
-		nav_pos = world.to_global_from_true(world.markers["tutorial_beacon" if step == "beacon" else "tutorial_target"])
-		nav_name = "Маяк" if Game.lang() == "ru" else "Beacon"
-	elif world.nav_target and is_instance_valid(world.nav_target):
-		nav_pos = world.nav_target.global_position
-		nav_name = Game.name_of((world.nav_target as Station).data) if world.nav_target is Station else ""
-	elif not world.stations.is_empty():
-		nav_pos = world.stations[0].global_position
-		nav_name = Game.name_of(world.stations[0].data)
-	if nav_pos != Vector3.INF:
-		_arrow_or_marker(cam, nav_pos, UiKit.GREEN, "%s  %s" % [nav_name, _fmt_dist(p.global_position.distance_to(nav_pos))], "diamond")
-	# --- distress signals (derelicts in the deep)
-	for d in world.derelicts:
-		if not d["active"]:
-			var dp: Vector3 = world.to_global_from_true(d["pos"])
-			_arrow_or_marker(cam, dp, DERELICT_COL, "%s  %s" % ["SOS", _fmt_dist(p.global_position.distance_to(dp))], "circle")
-	# --- the pirate base (0.2.34) and a police scan of the hold
-	if world.pbase and world.pbase.core():
-		var bp: Vector3 = world.to_global_from_true(world.pbase.marker_pos())
-		_arrow_or_marker(cam, bp, UiKit.RED, "%s  %s" % [world.pbase.label(), _fmt_dist(p.global_position.distance_to(bp))], "circle")
-	if world.scan_ship and is_instance_valid(world.scan_ship):
-		var sd := world.scan_ship.global_position.distance_to(p.global_position)
-		var scol := Color(0.45, 0.65, 1.0) if sd < world.SCAN_NEAR else UiKit.RED
-		var sr := Rect2(c.x - 150, c.y + 126, 300, 12)
-		UiKit.bar(draw, sr, world.scan_frac, scol, 20)
-		_text(Vector2(c.x - 150, c.y + 118), ("Досмотр полиции: %d%%  ·  %s" if Game.lang() == "ru" else "Police scan: %d%%  ·  %s") % [int(world.scan_frac * 100.0), _fmt_dist(sd)], 16, scol)
-	# --- strange signals (Oddities): purple, nameless until you come close
-	if world.odd:
-		for s in world.odd.sites:
-			if not s["done"]:
-				var op: Vector3 = world.to_global_from_true(s["pos"])
-				_arrow_or_marker(cam, op, Oddities.COL, "%s  %s" % [world.odd.label(s), _fmt_dist(p.global_position.distance_to(op))], "diamond")
-		var sc := world.odd.scanning()
-		if not sc.is_empty():
-			var br := Rect2(c.x - 150, c.y + 92, 300, 12)
-			UiKit.bar(draw, br, float(sc["frac"]), Oddities.COL, 20)
-			_text(Vector2(c.x - 150, c.y + 84), ("Сканирование: %s  %d%%" if Game.lang() == "ru" else "Scanning: %s  %d%%") % [sc["name"], int(float(sc["frac"]) * 100.0)], 16, Oddities.COL)
+	if world.surface:
+		_draw_landing(cam, c, vp, p)
+	else:
+		_draw_space_marks(cam, c, p)
 	# --- cockpit screens (drawn into their own viewports, shown on the console meshes); outside there is no
 	# cockpit, so the same three gauges are drawn flat along the bottom of the screen
 	if p.third_person:
@@ -605,23 +561,27 @@ func _draw_radar(r: Rect2, p: PlayerShip) -> void:
 	radar_range = 4000.0 if any_enemy else 12000.0
 	var inv := p.global_basis.inverse()
 	var items: Array = []
-	for s in world.ships:
+	if world.surface:
+		radar_range = 12000.0
+		items.append([world.surface.threshold(), UiKit.GREEN, false, 5.0])
+		items.append([Vector3(0, 0, PlanetSurface.DOOR_Z), UiKit.GREEN, false, 4.0])
+	for s in ([] if world.surface else world.ships):
 		if is_instance_valid(s):
 			items.append([(s as Node3D).global_position, _faction_color(s), s == p.target, 3.5])
-	for rs in world.remotes.values():
+	for rs in ([] if world.surface else world.remotes.values()):
 		if is_instance_valid(rs):
 			items.append([(rs as Node3D).global_position, UiKit.RED if (rs as RemoteShip).hostile_to_player() else Color(0.75, 1.0, 1.0), rs == p.target, 4.0])
-	for st in world.stations:
+	for st in ([] if world.surface else world.stations):
 		items.append([st.global_position, UiKit.GREEN, false, 5.0])
-	for lt in world.loot:
+	for lt in ([] if world.surface else world.loot):
 		if is_instance_valid(lt):
 			items.append([(lt as Node3D).global_position, Color.WHITE, false, 2.5])
-	for d in world.derelicts:
+	for d in ([] if world.surface else world.derelicts):
 		if not d["active"]:
 			items.append([world.to_global_from_true(d["pos"]), DERELICT_COL, false, 4.5])
-	if world.pbase and world.pbase.core():
+	if world.pbase and world.pbase.core() and not world.surface:
 		items.append([world.to_global_from_true(world.pbase.marker_pos()), UiKit.RED, false, 6.0])
-	if world.odd:
+	if world.odd and not world.surface:
 		for s in world.odd.sites:
 			if not s["done"]:
 				items.append([world.to_global_from_true(s["pos"]), Oddities.COL, false, 5.0])
@@ -825,3 +785,115 @@ func _draw_glass(c: Vector2, vp: Vector2, p: PlayerShip) -> void:
 		a += step
 	draw.draw_colored_polygon(PackedVector2Array([Vector2(c.x, y + 2), Vector2(c.x - 5, y + 9), Vector2(c.x + 5, y + 9)]), UiKit.TEAL)
 	_text(Vector2(c.x - 40, y - 14), "%03d" % int(fposmod(rad_to_deg(heading), 360.0)), 14, col, HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+## Everything that points into space (other ships, the nav target, signals, the pirate base): not on a planet.
+func _draw_space_marks(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
+	# --- hostile markers (other enemies)
+	for s in world.ships:
+		if is_instance_valid(s) and s != p.target and (s as AiShip).hostile_to_player():
+			var sp: Vector3 = (s as Node3D).global_position
+			if not cam.is_position_behind(sp) and sp.distance_to(p.global_position) < 12000.0:
+				var q := cam.unproject_position(sp)
+				draw.draw_rect(Rect2(q - Vector2(7, 7), Vector2(14, 14)), Color(UiKit.RED, 0.7), false, 1.5)
+	# --- nav target (station / tutorial marker)
+	var nav_pos := Vector3.INF
+	var nav_name := ""
+	var step := str(Game.state.get("tutorial", ""))
+	if not bool(Game.state.get("tutorial_done", false)) and step in ["beacon", "target"] and world.markers.has("tutorial_beacon") and world.sys_id == 0:
+		nav_pos = world.to_global_from_true(world.markers["tutorial_beacon" if step == "beacon" else "tutorial_target"])
+		nav_name = "Маяк" if Game.lang() == "ru" else "Beacon"
+	elif world.nav_target and is_instance_valid(world.nav_target):
+		nav_pos = world.nav_target.global_position
+		nav_name = Game.name_of((world.nav_target as Station).data) if world.nav_target is Station else ""
+	elif not world.stations.is_empty():
+		nav_pos = world.stations[0].global_position
+		nav_name = Game.name_of(world.stations[0].data)
+	if nav_pos != Vector3.INF:
+		_arrow_or_marker(cam, nav_pos, UiKit.GREEN, "%s  %s" % [nav_name, _fmt_dist(p.global_position.distance_to(nav_pos))], "diamond")
+	# --- distress signals (derelicts in the deep)
+	for d in world.derelicts:
+		if not d["active"]:
+			var dp: Vector3 = world.to_global_from_true(d["pos"])
+			_arrow_or_marker(cam, dp, DERELICT_COL, "%s  %s" % ["SOS", _fmt_dist(p.global_position.distance_to(dp))], "circle")
+	# --- the pirate base (0.2.34) and a police scan of the hold
+	if world.pbase and world.pbase.core():
+		var bp: Vector3 = world.to_global_from_true(world.pbase.marker_pos())
+		_arrow_or_marker(cam, bp, UiKit.RED, "%s  %s" % [world.pbase.label(), _fmt_dist(p.global_position.distance_to(bp))], "circle")
+	if world.scan_ship and is_instance_valid(world.scan_ship):
+		var sd := world.scan_ship.global_position.distance_to(p.global_position)
+		var scol := Color(0.45, 0.65, 1.0) if sd < world.SCAN_NEAR else UiKit.RED
+		var sr := Rect2(c.x - 150, c.y + 126, 300, 12)
+		UiKit.bar(draw, sr, world.scan_frac, scol, 20)
+		_text(Vector2(c.x - 150, c.y + 118), ("Досмотр полиции: %d%%  ·  %s" if Game.lang() == "ru" else "Police scan: %d%%  ·  %s") % [int(world.scan_frac * 100.0), _fmt_dist(sd)], 16, scol)
+	# --- strange signals (Oddities): purple, nameless until you come close
+	if world.odd:
+		for s in world.odd.sites:
+			if not s["done"]:
+				var op: Vector3 = world.to_global_from_true(s["pos"])
+				_arrow_or_marker(cam, op, Oddities.COL, "%s  %s" % [world.odd.label(s), _fmt_dist(p.global_position.distance_to(op))], "diamond")
+		var sc := world.odd.scanning()
+		if not sc.is_empty():
+			var br := Rect2(c.x - 150, c.y + 92, 300, 12)
+			UiKit.bar(draw, br, float(sc["frac"]), Oddities.COL, 20)
+			_text(Vector2(c.x - 150, c.y + 84), ("Сканирование: %s  %d%%" if Game.lang() == "ru" else "Scanning: %s  %d%%") % [sc["name"], int(float(sc["frac"]) * 100.0)], 16, Oddities.COL)
+
+
+## 0.2.36 on a planet: the runway / hangar marker and a small ILS: the cross shows where the glide path is
+## (needles centred = on it), with height, distance, speed against the landing speed and the sink rate.
+func _draw_landing(cam: Camera3D, c: Vector2, vp: Vector2, p: PlayerShip) -> void:
+	var sf := world.surface
+	var ru := Game.lang() == "ru"
+	var info := sf.approach_info(p)
+	var ap := p.autopilot
+	if ap == "taxi":
+		var door := Vector3(0, sf.hover + 4.0, PlanetSurface.DOOR_Z)
+		_arrow_or_marker(cam, door, UiKit.GREEN, ("Ангар  %s" if ru else "Hangar  %s") % _fmt_dist(p.global_position.distance_to(door)), "diamond")
+	elif ap != "takeoff":
+		var th := sf.threshold()
+		_arrow_or_marker(cam, th, UiKit.GREEN, ("ВПП  %s" if ru else "Runway  %s") % _fmt_dist(p.global_position.distance_to(th)), "diamond")
+	var col := UiKit.TEAL
+	var box := Rect2(c.x + 150, c.y - 30, 120, 120)
+	if ap != "taxi" and ap != "takeoff" and float(info["s"]) > -100.0:
+		draw.draw_rect(box, Color(0, 0.05, 0.08, 0.35))
+		draw.draw_rect(box, Color(col, 0.6), false, 1.5)
+		var bc := box.get_center()
+		for k in [-2, -1, 1, 2]:
+			draw.draw_circle(bc + Vector2(k * 24, 0), 2.5, Color(col, 0.6))
+			draw.draw_circle(bc + Vector2(0, k * 24), 2.5, Color(col, 0.6))
+		# lateral: runway centreline relative to the ship, vertical: glide path relative to the ship
+		var scale_l := 24.0 / maxf(25.0, float(info["s"]) * 0.02)
+		var scale_v := 24.0 / maxf(8.0, float(info["s"]) * 0.006)
+		var lx := clampf(-float(info["lat"]) * scale_l, -55.0, 55.0)
+		var vy := clampf(float(info["vert"]) * scale_v, -55.0, 55.0)
+		var ok := absf(lx) < 26.0 and absf(vy) < 26.0
+		var nc := UiKit.GREEN if ok else UiKit.ORANGE
+		draw.draw_line(Vector2(bc.x + lx, box.position.y + 6), Vector2(bc.x + lx, box.end.y - 6), nc, 3.0)
+		draw.draw_line(Vector2(box.position.x + 6, bc.y + vy), Vector2(box.end.x - 6, bc.y + vy), nc, 3.0)
+		draw.draw_line(bc - Vector2(10, 0), bc + Vector2(10, 0), Color.WHITE, 2.0)
+		draw.draw_line(bc - Vector2(0, 10), bc + Vector2(0, 10), Color.WHITE, 2.0)
+		_text(box.position + Vector2(0, -8), "ILS", 15, col)
+	var tx := box.end.x + 12
+	var ty := box.position.y + 14
+	var spd := float(info["speed"])
+	var vt := float(info["v_target"])
+	var scol := UiKit.GREEN if absf(spd - vt) < 20.0 else UiKit.ORANGE
+	var vs := float(info["vs"])
+	var alt := float(info["alt"])
+	_text(Vector2(tx, ty), ("ВЫС  %d м" if ru else "ALT  %d m") % int(maxf(alt, 0.0)), 16, col)
+	if ap != "taxi" and ap != "takeoff":
+		_text(Vector2(tx, ty + 20), ("ДО ВПП  %s" if ru else "TO RWY  %s") % _fmt_dist(maxf(float(info["s"]), 0.0)), 16, col)
+		_text(Vector2(tx, ty + 40), ("СКОР  %d / %d" if ru else "SPD  %d / %d") % [int(spd), int(vt)], 16, scol)
+	else:
+		_text(Vector2(tx, ty + 20), ("СКОР  %d м/с" if ru else "SPD  %d m/s") % int(spd), 16, col)
+	var sink_bad := vs < -14.0 and alt < 80.0 and ap != "takeoff"
+	_text(Vector2(tx, ty + 60), ("ВЕРТ  %+.0f м/с" if ru else "V/S  %+.0f m/s") % vs, 16, UiKit.RED if sink_bad else col)
+	var mode := ""
+	match ap:
+		"land": mode = "АВТОПОСАДКА" if ru else "AUTOLAND"
+		"taxi": mode = "РУЛЕНИЕ" if ru else "TAXI"
+		"takeoff": mode = "ВЗЛЁТ" if ru else "TAKEOFF"
+		_: mode = ("РУЧНОЕ  ·  %s — автопосадка" if ru else "MANUAL  ·  %s - autoland") % world.dock_key()
+	_text(Vector2(c.x - 200, c.y + 110), mode, 18, UiKit.GREEN if ap != "" else col, HORIZONTAL_ALIGNMENT_CENTER, 400)
+	if sink_bad:
+		var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.015)
+		_text(Vector2(c.x - 200, c.y + 134), "ВЫРАВНИВАЙ!" if ru else "PULL UP!", 20, Color(UiKit.RED, blink), HORIZONTAL_ALIGNMENT_CENTER, 400)

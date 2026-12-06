@@ -305,8 +305,8 @@ static func errand_offer(sid: int, st: int) -> Dictionary:
 		return {}
 	if hops_from_home(sid) < ERRAND_HOPS:
 		return {}
-	var sts: Array = Game.system_data(sid).get("stations", [])
-	if sts.size() < 2:
+	var sts: Array = Game.space_stations(sid)
+	if sts.size() < 2 or st >= sts.size():   # not from a spaceport either
 		return {}
 	var cool: Dictionary = Game.state.get("errand_cool", {})
 	if Game.play_time < float(cool.get(str(sid), -1.0)):

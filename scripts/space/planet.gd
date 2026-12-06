@@ -17,6 +17,10 @@ var ring: MeshInstance3D
 var _spin := 0.0
 var _period := 1800.0
 var _tilt := Basis()
+var _frozen := false          # 0.2.36: a planet with a spaceport keeps still, so the port stays where the map shows it
+var beacon: MeshInstance3D    # pulsing light over the spaceport, seen from orbit
+var _port_dir := Vector3.UP
+var _beacon_t := 0.0
 
 
 func setup(d: Dictionary, low: bool) -> void:
@@ -26,6 +30,25 @@ func setup(d: Dictionary, low: bool) -> void:
 	true_pos = Vector3(p[0], p[1], p[2])
 	_period = float(d.get("rotation_period", 1800))
 	_tilt = Basis(Vector3.FORWARD, deg_to_rad(float(d.get("axial_tilt", 0.0))))
+	if bool(d.get("spaceport", false)) and bool(d.get("solid", true)):
+		_frozen = true
+		_spin = Spaceport.frozen_spin(d)
+		_port_dir = Spaceport.world_up(d)
+		beacon = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		beacon.mesh = q
+		var bm := StandardMaterial3D.new()
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		bm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		bm.no_depth_test = false
+		bm.albedo_color = Color(0.45, 1.0, 0.75)
+		bm.albedo_texture = _glow_tex()
+		beacon.material_override = bm
+		beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(beacon)
 	var kind := str(d["type"])
 	var segs := 64 if low else 128
 	var sm := SphereMesh.new()
@@ -108,7 +131,16 @@ func update_far(cam_global: Vector3, cam_true: Vector3, sun_dir_world: Vector3, 
 		s = far_limit / dist
 	global_position = cam_global + rel * s
 	var r := radius * s
-	_spin += dt * TAU / _period
+	if not _frozen:
+		_spin += dt * TAU / _period
+	if beacon:
+		_beacon_t += dt
+		var pulse := 0.55 + 0.45 * absf(sin(_beacon_t * 2.2))
+		beacon.position = _port_dir * r * 1.004
+		# a fixed share of the view: a few pixels from far away, ~350 m wide close in
+		var bs := clampf(dist * 0.012, 40.0, 1.0e9) * s * pulse
+		beacon.scale = Vector3.ONE * bs
+		beacon.visible = dist > radius * 1.02
 	surface.basis = (_tilt * Basis(Vector3.UP, _spin)).scaled(Vector3.ONE * r)
 	var sun := (-true_pos).normalized()  # the star sits at the system origin
 	(surface.material_override as ShaderMaterial).set_shader_parameter("sun_dir", sun)
@@ -123,3 +155,20 @@ func update_far(cam_global: Vector3, cam_true: Vector3, sun_dir_world: Vector3, 
 		rm.set_shader_parameter("sun_dir", sun)
 		rm.set_shader_parameter("planet_center", global_position)
 		rm.set_shader_parameter("planet_radius", r)
+
+
+static var _glow: Texture2D
+
+
+static func _glow_tex() -> Texture2D:
+	if _glow:
+		return _glow
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var d := Vector2(x - 31.5, y - 31.5).length() / 31.5
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			a = a * a * (0.4 + 0.6 * clampf(1.0 - d * 3.0, 0.0, 1.0) * 1.5)
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
+	_glow = ImageTexture.create_from_image(img)
+	return _glow

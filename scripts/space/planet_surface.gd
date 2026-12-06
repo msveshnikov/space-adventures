@@ -1,0 +1,804 @@
+class_name PlanetSurface
+extends Node3D
+## 0.2.36: the land round a spaceport, built when the ship enters the atmosphere of a planet with a spaceport (or
+## when a game loads docked there). It sits at the world origin; the space part of the system is put aside meanwhile
+## (World.enter_surface). Frame: +Y up, the runway runs along -Z from its threshold at the origin to the hangar door
+## at z = -1240; the approach comes in from +Z down a 6 degree glide path marked by holographic gates.
+## Terrain: a warped grid (about 10 m apart at the runway, 400 m at the edge) of procedural heights flattened round
+## the spaceport and kept under the glide path; biome textures, a forest mask, water / lava / ice in the hollows;
+## trees and rocks from planet_props.gltf scattered by MultiMesh in chunks that appear as you come down.
+
+const L := 14000.0             # half size of the terrain square
+const N := 192                 # grid cells per side
+const WARP := 0.07             # share of the linear part of the grid warp (the rest is cubic)
+const TG := 0.1051             # tan(6 deg): the glide path
+const CENTER := Vector3(0, 0, -600)
+const RUNWAY_HW := 35.0
+const RUNWAY_END := -1200.0
+const DOOR_Z := -1240.0
+const PAD_Z := -1300.0
+const SPAWN_S := 9000.0
+const EXIT_ALT := 2600.0
+const EXIT_R := 11000.0
+const GATE_FIRST := 6000.0
+const GATE_STEP := 400.0
+const GATE_W := 76.0
+const GATE_H := 46.0
+
+const BIOMES := {
+	"terran": {"low": "grass", "mid": "dirt", "rock": "rock", "top": "snow", "beach": "sand",
+		"c_low": Color(1, 1, 1), "c_mid": Color(0.95, 0.9, 0.85), "c_rock": Color(0.95, 0.95, 0.97), "c_top": Color(1, 1, 1),
+		"c_beach": Color(1.0, 0.96, 0.88), "c_forest": Color(0.26, 0.36, 0.17), "hills": 230.0, "mountains": 1350.0, "top_h": 950.0,
+		"water": -55.0, "water_kind": 0, "deep": Color(0.03, 0.16, 0.3), "shallow": Color(0.12, 0.5, 0.55),
+		"sky_top": Color(0.2, 0.42, 0.82), "sky_hor": Color(0.66, 0.79, 0.95), "fog": Color(0.67, 0.78, 0.9),
+		"sun": Color(1.0, 0.95, 0.86), "clouds": Color(1, 1, 1), "forest": 0.6,
+		"props": [["pine", 2200, 0.7, 1.35, Color(1, 1, 1), "tree", 5200.0], ["broadleaf", 500, 0.7, 1.2, Color(1, 1, 1), "tree", 4500.0],
+			["boulder_a", 420, 0.6, 2.2, Color(0.85, 0.85, 0.86), "rock", 3000.0], ["boulder_c", 160, 0.8, 2.6, Color(0.8, 0.8, 0.8), "rock", 3500.0],
+			["bush", 900, 0.7, 1.5, Color(1, 1, 1), "small", 1800.0]]},
+	"ocean": {"low": "grass", "mid": "sand", "rock": "rock", "top": "grass", "beach": "sand",
+		"c_low": Color(0.85, 1.05, 0.75), "c_mid": Color(1.0, 0.96, 0.86), "c_rock": Color(0.85, 0.8, 0.72), "c_top": Color(0.7, 0.95, 0.6),
+		"c_beach": Color(1.08, 1.04, 0.95), "c_forest": Color(0.18, 0.4, 0.15), "hills": 160.0, "mountains": 700.0, "top_h": 5000.0,
+		"water": -12.0, "water_kind": 0, "deep": Color(0.02, 0.17, 0.38), "shallow": Color(0.08, 0.62, 0.66),
+		"sky_top": Color(0.16, 0.44, 0.9), "sky_hor": Color(0.62, 0.82, 0.98), "fog": Color(0.64, 0.8, 0.95),
+		"sun": Color(1.0, 0.97, 0.9), "clouds": Color(1, 1, 1), "forest": 0.7,
+		"props": [["palm", 1500, 0.8, 1.4, Color(1, 1, 1), "tree", 4500.0], ["broadleaf", 450, 0.7, 1.1, Color(0.9, 1.1, 0.85), "tree", 4500.0],
+			["bush", 900, 0.8, 1.6, Color(0.9, 1.1, 0.8), "small", 1800.0], ["boulder_b", 300, 0.8, 2.0, Color(0.85, 0.8, 0.72), "rock", 2500.0]]},
+	"desert": {"low": "sand", "mid": "dirt", "rock": "rock", "top": "rock", "beach": "sand",
+		"c_low": Color(1.08, 0.85, 0.62), "c_mid": Color(1.25, 0.8, 0.55), "c_rock": Color(1.15, 0.66, 0.45), "c_top": Color(1.2, 0.72, 0.5),
+		"c_beach": Color(1, 0.85, 0.65), "c_forest": Color(0.5, 0.38, 0.22), "hills": 120.0, "mountains": 900.0, "top_h": 99999.0,
+		"water": -9999.0, "water_kind": -1, "deep": Color(0, 0, 0), "shallow": Color(0, 0, 0),
+		"sky_top": Color(0.42, 0.52, 0.72), "sky_hor": Color(0.95, 0.75, 0.55), "fog": Color(0.92, 0.74, 0.56),
+		"sun": Color(1.0, 0.88, 0.72), "clouds": Color(1.0, 0.92, 0.82), "forest": 0.25, "terraces": 110.0,
+		"props": [["cactus", 700, 0.7, 1.4, Color(1, 1, 1), "tree", 3500.0], ["shrub", 1300, 0.8, 1.8, Color(1, 1, 1), "small", 1800.0],
+			["pillar", 160, 1.0, 3.2, Color(1.25, 0.62, 0.42), "rock", 9000.0], ["boulder_a", 500, 0.6, 2.2, Color(1.2, 0.68, 0.48), "rock", 3000.0],
+			["deadtree", 120, 0.7, 1.1, Color(0.9, 0.8, 0.7), "tree", 3000.0]]},
+	"ice": {"low": "snow", "mid": "snow", "rock": "rock", "top": "snow", "beach": "snow",
+		"c_low": Color(1, 1, 1), "c_mid": Color(0.82, 0.9, 1.0), "c_rock": Color(0.62, 0.7, 0.82), "c_top": Color(1, 1, 1),
+		"c_beach": Color(0.9, 0.95, 1.0), "c_forest": Color(0.75, 0.85, 1.0), "hills": 200.0, "mountains": 1500.0, "top_h": 99999.0,
+		"water": -30.0, "water_kind": 2, "deep": Color(0, 0, 0), "shallow": Color(0, 0, 0),
+		"sky_top": Color(0.32, 0.55, 0.85), "sky_hor": Color(0.78, 0.88, 0.97), "fog": Color(0.8, 0.88, 0.96),
+		"sun": Color(0.95, 0.97, 1.0), "clouds": Color(1, 1, 1), "forest": 0.0,
+		"props": [["ice_shards", 600, 0.8, 3.0, Color(1, 1, 1), "rock", 4000.0], ["boulder_c", 350, 0.7, 2.4, Color(0.62, 0.7, 0.82), "rock", 3000.0],
+			["boulder_a", 300, 0.6, 2.0, Color(0.7, 0.76, 0.86), "rock", 2500.0]]},
+	"volcanic": {"low": "basalt", "mid": "dirt", "rock": "basalt", "top": "rock", "beach": "basalt",
+		"c_low": Color(1, 1, 1), "c_mid": Color(0.42, 0.36, 0.34), "c_rock": Color(1.2, 1.1, 1.1), "c_top": Color(0.5, 0.42, 0.4),
+		"c_beach": Color(0.8, 0.6, 0.5), "c_forest": Color(0.5, 0.45, 0.42), "hills": 200.0, "mountains": 1200.0, "top_h": 99999.0,
+		"water": -35.0, "water_kind": 1, "deep": Color(0, 0, 0), "shallow": Color(0, 0, 0),
+		"sky_top": Color(0.22, 0.13, 0.12), "sky_hor": Color(0.62, 0.36, 0.26), "fog": Color(0.45, 0.3, 0.26),
+		"sun": Color(1.0, 0.78, 0.6), "clouds": Color(0.35, 0.32, 0.32), "forest": 0.2, "lava": Color(2.2, 0.6, 0.1),
+		"props": [["basalt_cols", 600, 0.8, 2.4, Color(1, 1, 1), "rock", 4000.0], ["deadtree", 500, 0.7, 1.3, Color(1, 1, 1), "tree", 3500.0],
+			["boulder_b", 450, 0.6, 2.2, Color(0.35, 0.32, 0.32), "rock", 2500.0]]},
+}
+
+var port: Spaceport
+var biome := "terran"
+var B: Dictionary
+var atmosphere := true
+var hover := 3.0              # height of the ship's belly under its origin, set by World from the ship model
+var model: Node3D
+var turntable: Node3D
+var radar: Node3D
+var tt_angle := 0.0
+var tt_target := 0.0
+var water_h := -1000.0
+var mask_img: Image
+var gates: Array = []          # [MeshInstance3D, s, material]
+var _gate_mat: StandardMaterial3D
+var _anim: Array = []          # [material, kind, phase]
+var _t := 0.0
+var _n_base: FastNoiseLite
+var _n_ridge: FastNoiseLite
+var _n_forest: FastNoiseLite
+var _n_mid: FastNoiseLite
+var _wind: AudioStreamPlayer
+var _ground_warn := 0.0
+var takeoff_phase := 0
+var _saved_env: Dictionary = {}
+
+
+# ------------------------------------------------------------------ build
+func build(sp: Spaceport) -> void:
+	port = sp
+	name = "Surface"
+	biome = sp.biome() if BIOMES.has(sp.biome()) else "terran"
+	B = BIOMES[biome]
+	atmosphere = bool(sp.data.get("atmosphere", true))
+	water_h = float(B["water"])
+	var seed := hash(str(sp.data.get("name_en", "")))
+	_n_base = _noise(seed, 1.0 / 2600.0, 5, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
+	_n_ridge = _noise(seed + 1, 1.0 / 5200.0, 4, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
+	_n_forest = _noise(seed + 2, 1.0 / 1500.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
+	_n_mid = _noise(seed + 3, 1.0 / 700.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
+	_build_mask()
+	_build_terrain()
+	if int(B["water_kind"]) >= 0:
+		_build_water()
+	_build_port()
+	_build_props(seed)
+	_build_gates()
+	if atmosphere:
+		_build_clouds(seed)
+	_wind = AudioStreamPlayer.new()
+	_wind.stream = Sfx.stream("wind_loop")
+	_wind.volume_db = -80.0
+	add_child(_wind)
+	if atmosphere:
+		_wind.play()
+
+
+func _noise(seed: int, freq: float, oct: int, kind: int) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.seed = seed
+	n.noise_type = kind
+	n.frequency = freq
+	n.fractal_type = FastNoiseLite.FRACTAL_FBM
+	n.fractal_octaves = oct
+	return n
+
+
+static func _ss(a: float, b: float, x: float) -> float:
+	var t := clampf((x - a) / (b - a), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+## Distance outside the flattened spaceport ground (runway, apron, buildings) and the approach-light strip.
+func _flat_dist(x: float, z: float) -> Vector2:
+	var dx := maxf(absf(x) - 290.0, 0.0)
+	var dz := maxf(maxf(z - 90.0, -1560.0 - z), 0.0)
+	var mx := maxf(absf(x) - 45.0, 0.0)
+	var mz := maxf(maxf(z - 1000.0, -z), 0.0)
+	return Vector2(sqrt(dx * dx + dz * dz), sqrt(mx * mx + mz * mz))
+
+
+## Terrain height (m) at (x, z), before water.
+func height(x: float, z: float) -> float:
+	var rd := Vector2(x - CENTER.x, z - CENTER.z).length()
+	var h := _n_base.get_noise_2d(x, z) * float(B["hills"])
+	var r := 1.0 - absf(_n_ridge.get_noise_2d(x, z))
+	var mtn := r * r * float(B["mountains"]) * _ss(2500.0, 8500.0, rd)
+	if B.has("terraces"):
+		var step := float(B["terraces"])
+		var k := mtn / step
+		mtn = (floorf(k) + _ss(0.7, 1.0, k - floorf(k))) * step
+	h += mtn
+	match biome:
+		"ocean":
+			h = h * 0.6 + 110.0 - pow(rd / 5200.0, 2.0) * 260.0
+		"terran":
+			h -= _ss(2500.0, 8000.0, x) * 520.0
+		"volcanic":
+			var vd := Vector2(x - 5200.0, z + 6800.0).length()
+			h += maxf(0.0, 1.0 - vd / 3200.0) * 1500.0 - maxf(0.0, 1.0 - vd / 420.0) * 260.0
+	# keep the approach clear: under the glide path with 90 m to spare
+	if z > 90.0:
+		var w := 1.0 - _ss(260.0, 800.0, absf(x) - z * 0.05)
+		h = lerpf(h, minf(h, maxf(z * TG - 90.0, -20.0)), w)
+	var fd := _flat_dist(x, z)
+	var flat := minf(_ss(0.0, 900.0, fd.x), _ss(0.0, 220.0, fd.y))
+	return h * flat - 0.05 * (1.0 - flat)
+
+
+## Ground under (x, z): concrete on the runway / apron / hangar floor, water or lava in the hollows.
+func ground_at(x: float, z: float) -> float:
+	if absf(x) < RUNWAY_HW + 12.0 and z < 20.0 and z > -1520.0 or absf(x) < 190.0 and z < -1190.0 and z > -1500.0:
+		return 0.25
+	return maxf(height(x, z), water_h)
+
+
+func on_runway(p: Vector3) -> bool:
+	return absf(p.x) < RUNWAY_HW + 4.0 and p.z < 60.0 and p.z > RUNWAY_END + 20.0
+
+
+func _warp(u: float) -> float:
+	return L * (WARP * u + (1.0 - WARP) * u * u * u)
+
+
+func _build_mask() -> void:
+	var S := 160
+	mask_img = Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var fz := float(B["forest"])
+	for j in S:
+		for i in S:
+			var x := CENTER.x - L + (i + 0.5) / S * 2.0 * L
+			var z := CENTER.z - L + (j + 0.5) / S * 2.0 * L
+			var h := height(x, z)
+			var f := _ss(0.05, 0.35, _n_forest.get_noise_2d(x, z) + fz * 0.35 - 0.2) * fz
+			f *= 1.0 - _ss(float(B["top_h"]) - 250.0, float(B["top_h"]) - 60.0, h)
+			f *= _ss(water_h + 4.0, water_h + 20.0, h)
+			f *= _ss(150.0, 400.0, _flat_dist(x, z).x)
+			var m := _n_mid.get_noise_2d(x, z) * 0.5 + 0.5
+			mask_img.set_pixel(i, j, Color(f, m, 0, 1))
+
+
+func forest_at(x: float, z: float) -> float:
+	var S := mask_img.get_width()
+	var i := clampi(int((x - CENTER.x + L) / (2.0 * L) * S), 0, S - 1)
+	var j := clampi(int((z - CENTER.z + L) / (2.0 * L) * S), 0, S - 1)
+	return mask_img.get_pixel(i, j).r
+
+
+func _build_terrain() -> void:
+	var n1 := N + 1
+	var verts := PackedVector3Array()
+	verts.resize(n1 * n1)
+	var uvs := PackedVector2Array()
+	uvs.resize(n1 * n1)
+	for j in n1:
+		var z := CENTER.z + _warp(-1.0 + 2.0 * j / N)
+		for i in n1:
+			var x := CENTER.x + _warp(-1.0 + 2.0 * i / N)
+			verts[j * n1 + i] = Vector3(x, height(x, z), z)
+	var norms := PackedVector3Array()
+	norms.resize(n1 * n1)
+	for j in n1:
+		for i in n1:
+			var a := verts[j * n1 + mini(i + 1, N)] - verts[j * n1 + maxi(i - 1, 0)]
+			var b := verts[mini(j + 1, N) * n1 + i] - verts[maxi(j - 1, 0) * n1 + i]
+			norms[j * n1 + i] = b.cross(a).normalized()
+	var idx := PackedInt32Array()
+	idx.resize(N * N * 6)
+	var k := 0
+	for j in N:
+		for i in N:
+			var a := j * n1 + i
+			idx[k] = a
+			idx[k + 1] = a + 1
+			idx[k + 2] = a + n1
+			idx[k + 3] = a + 1
+			idx[k + 4] = a + n1 + 1
+			idx[k + 5] = a + n1
+			k += 6
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.name = "Terrain"
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/terrain.gdshader")
+	var G := "res://assets/textures/ground/%s_%s.png"
+	m.set_shader_parameter("t_low", load(G % [B["low"], "albedo"]))
+	m.set_shader_parameter("t_mid", load(G % [B["mid"], "albedo"]))
+	m.set_shader_parameter("t_rock", load(G % [B["rock"], "albedo"]))
+	m.set_shader_parameter("t_top", load(G % [B["top"], "albedo"]))
+	m.set_shader_parameter("t_beach", load(G % [B["beach"], "albedo"]))
+	m.set_shader_parameter("n_low", load(G % [B["low"], "normal"]))
+	m.set_shader_parameter("n_rock", load(G % [B["rock"], "normal"]))
+	m.set_shader_parameter("mask", ImageTexture.create_from_image(mask_img))
+	m.set_shader_parameter("mask_rect", Vector4(CENTER.x - L, CENTER.z - L, 2.0 * L, 2.0 * L))
+	for c in ["c_low", "c_mid", "c_rock", "c_top", "c_beach", "c_forest"]:
+		m.set_shader_parameter(c, B[c])
+	m.set_shader_parameter("top_h", float(B["top_h"]))
+	m.set_shader_parameter("water_h", water_h)
+	m.set_shader_parameter("detail_normals", not Game.low_quality())
+	m.set_shader_parameter("lava_glow", B.get("lava", Color(0, 0, 0)))
+	mi.material_override = m
+	add_child(mi)
+
+
+func _build_water() -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "Water"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2.0 * L, 2.0 * L)
+	mi.mesh = pm
+	mi.position = Vector3(CENTER.x, water_h, CENTER.z)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/surface_water.gdshader")
+	m.set_shader_parameter("kind", int(B["water_kind"]))
+	m.set_shader_parameter("deep", B["deep"])
+	m.set_shader_parameter("shallow", B["shallow"])
+	var nt := NoiseTexture2D.new()
+	nt.width = 256
+	nt.height = 256
+	nt.seamless = true
+	nt.noise = _noise(7, 1.0 / 24.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
+	m.set_shader_parameter("noise_tex", nt)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _build_port() -> void:
+	model = (load("res://assets/architecture/spaceport.gltf") as PackedScene).instantiate()
+	add_child(model)
+	_prepare(model)
+	turntable = _find(model, "TURNTABLE")
+	radar = _find(model, "ANIM_radar")
+	for i in 15:
+		var a := _find(model, "APPR_%02d" % i)
+		if a and a is MeshInstance3D:
+			var mi := a as MeshInstance3D
+			var mt := mi.get_active_material(0)
+			if mt is BaseMaterial3D:
+				var d := (mt as BaseMaterial3D).duplicate() as BaseMaterial3D
+				mi.set_surface_override_material(0, d)
+				_anim.append([d, "appr", i])
+
+
+func _find(n: Node, nm: String) -> Node3D:
+	if String(n.name).begins_with(nm):
+		return n as Node3D
+	for c in n.get_children():
+		var r := _find(c, nm)
+		if r:
+			return r
+	return null
+
+
+func _prepare(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for s in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(s)
+			if m == null or not m is BaseMaterial3D:
+				continue
+			var mn := m.resource_name
+			if mn.begins_with("EMITANIM_"):
+				var c := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+				mi.set_surface_override_material(s, c)
+				_anim.append([c, mn, 0])
+			elif mn.begins_with("EMIT"):
+				(m as BaseMaterial3D).emission_energy_multiplier = maxf((m as BaseMaterial3D).emission_energy_multiplier, 2.0)
+	if n is StaticBody3D:
+		(n as StaticBody3D).collision_layer = 1
+		(n as StaticBody3D).collision_mask = 0
+	if n is OmniLight3D:
+		var l := n as OmniLight3D
+		l.omni_range = 80.0
+		l.light_energy = 2.5
+		l.shadow_enabled = false
+	for c in n.get_children():
+		_prepare(c)
+
+
+# ------------------------------------------------------------------ nature
+func _prop_meshes() -> Dictionary:
+	var out := {}
+	var sc: Node = (load("res://assets/props/planet_props.gltf") as PackedScene).instantiate()
+	for mi in sc.find_children("*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh.duplicate()
+		for s in m.get_surface_count():
+			var mt := (mi as MeshInstance3D).get_active_material(s)
+			if mt is BaseMaterial3D:
+				var d := (mt as BaseMaterial3D).duplicate() as BaseMaterial3D
+				d.vertex_color_use_as_albedo = true   # MultiMesh instance colours tint each copy
+				m.surface_set_material(s, d)
+		out[String(mi.name)] = m
+	sc.free()
+	return out
+
+
+func _build_props(seed: int) -> void:
+	var meshes := _prop_meshes()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var scale_n := 0.45 if Game.low_quality() or OS.get_name() == "Android" else 1.0
+	var CH := 1500.0
+	for spec in B["props"]:
+		var mesh: Mesh = meshes.get(str(spec[0]))
+		if mesh == null:
+			continue
+		var count := int(int(spec[1]) * scale_n)
+		var kind := str(spec[5])
+		var reach := 7500.0 if kind != "small" else 3500.0
+		var cells: Dictionary = {}
+		var tries := 0
+		var placed := 0
+		while placed < count and tries < count * 8:
+			tries += 1
+			var a := rng.randf() * TAU
+			var r := sqrt(rng.randf()) * reach
+			var x := cos(a) * r
+			var z := CENTER.z + sin(a) * r
+			var fd := _flat_dist(x, z)
+			if fd.x < (90.0 if kind == "small" else 140.0) or fd.y < 40.0:
+				continue
+			if z > 90.0 and absf(x) < 90.0 + z * 0.05 and z < 9000.0 and kind == "tree":
+				continue
+			if kind == "tree" and rng.randf() > maxf(forest_at(x, z), 0.04):
+				continue
+			var h := height(x, z)
+			if h < water_h + 3.0:
+				continue
+			var hx := height(x + 4.0, z) - h
+			var hz := height(x, z + 4.0) - h
+			var nrm := Vector3(-hx, 4.0, -hz).normalized()
+			if kind == "tree":
+				if nrm.y < 0.8 or h > float(B["top_h"]) - 80.0:
+					continue
+			elif nrm.y < 0.55:
+				continue
+			var s := rng.randf_range(float(spec[2]), float(spec[3]))
+			var up := Vector3.UP if kind == "tree" else Vector3.UP.lerp(nrm, 0.6).normalized()
+			var bas := Basis(Vector3.UP, rng.randf() * TAU)
+			if up != Vector3.UP:
+				bas = Basis(Quaternion(Vector3.UP, up)) * bas
+			var key := Vector2i(int(floor(x / CH)), int(floor(z / CH)))
+			if not cells.has(key):
+				cells[key] = []
+			var tint: Color = spec[4]
+			var br := rng.randf_range(0.82, 1.1)
+			cells[key].append([Transform3D(bas.scaled(Vector3.ONE * s), Vector3(x, h - 0.2 * s, z)), Color(tint.r * br, tint.g * br, tint.b * br)])
+			placed += 1
+		for key in cells:
+			var list: Array = cells[key]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = mesh
+			mm.instance_count = list.size()
+			var c := Vector3((key.x + 0.5) * CH, 0, (key.y + 0.5) * CH)
+			for i in list.size():
+				var t: Transform3D = list[i][0]
+				t.origin -= c
+				mm.set_instance_transform(i, t)
+				mm.set_instance_color(i, list[i][1])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.position = c
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind != "small" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = float(spec[6]) * (0.75 if scale_n < 1.0 else 1.0)
+			mmi.visibility_range_end_margin = 300.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			add_child(mmi)
+
+
+func _build_clouds(seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed + 5
+	var tex: Texture2D = load("res://assets/textures/fx/smoke_puff.png")
+	var col: Color = B["clouds"]
+	for i in 46:
+		var q := QuadMesh.new()
+		var sz := rng.randf_range(260.0, 620.0)
+		q.size = Vector2(sz * 1.6, sz)
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = tex
+		m.albedo_color = Color(col.r, col.g, col.b, rng.randf_range(0.55, 0.85))
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		m.distance_fade_min_distance = 40.0
+		m.distance_fade_max_distance = 380.0
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# a cloud deck the descent passes through (thicker along the way in), and scattered clouds round about
+		var along := i < 26
+		var s := rng.randf_range(6500.0, 10500.0) if along else 0.0
+		var x := rng.randf_range(-900.0, 900.0) if along else rng.randf_range(-9000.0, 9000.0)
+		var z := s if along else rng.randf_range(-11000.0, 9000.0)
+		mi.position = Vector3(x, rng.randf_range(780.0, 1080.0) if along else rng.randf_range(900.0, 1900.0), z)
+		add_child(mi)
+
+
+func _build_gates() -> void:
+	_gate_mat = StandardMaterial3D.new()
+	_gate_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_gate_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_gate_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_gate_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_gate_mat.albedo_color = Color(0.25, 0.95, 1.0, 0.9)
+	_gate_mat.no_depth_test = false
+	var mesh := _gate_mesh()
+	var s := GATE_FIRST
+	while s >= 300.0:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		var m := _gate_mat.duplicate() as StandardMaterial3D
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(0, path_y(s), s)
+		add_child(mi)
+		gates.append([mi, s, m])
+		s -= GATE_STEP
+
+
+## A rectangular frame with heavier corner brackets (as in the concept art), facing +Z.
+func _gate_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w := GATE_W * 0.5
+	var h := GATE_H * 0.5
+	var t := 1.4
+	var bars := [[Vector2(-w, h - t), Vector2(w, h)], [Vector2(-w, -h), Vector2(w, -h + t)],
+		[Vector2(-w, -h), Vector2(-w + t, h)], [Vector2(w - t, -h), Vector2(w, h)]]
+	var c := 8.0
+	var T := 3.2
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var cx: float = sx * w
+			var cy: float = sy * h
+			bars.append([Vector2(minf(cx, cx - sx * c), minf(cy, cy - sy * T)), Vector2(maxf(cx, cx - sx * c), maxf(cy, cy - sy * T))])
+			bars.append([Vector2(minf(cx, cx - sx * T), minf(cy, cy - sy * c)), Vector2(maxf(cx, cx - sx * T), maxf(cy, cy - sy * c))])
+	for b in bars:
+		var a: Vector2 = b[0]
+		var d: Vector2 = b[1]
+		for v in [Vector2(a.x, a.y), Vector2(d.x, a.y), Vector2(d.x, d.y), Vector2(a.x, a.y), Vector2(d.x, d.y), Vector2(a.x, d.y)]:
+			st.add_vertex(Vector3(v.x, v.y, 0))
+	return st.commit()
+
+
+## Height of the ship's origin on the glide path, `s` metres out from the threshold.
+func path_y(s: float) -> float:
+	return s * TG + hover + 2.0
+
+
+# ------------------------------------------------------------------ environment
+func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
+	_saved_env = {"sky": env.sky.sky_material, "amb": env.ambient_light_color, "amb_e": env.ambient_light_energy,
+		"fog": env.fog_enabled, "sun_c": sun.light_color, "sun_e": sun.light_energy, "sun_b": sun.global_basis,
+		"shadow": sun.shadow_enabled, "glow": env.glow_intensity, "exp": env.tonemap_exposure}
+	var sun_pos := Vector3(-0.55, 0.62, -0.56).normalized()
+	sun.global_basis = Basis.looking_at(-sun_pos, Vector3.UP)
+	sun.light_color = B["sun"]
+	sun.light_energy = 1.25
+	var hi_q := not Game.low_quality() and OS.get_name() != "Android" and OS.get_name() != "Web"
+	sun.shadow_enabled = hi_q
+	sun.directional_shadow_max_distance = 1400.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	if atmosphere:
+		var sky := ProceduralSkyMaterial.new()
+		sky.sky_top_color = B["sky_top"]
+		sky.sky_horizon_color = B["sky_hor"]
+		sky.ground_horizon_color = B["fog"]
+		sky.ground_bottom_color = (B["fog"] as Color).darkened(0.2)
+		sky.sun_angle_max = 8.0
+		sky.sky_energy_multiplier = 1.0
+		env.sky.sky_material = sky
+		env.fog_enabled = true
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_light_color = B["fog"]
+		env.fog_light_energy = 1.0
+		env.fog_sun_scatter = 0.15
+		env.fog_depth_begin = 1800.0
+		env.fog_depth_end = 13000.0
+		env.fog_depth_curve = 1.2
+		env.fog_sky_affect = 0.0
+		env.ambient_light_color = (B["sky_hor"] as Color).lerp(Color.WHITE, 0.2)
+		env.ambient_light_energy = 0.55
+	else:
+		env.fog_enabled = false
+		env.ambient_light_color = Color(0.5, 0.55, 0.65)
+		env.ambient_light_energy = 0.4
+	env.glow_intensity = 0.45
+	env.tonemap_exposure = 1.0
+
+
+func restore_env(env: Environment, sun: DirectionalLight3D) -> void:
+	if _saved_env.is_empty():
+		return
+	env.sky.sky_material = _saved_env["sky"]
+	env.ambient_light_color = _saved_env["amb"]
+	env.ambient_light_energy = _saved_env["amb_e"]
+	env.fog_enabled = _saved_env["fog"]
+	env.glow_intensity = _saved_env["glow"]
+	env.tonemap_exposure = _saved_env["exp"]
+	sun.light_color = _saved_env["sun_c"]
+	sun.light_energy = _saved_env["sun_e"]
+	sun.global_basis = _saved_env["sun_b"]
+	sun.shadow_enabled = _saved_env["shadow"]
+
+
+# ------------------------------------------------------------------ places
+func pad_transform() -> Transform3D:
+	# the ship came in nose first (facing -Z); the turntable then turns it round to face the door (+Z)
+	var b := Basis(Vector3.UP, tt_angle)
+	return Transform3D(b, Vector3(0, 0.25 + hover - 2.0 + 0.6, PAD_Z))
+
+
+func threshold() -> Vector3:
+	return Vector3(0, hover, 0)
+
+
+## Where a ship arriving from orbit appears: out on the extended centreline, above the glide path, heading in.
+func spawn(p: PlayerShip) -> void:
+	var pos := Vector3(0, path_y(SPAWN_S) + 320.0, SPAWN_S)
+	p.global_position = pos
+	p.global_basis = Basis.looking_at(Vector3(0, -0.14, -1).normalized(), Vector3.UP)
+	p.velocity = p.forward() * 150.0
+	p.throttle = 0.6
+	p.throttle_target = 0.6
+
+
+## Glide-path readout for the HUD: s (m out from the threshold), lateral and vertical deviation (m), altitude above
+## the ground (m), and the target speed.
+func approach_info(p: PlayerShip) -> Dictionary:
+	var g := p.global_position
+	var s := g.z
+	var alt := g.y - ground_at(g.x, g.z) - hover
+	return {"s": s, "lat": g.x, "vert": g.y - path_y(maxf(s, 0.0)), "alt": alt, "vs": p.velocity.y,
+		"speed": p.speed(), "v_target": landing_speed(s)}
+
+
+func landing_speed(s: float) -> float:
+	return lerpf(65.0, 125.0, clampf((s - 500.0) / 5000.0, 0.0, 1.0))
+
+
+# ------------------------------------------------------------------ per frame
+func tick(dt: float, p: PlayerShip) -> void:
+	_t += dt
+	tt_angle = move_toward(tt_angle, tt_target, dt * PI / 5.0)
+	if turntable:
+		turntable.rotation.y = tt_angle
+	if radar:
+		radar.rotate_y(dt * 0.9)
+	for a in _anim:
+		var m: BaseMaterial3D = a[0]
+		var k: String = a[1]
+		var e := 1.0
+		if k == "appr":
+			# the "rabbit": a flash running toward the threshold twice a second
+			var ph := fmod(_t * 2.0, 1.0) * 15.0
+			e = 9.0 if absf(ph - (14 - int(a[2]))) < 0.8 else 0.6
+		elif k.contains("dock"):
+			e = 0.3 + 4.0 * maxf(0.0, sin(_t * 5.0))
+		elif k.contains("beacon"):
+			e = 7.0 if fmod(_t + float(a[2]) * 0.3, 1.4) < 0.18 else 0.15
+		m.emission_energy_multiplier = e
+	if p == null or not is_instance_valid(p) or p.dead:
+		return
+	var docked := World.inst.docked_at == port
+	_tick_gates(p, docked)
+	if _wind:
+		_wind.volume_db = -80.0 if docked else Sfx._vol_db(-22.0 + clampf(p.speed() / 160.0, 0.0, 1.0) * 14.0)
+	if docked:
+		return
+	var g := p.global_position
+	if g.y > EXIT_ALT or Vector2(g.x - CENTER.x, g.z - CENTER.z).length() > EXIT_R:
+		World.inst.leave_surface.call_deferred()
+		return
+	if p.autopilot == "taxi" or (p.autopilot == "takeoff" and takeoff_phase == 0):
+		return
+	_ground_warn = maxf(0.0, _ground_warn - dt)
+	var alt := g.y - ground_at(g.x, g.z) - hover
+	if alt < 2.5 and on_runway(g):
+		var up := p.global_basis.y
+		var fwd := p.forward()
+		if p.velocity.y > -16.0 and p.speed() < 135.0 and fwd.z < -0.75 and up.y > 0.8:
+			touchdown(p)
+			return
+	if alt < 0.0:
+		var v := p.velocity
+		var hard := -v.y + v.length() * 0.25
+		g.y = ground_at(g.x, g.z) + hover + 0.6
+		p.global_position = g
+		p.velocity = Vector3(v.x * 0.6, absf(v.y) * 0.35 + 4.0, v.z * 0.6)
+		# the nose comes up off the ground, so a ship held nose-down does not grind itself to death
+		var fw := p.forward()
+		if fw.y < 0.12:
+			var flat := Vector3(fw.x, 0.0, fw.z)
+			if flat.length() < 0.1:
+				flat = Vector3.FORWARD
+			p.global_basis = Basis.looking_at((flat.normalized() + Vector3(0, 0.2, 0)).normalized(), Vector3.UP)
+		if hard > 12.0 and _ground_warn <= 0.0:
+			p.take_damage((hard - 12.0) * 0.8 + 6.0, null, g, true)
+			Game.notify(World.inst._t("ground_hit"), "danger")
+			_ground_warn = 1.5
+
+
+func _tick_gates(p: PlayerShip, docked: bool) -> void:
+	var cam := p.cam.global_position if p.cam else p.global_position
+	var show := not docked and p.autopilot != "taxi" and p.autopilot != "takeoff"
+	for gt in gates:
+		var mi: MeshInstance3D = gt[0]
+		var s: float = gt[1]
+		var m: StandardMaterial3D = gt[2]
+		var passed := cam.z < s - 20.0
+		mi.visible = show and not passed
+		if mi.visible:
+			var d := cam.distance_to(mi.position)
+			var a := clampf(d / 250.0, 0.0, 1.0) * (1.0 - _ss(3500.0, 7000.0, d))
+			var pulse := 0.75 + 0.25 * sin(_t * 4.0 - s * 0.004)
+			m.albedo_color = Color(0.25, 0.95, 1.0, 0.95 * a * pulse)
+
+
+func touchdown(p: PlayerShip) -> void:
+	p.autopilot = "taxi"
+	p.input_vec = Vector3.ZERO
+	Sfx.play("dock", -10.0, 0.6)
+	Game.notify(World.inst._t("touchdown"), "reward")
+	Game.state["landings"] = int(Game.state.get("landings", 0)) + 1
+
+
+## Ground movement: rolling to the hangar after touchdown, or out of it and down the runway for takeoff.
+## Returns true when it moved the ship (the flight model is skipped then).
+func drive(p: PlayerShip, dt: float) -> bool:
+	if p.autopilot == "taxi":
+		var g := p.global_position
+		var v := p.velocity.dot(Vector3.FORWARD)   # speed along -Z
+		var want := 38.0
+		if g.z < RUNWAY_END + 120.0:
+			want = 14.0
+		if g.z < DOOR_Z + 10.0:
+			want = clampf((g.z - PAD_Z) * 0.25, 1.5, 10.0)
+		v = move_toward(v, want, (16.0 if v > want else 6.0) * dt)
+		g.x = move_toward(g.x, 0.0, maxf(absf(g.x) * 0.9, 1.0) * dt)
+		g.y = move_toward(g.y, 0.25 + hover + 0.6, 6.0 * dt)
+		g.z -= v * dt
+		p.global_position = g
+		p.velocity = Vector3.FORWARD * v
+		p.global_basis = p.global_basis.slerp(Basis.looking_at(Vector3.FORWARD, Vector3.UP), minf(1.0, dt * 2.5)).orthonormalized()
+		p.throttle = clampf(v / 60.0, 0.05, 0.5)
+		if g.z <= PAD_Z + 1.0:
+			tt_angle = 0.0
+			tt_target = PI
+			World.inst.dock(port)
+		return true
+	if p.autopilot == "takeoff" and takeoff_phase == 0:
+		var g := p.global_position
+		var v := maxf(p.velocity.dot(Vector3.BACK), 0.0)
+		var want := 10.0 if g.z < DOOR_Z + 30.0 else 100.0
+		v = move_toward(v, want, (4.0 if want < 20.0 else 16.0) * dt)
+		g.x = move_toward(g.x, 0.0, maxf(absf(g.x), 1.0) * dt)
+		g.y = 0.25 + hover + 0.6
+		g.z += v * dt
+		p.global_position = g
+		p.velocity = Vector3.BACK * v
+		p.global_basis = p.global_basis.slerp(Basis.looking_at(Vector3.BACK, Vector3.UP), minf(1.0, dt * 3.0)).orthonormalized()
+		p.throttle = clampf(v / 100.0, 0.1, 1.0)
+		p.throttle_target = p.throttle
+		if g.z > RUNWAY_END + 450.0 and v > 85.0:
+			takeoff_phase = 1
+			Game.notify(World.inst._t("liftoff"), "info")
+		return true
+	return false
+
+
+## Autopilot steering in the air: "land" flies the glide path down to the runway, "takeoff" climbs out to orbit.
+func guide(p: PlayerShip, dt: float) -> void:
+	var g := p.global_position
+	p.drift = 2.6
+	if p.autopilot == "takeoff":
+		var ahead := Vector3(g.x * 0.5, 0, g.z + 1200.0)
+		var alt := g.y - ground_at(g.x, g.z)
+		var climb := 260.0 if alt < 60.0 else 520.0
+		p._steer_to(Vector3(ahead.x, g.y + climb, ahead.z), Vector3.UP, dt, 0.5)
+		p.throttle_target = 1.0
+		return
+	var s := g.z
+	var aligned := absf(g.x) < 120.0 + s * 0.08 and p.forward().z < -0.5
+	if s < 0.0 and not on_runway(g) or (s < 1200.0 and not aligned and s > 150.0) or s < -50.0 and g.y - ground_at(g.x, g.z) > 40.0:
+		# overshot or badly lined up: go round to the start of the gates
+		var round_pt := Vector3(0, path_y(4800.0), 4800.0)
+		if g.distance_to(round_pt) > 900.0:
+			p._steer_to(round_pt, Vector3.UP, dt, 0.7)
+			p.throttle_target = 0.75
+			return
+	var la := clampf(s * 0.12, 160.0, 650.0)
+	var tgt := Vector3(0, path_y(maxf(s - la, 0.0)), s - la)
+	if s < 260.0:
+		# flare: level off just above the concrete
+		tgt = Vector3(0, hover + 1.0, s - 400.0)
+	p._steer_to(tgt, Vector3.UP, dt, 0.6)
+	var top := p.max_speed * (0.85 + 0.075 * p.pips.y)
+	p.throttle_target = clampf(landing_speed(s) / maxf(top, 1.0), 0.15, 1.0)
+
+
+## The dock command (F / A / DOCK) on the surface: the docking computer lands from anywhere; without it the tower takes over only
+## inside the gates (the last 6 km of the approach, close to the glide path).
+func request_land(p: PlayerShip) -> void:
+	if p.autopilot == "land":
+		p.autopilot = ""
+		Game.notify(World.inst._t("land_off"), "info")
+		return
+	if p.autopilot == "taxi" or p.autopilot == "takeoff" and takeoff_phase == 0:
+		return
+	var g := p.global_position
+	var in_gates := g.z > 250.0 and g.z < GATE_FIRST + 600.0 and absf(g.x) < 260.0 and absf(g.y - path_y(g.z)) < 260.0 \
+		and p.forward().z < -0.6
+	if Game.stat("docking_computer") < 1.0 and not p.auto_input and not in_gates:
+		Game.notify(World.inst._t("land_gates"), "warn")
+		return
+	p.autopilot = "land"
+	Game.notify(World.inst._t("land_on_pc" if Game.stat("docking_computer") >= 1.0 else "land_on_tower"), "info")

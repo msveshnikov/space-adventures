@@ -72,6 +72,14 @@ var _scan_cd := 30.0
 const SCAN_TIME := 6.0
 const SCAN_NEAR := 1800.0
 const SCAN_FLED := 4500.0
+var surface: PlanetSurface = null   # 0.2.36: the land round a spaceport while the ship is down there
+var _uni_saved := Vector3.ZERO       # where the space part of the system was put aside from
+var entry_t := -1.0                  # atmospheric entry in progress (s), -1 = none
+var _entry_port: Spaceport = null
+var _plasma: ColorRect
+var _plasma_k := 0.0
+const UNI_ASIDE := Vector3(0, 3.0e7, 0)
+const ENTRY_TIME := 1.3
 var _arrival_due := -1.0     # online, the arrival ambush waits a moment to see the other pilots' pirates first
 
 const SHARE_NEAR := 20000.0  # other pilots' pirates this close count as ours (no new gang of our own)
@@ -112,6 +120,17 @@ func _ready() -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = false
 	add_child(sun)
+	var cl := CanvasLayer.new()
+	cl.layer = -1
+	add_child(cl)
+	_plasma = ColorRect.new()
+	_plasma.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_plasma.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pm := ShaderMaterial.new()
+	pm.shader = load("res://shaders/entry_plasma.gdshader")
+	_plasma.material = pm
+	_plasma.visible = false
+	cl.add_child(_plasma)
 	Net.player_state.connect(_on_net_state)
 	Net.player_left.connect(_on_net_left)
 	Net.player_fire.connect(_on_net_fire)
@@ -133,6 +152,9 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ build / clear
 func clear_system() -> void:
+	_drop_surface()
+	entry_t = -1.0
+	_set_plasma(0.0)
 	for c in universe.get_children():
 		c.queue_free()
 	for c in far.get_children():
@@ -192,7 +214,7 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 		planets.append(pl)
 	_make_star(L)
 	for s in sys["stations"]:
-		var st := Station.new()
+		var st: Station = Spaceport.new() if str(s.get("kind", "")) == "spaceport" else Station.new()
 		universe.add_child(st)
 		st.setup(s)
 		stations.append(st)
@@ -305,6 +327,8 @@ func _place_docked(st: Station) -> void:
 	docked_at = st
 	Game.state["docked"] = true
 	Game.state["station"] = st.id
+	if st is Spaceport:
+		enter_surface(st as Spaceport, true)
 	player.dock_lock(st)
 
 
@@ -332,7 +356,7 @@ func to_global_from_true(p: Vector3) -> Vector3:
 
 
 func recenter(force := false) -> void:
-	if player == null:
+	if player == null or surface:
 		return
 	var p := player.global_position
 	if force or p.length() > RECENTER:
@@ -343,7 +367,7 @@ func recenter(force := false) -> void:
 
 func update_far(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
-	if cam == null:
+	if cam == null or surface:
 		return
 	var cg := cam.global_position
 	var ct := cg - universe.global_position
@@ -363,6 +387,10 @@ func update_far(dt: float) -> void:
 # ------------------------------------------------------------------ main loop
 func _physics_process(dt: float) -> void:
 	if player == null or not is_instance_valid(player):
+		return
+	_tick_entry(dt)
+	if surface:
+		_physics_surface(dt)
 		return
 	recenter()
 	_field_t -= dt
@@ -425,7 +453,11 @@ func mark_combat() -> void:
 
 
 func mass_lock(for_jump := false) -> String:
+	if surface or entry_t >= 0.0:
+		return "planet"
 	for st in stations:
+		if st is Spaceport:
+			continue
 		if st.global_position.distance_to(player.global_position) < (MASS_STATION_JUMP if for_jump else MASS_STATION):
 			return "station_jump" if for_jump else "station"
 	var pt := true_pos(player)
@@ -808,7 +840,7 @@ func undock() -> void:
 	player.undock_from(st)
 	Sfx.play("undock")
 	Sfx.music("music_flight")
-	nav_target = st if Game.state.get("tutorial") != "beacon" else null
+	nav_target = st if Game.state.get("tutorial") != "beacon" and not st is Spaceport else null
 	var er := Contracts.errand()
 	if not er.is_empty() and int(er["sys"]) == sys_id:
 		nav_target = stations[clampi(int(er["to_st"]), 0, stations.size() - 1)]
@@ -1228,9 +1260,16 @@ func _on_npc_died(owner: int, m: Dictionary) -> void:
 
 # ------------------------------------------------------------------ planets, tutorial
 func _tick_planet_crash() -> void:
+	if entry_t >= 0.0:
+		return
 	var pt := true_pos(player)
 	for p in planets:
 		var d := p.true_pos.distance_to(pt)
+		# 0.2.36: a planet with a spaceport takes a ship coming down into its atmosphere: entry, then the surface
+		var sp := port_of(p)
+		if sp and d < p.radius * 1.07 and player.velocity.dot((pt - p.true_pos).normalized()) < -2.0:
+			start_entry(sp)
+			return
 		if d < p.radius * 1.015:
 			var n := (pt - p.true_pos).normalized()
 			player.global_position += n * (p.radius * 1.02 - d)
@@ -1238,6 +1277,150 @@ func _tick_planet_crash() -> void:
 				player.take_damage(player.velocity.length() * 0.8 + 20.0, null, player.global_position)
 				player.velocity = n * 60.0
 				Game.notify(_t("atmo"), "danger")
+
+
+# ------------------------------------------------------------------ planets: entry, the surface, back to orbit (0.2.36)
+func port_of(p: Planet) -> Spaceport:
+	for st in stations:
+		if st is Spaceport and (st as Spaceport).planet == p:
+			return st as Spaceport
+	return null
+
+
+func start_entry(sp: Spaceport) -> void:
+	entry_t = 0.0
+	_entry_port = sp
+	player.drop_cruise(false)
+	if sp.atmosphere_on():
+		Sfx.play("atmo_entry", -2.0)
+	Game.notify(_t("entry") % Game.name_of(sp.data), "warn")
+
+
+func _set_plasma(k: float) -> void:
+	_plasma_k = k
+	_plasma.visible = k > 0.01
+	(_plasma.material as ShaderMaterial).set_shader_parameter("strength", k)
+
+
+func _tick_entry(dt: float) -> void:
+	if entry_t < 0.0:
+		return
+	entry_t += dt
+	var atmo := _entry_port != null and _entry_port.atmosphere_on()
+	if surface == null:
+		# in space: the glow builds up round the nose, the ship shakes
+		var k := clampf(entry_t / ENTRY_TIME, 0.0, 1.0)
+		_set_plasma(k * k if atmo else k * 0.35)
+		player._shake = maxf(player._shake, k * 0.8)
+		if entry_t >= ENTRY_TIME and _entry_port:
+			var land := player.autopilot == "port"
+			enter_surface(_entry_port, false)
+			if land:
+				player.autopilot = "land"
+		return
+	# down below: it fades as the ship slows in the thick air
+	var f := clampf(1.0 - (entry_t - ENTRY_TIME) / 2.6, 0.0, 1.0)
+	_set_plasma(f * f if atmo else 0.0)
+	player._shake = maxf(player._shake, f * 0.6)
+	if f <= 0.0:
+		entry_t = -1.0
+		_set_plasma(0.0)
+
+
+## Ship belly under its origin, from the model (where it rests on a runway or a pad).
+func _ship_hover(p: PlayerShip) -> float:
+	var lo := 0.0
+	var inv := p.global_transform.affine_inverse()
+	for mi in p.model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.is_visible_in_tree():
+			continue
+		var bb: AABB = inv * m.global_transform * m.get_aabb()
+		lo = minf(lo, bb.position.y)
+	return clampf(-lo + 0.2, 1.2, 12.0)
+
+
+## Put the space part of the system aside and build the land round `sp`'s spaceport. docked: the ship is in the
+## hangar (a game loaded there), else it arrives from orbit out on the approach.
+func enter_surface(sp: Spaceport, docked: bool) -> void:
+	if surface:
+		return
+	_uni_saved = universe.position
+	player.reparent(self, true)
+	universe.position = _uni_saved + UNI_ASIDE
+	universe.visible = false
+	universe.process_mode = Node.PROCESS_MODE_DISABLED
+	far.visible = false
+	if star_sprite:
+		star_sprite.visible = false
+	surface = PlanetSurface.new()
+	add_child(surface)
+	surface.hover = _ship_hover(player)
+	var t0 := Time.get_ticks_msec()
+	surface.build(sp)
+	print("surface %s built in %d ms" % [sp.biome(), Time.get_ticks_msec() - t0])
+	surface.apply_env(env, sun)
+	nav_target = null
+	if docked:
+		surface.tt_angle = PI
+		surface.tt_target = PI
+	else:
+		surface.spawn(player)
+		player.autopilot = ""
+		Game.notify(_t("approach") % [Game.name_of(sp.data), dock_key()], "info")
+
+
+## Climb out: back to space above the spaceport, nose up, moving away from the planet.
+func leave_surface() -> void:
+	if surface == null:
+		return
+	var sp := surface.port
+	_drop_surface()
+	var up := sp.up
+	var pt := true_pos(sp) + up * (sp.planet_radius() * 0.12 + 300.0)
+	player.global_position = to_global_from_true(pt)
+	var side := up.cross(Vector3.UP if absf(up.y) < 0.95 else Vector3.RIGHT).normalized()
+	player.global_basis = Basis.looking_at(up, side)
+	player.velocity = up * 160.0
+	player.autopilot = ""
+	player.throttle_target = 0.6
+	recenter(true)
+	update_far(0.0)
+	nav_target = null
+	Game.notify(_t("orbit"), "info")
+
+
+## Tear the surface down and bring the space part of the system back (also on a system reload or death down there).
+## What to press for the dock / autoland command on this device (F, the A button, or the DOCK touch button).
+func dock_key() -> String:
+	if Game.use_touch() and not Game.pad_mode:
+		return "«СТЫКОВКА»" if Game.lang() == "ru" else "DOCK"
+	return "A" if Game.pad_mode else "F"
+
+
+func _drop_surface() -> void:
+	if surface == null:
+		return
+	surface.restore_env(env, sun)
+	surface.queue_free()
+	surface = null
+	universe.position = _uni_saved
+	universe.visible = true
+	universe.process_mode = Node.PROCESS_MODE_INHERIT
+	far.visible = true
+	if star_sprite:
+		star_sprite.visible = true
+	if player and is_instance_valid(player) and player.get_parent() == self:
+		player.reparent(universe, true)
+
+
+func _physics_surface(dt: float) -> void:
+	surface.tick(dt, player)
+	_combat = maxf(0.0, _combat - dt)
+	Game.tick_market(dt)
+	if not player.dead and surface:
+		Net.send_state(true_pos(surface.port) if is_instance_valid(surface.port) else Vector3.ZERO, Quaternion.IDENTITY,
+			Vector3.ZERO, player.shield, player.hull, true, 0.0)
 
 
 func _tick_tutorial() -> void:
@@ -1433,6 +1616,22 @@ const TXT := {
 	"mass_enemy": ["Рядом враги — сначала оторвитесь", "Enemies nearby - get clear first"],
 	"charging": ["Зарядка гипердвигателя: %s", "Charging hyperdrive: %s"], "arrived": ["Прибытие: %s", "Arrived: %s"],
 	"atmo": ["Слишком близко к планете!", "Too close to the planet!"],
+	"entry": ["Вход в атмосферу: %s", "Atmospheric entry: %s"],
+	"approach": ["%s: заходите по глиссаде через голографические ворота. %s — автопосадка", "%s: fly down the glide path through the holo gates. %s - autoland"],
+	"touchdown": ["Касание! Рулим в ангар", "Touchdown! Taxiing to the hangar"],
+	"liftoff": ["Отрыв! Набор высоты — выход на орбиту на 2,6 км", "Liftoff! Climbing - orbit at 2.6 km"],
+	"orbit": ["Вы на орбите", "You are in orbit"],
+	"manual": ["Ручное управление. Выход на орбиту — на высоте 2,6 км", "Manual control. Orbit at 2.6 km up"],
+	"ground_hit": ["Удар о землю!", "Ground impact!"],
+	"land_off": ["Автопосадка выключена", "Autoland off"],
+	"land_gates": ["Зайдите в ворота глиссады (последние 6 км) — тогда диспетчер посадит вас. Или купите стыковочный компьютер",
+		"Fly into the glide-path gates (the last 6 km) and the tower will land you. Or buy a docking computer"],
+	"land_on_pc": ["Стыковочный компьютер ведёт на посадку", "Docking computer is landing the ship"],
+	"land_on_tower": ["Диспетчер космопорта ведёт вас на посадку", "Spaceport tower is guiding you down"],
+	"port_far": ["Космопорт далеко — подлетите к планете ближе", "The spaceport is far - get closer to the planet"],
+	"port_pc": ["Стыковочный компьютер: курс на космопорт", "Docking computer: heading for the spaceport"],
+	"port_manual": ["Спуститесь в атмосферу планеты — диспетчер космопорта встретит вас на глиссаде. Или купите стыковочный компьютер",
+		"Dive into the planet's atmosphere - the spaceport tower will meet you on the glide path. Or buy a docking computer"],
 	"assist": ["Помощь в бою: половина награды, %d кр — получите на станции", "Combat assist: half the bounty, %d cr - collect at a station"],
 	"coop_kill": ["%s добил вашего пирата", "%s finished off your pirate"],
 	"outbreak": ["Новости: здесь пиратская вспышка — пиратов больше, награды ×1,5", "News: a pirate outbreak here - more pirates, bounties x1.5"],

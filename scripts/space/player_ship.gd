@@ -106,7 +106,7 @@ func dock_lock(st: Station) -> void:
 	throttle_target = 0.0
 	cruise = 0.0
 	var pt := st.pad_transform()
-	global_transform = Transform3D(st.spinner.global_basis, pt.origin + st.spinner.global_basis.y * 2.0)
+	global_transform = Transform3D(pt.basis, pt.origin + pt.basis.y * 2.0)
 	shield = max_shield
 	missiles = int(Game.state.get("missiles", missiles))
 	refresh_stats()
@@ -124,6 +124,14 @@ func refresh_stats() -> void:
 func undock_from(st: Station) -> void:
 	docked_station = null
 	refresh_stats()
+	if st is Spaceport and World.inst.surface:
+		# 0.2.36: out of the hangar and down the runway (PlanetSurface.drive), then the climb to orbit
+		autopilot = "takeoff"
+		World.inst.surface.takeoff_phase = 0
+		velocity = Vector3.ZERO
+		throttle = 0.1
+		throttle_target = 0.1
+		return
 	autopilot = "launch"
 	_launch_t = 0.0
 	_ap_station = st
@@ -155,16 +163,33 @@ func _physics_process(dt: float) -> void:
 		return
 	if docked_station:
 		var pt := docked_station.pad_transform()
-		global_transform = Transform3D(docked_station.spinner.global_basis, pt.origin + docked_station.spinner.global_basis.y * 2.0)
+		global_transform = Transform3D(pt.basis, pt.origin + pt.basis.y * 2.0)
 		Sfx.set_engine(0.0, false, false)
 		return
 	_read_input(dt)
 	if autopilot != "dock":
 		drift = 0.9
-	if autopilot == "launch":
+	var surf := World.inst.surface
+	if surf:
+		# 0.2.36: on a planet. The stick takes the ship back from the autoland / the climb (not while on the ground).
+		if autopilot in ["land", "takeoff"] and not auto_input and Vector2(input_vec.x, input_vec.y).length() > 0.35 and not (autopilot == "takeoff" and surf.takeoff_phase == 0):
+			Game.notify(World.inst._t("land_off" if autopilot == "land" else "manual"), "info")
+			autopilot = ""
+		if surf.drive(self, dt):
+			tick_systems(dt)
+			Game.state["hull"] = hull
+			Sfx.set_engine(throttle, false, true)
+			_tick_shake(dt)
+			_tick_view(dt)
+			return
+		if autopilot in ["land", "takeoff"]:
+			surf.guide(self, dt)
+	elif autopilot == "launch":
 		_launch(dt)
 	elif autopilot == "dock":
 		_dock_autopilot(dt)
+	elif autopilot == "port":
+		_port_autopilot(dt)
 	else:
 		_spin_assist(dt)
 	_tick_cruise(dt)
@@ -382,6 +407,9 @@ func assist_strength() -> float:
 
 
 func _aim_and_fire(dt: float) -> void:
+	if World.inst.surface:
+		has_lead = false
+		return
 	_auto_target()
 	aim_dir = forward()
 	has_lead = false
@@ -507,10 +535,16 @@ func _tick_view(dt: float) -> void:
 
 # ------------------------------------------------------------------ docking computer, spin assist, launch
 func request_dock() -> void:
-	if autopilot == "dock":
+	if World.inst.surface:
+		World.inst.surface.request_land(self)
+		return
+	if autopilot == "dock" or autopilot == "port":
 		autopilot = ""
 		return
 	var st := _nearest_station()
+	if st is Spaceport:
+		_request_port(st as Spaceport)
+		return
 	if st == null or st.global_position.distance_to(global_position) > 20000.0:
 		Game.notify("Станция далеко — подлетите ближе 20 км" if Game.lang() == "ru" else "Station too far - get within 20 km", "warn")
 		return
@@ -536,14 +570,68 @@ func request_dock() -> void:
 	Game.notify("Стыковочный компьютер включён" if Game.lang() == "ru" else "Docking computer engaged", "info")
 
 
+## 0.2.36: the dock command near a planet with a spaceport. The docking computer flies there and down into the atmosphere (and
+## then lands); without it the pilot dives in by hand and the tower meets them on the glide path.
+func _request_port(sp: Spaceport) -> void:
+	if sp.global_position.distance_to(global_position) > sp.planet_radius() * 4.0 + 20000.0:
+		Game.notify(World.inst._t("port_far"), "warn")
+		return
+	if Game.stat("docking_computer") < 1.0 and not auto_input:
+		Game.notify(World.inst._t("port_manual"), "warn")
+		return
+	autopilot = "port"
+	_ap_station = sp
+	_ap_final = false
+	Game.notify(World.inst._t("port_pc"), "info")
+
+
+func _port_autopilot(dt: float) -> void:
+	var sp := _ap_station as Spaceport
+	if sp == null or not is_instance_valid(sp):
+		autopilot = ""
+		return
+	var high := sp.global_position + sp.up * sp.planet_radius() * 0.3
+	if not _ap_final and global_position.distance_to(high) < 2500.0:
+		_ap_final = true
+	if not _ap_final:
+		var goal := _detour(sp, high)
+		var a := _steer_to(goal, sp.up, dt)
+		throttle_target = 1.0 if a < 0.5 else 0.3
+		var d_goal := global_position.distance_to(goal)
+		if d_goal > 12000.0 and a < 0.2 and World.inst.mass_lock() == "":
+			_cruise_want = true
+		elif d_goal < 12000.0 or a > 0.4:
+			_cruise_want = false
+		return
+	_cruise_want = false
+	_steer_to(sp.global_position, sp.up, dt, 0.8)
+	throttle_target = 0.8
+
+
 func _nearest_station() -> Station:
+	var nt = World.inst.nav_target
+	if nt is Spaceport and is_instance_valid(nt):
+		return nt
 	var best: Station = null
 	var bd := INF
 	for st in World.inst.stations:
+		if st is Spaceport:
+			continue
 		var d := st.global_position.distance_to(global_position)
 		if d < bd:
 			bd = d
 			best = st
+	# a spaceport only close to its planet, and when the nose points at it or it is much nearer than the station
+	for st in World.inst.stations:
+		if not st is Spaceport:
+			continue
+		var sp := st as Spaceport
+		if sp.planet_center().distance_to(global_position) > sp.planet_radius() * 2.2:
+			continue
+		var d := sp.global_position.distance_to(global_position)
+		var facing := forward().dot((sp.global_position - global_position).normalized()) > 0.866
+		if facing or d < bd * 0.5:
+			return sp
 	return best
 
 
@@ -675,6 +763,8 @@ func _first_block(st: Station, p: Vector3, g: Vector3) -> Array:
 func _spin_assist(dt: float, force := false) -> void:
 	# near a slot and lined up with it: roll together with the station so the slot looks still
 	for st in World.inst.stations:
+		if st is Spaceport:
+			continue
 		var mouth := st.slot_transform().origin
 		var rel := global_position - mouth
 		var along := rel.dot(st.axis_out())

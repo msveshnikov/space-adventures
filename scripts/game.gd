@@ -174,8 +174,35 @@ func _load_json(path: String) -> Dictionary:
 
 func system_data(id: int) -> Dictionary:
 	if not _systems_cache.has(id):
-		_systems_cache[id] = _load_json(LEVELS + "system_%d.json" % id)
+		var d := _load_json(LEVELS + "system_%d.json" % id)
+		# 0.2.36: every planet with a spaceport adds one more "station" (kind spaceport) after the space stations,
+		# so station ids, the save's docking place, the market and the jobs work for it unchanged
+		var sts: Array = d.get("stations", [])
+		for p in d.get("planets", []):
+			if bool(p.get("spaceport", false)) and bool(p.get("solid", true)):
+				sts.append(Spaceport.station_entry(p, sts.size()))
+		_systems_cache[id] = d
 	return _systems_cache[id]
+
+
+## Only the space stations of a system (no spaceports): Marta's errands run between them.
+func space_stations(id: int) -> Array:
+	return system_data(id).get("stations", []).filter(func(s): return str(s.get("kind", "")) != "spaceport")
+
+
+## Docked at a planet's spaceport right now?
+func at_spaceport() -> bool:
+	if not bool(state.get("docked", false)):
+		return false
+	var sts: Array = system_data(int(state.get("system", 0))).get("stations", [])
+	var i := int(state.get("station", 0))
+	return i >= 0 and i < sts.size() and str(sts[i].get("kind", "")) == "spaceport"
+
+
+## Market spread: a spaceport's planetary market takes half the station's cut (0.2.36: "better prices down there").
+func spread() -> float:
+	var sp := float(economy.get("rules", {}).get("spread", 0.04))
+	return sp * 0.5 if at_spaceport() else sp
 
 
 func system_brief(id: int) -> Dictionary:
@@ -297,11 +324,11 @@ func price(sys_id: int, good: String) -> float:
 
 
 func buy_price(sys_id: int, good: String) -> int:
-	return int(round(price(sys_id, good) * (1.0 + float(economy.get("rules", {}).get("spread", 0.04)))))
+	return int(round(price(sys_id, good) * (1.0 + spread())))
 
 
 func sell_price(sys_id: int, good: String) -> int:
-	return int(round(price(sys_id, good) * (1.0 - float(economy.get("rules", {}).get("spread", 0.04)))))
+	return int(round(price(sys_id, good) * (1.0 - spread())))
 
 
 func stock(sys_id: int, good: String) -> int:
@@ -323,7 +350,7 @@ const FINE_PART := 0.5
 
 
 func black_price(sys_id: int, good: String) -> int:
-	return int(round(price(sys_id, good) * BLACK_MULT * (1.0 - float(economy.get("rules", {}).get("spread", 0.04)))))
+	return int(round(price(sys_id, good) * BLACK_MULT * (1.0 - spread())))
 
 
 ## Tonnes of cargo that are banned in `sys_id`.

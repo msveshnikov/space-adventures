@@ -1305,6 +1305,241 @@ func _ship_shop() -> void:
 	Net.sos = {}
 
 
+
+## 0.2.36: a planet's spaceport. The docking computer flies down into the atmosphere (entry glow), the autoland
+## follows the glide path to the runway, the ship taxis into the hangar and docks; the planetary market is cheaper;
+## a save made in the hangar loads there; take-off climbs back to orbit. Then the tower (no computer) and every
+## biome's look on the approach.
+func _port_of(sys_id: int) -> Spaceport:
+	for st in w().stations:
+		if st is Spaceport and int(st.data["planet"]) >= 0 and sys_id == w().sys_id:
+			return st as Spaceport
+	return null
+
+
+func _landing() -> void:
+	Game.state["tutorial_done"] = true
+	Game.state["upgrades"]["docking_computer"] = 1
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	w().load_system(0, "jump")
+	await wait(1.0)
+	var sp := _port_of(0)
+	check(sp != null, "Helios has a spaceport (%s)" % (Game.name_of(sp.data) if sp else "-"))
+	if sp == null:
+		return
+	var R := sp.planet_radius()
+	var S := w().true_pos(sp)
+	var side := sp.up.cross(Vector3.UP).normalized()
+	teleport_true(S + sp.up * (R * 0.6) + side * R * 0.5, S)
+	_clear_pirates()
+	await wait(0.5)
+	await shot("40_spaceport_from_orbit")
+	check(sp.planet.beacon != null and sp.planet.beacon.visible, "spaceport beacon shown on the planet")
+	Main.mouse_flight = false
+	face(sp.global_position)
+	p().request_dock()
+	check(p().autopilot == "port", "docking computer heads for the spaceport (%s)" % p().autopilot)
+	Engine.time_scale = 3.0
+	var got_entry := false
+	var t_real := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t_real < 90000 and w().surface == null:
+		await get_tree().process_frame
+		if w().entry_t > 0.6 and not got_entry:
+			got_entry = true
+			Engine.time_scale = 1.0
+			await shot("41_entry_plasma")
+			Engine.time_scale = 3.0
+		_clear_pirates()
+	Engine.time_scale = 1.0
+	check(got_entry, "atmospheric entry seen")
+	check(w().surface != null, "on the planet: surface built (%.0f s)" % ((Time.get_ticks_msec() - t_real) / 1000.0))
+	if w().surface == null:
+		w().enter_surface(sp, false)
+		p().autopilot = "land"
+	check(p().autopilot == "land", "autoland takes over after the entry")
+	check(not w().universe.visible and w().mass_lock() == "planet", "space set aside, no jump from the ground")
+	await wait(1.0)
+	await shot("42_approach")
+	Engine.time_scale = 3.0
+	var shot_s := [3000.0, 900.0]
+	var hull0 := p().hull
+	var touched := false
+	t_real = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t_real < 90000 and w().docked_at == null and w().surface:
+		await get_tree().process_frame
+		if not shot_s.is_empty() and p().global_position.z < float(shot_s[0]) and p().autopilot == "land":
+			Engine.time_scale = 1.0
+			await shot("43_glide_%d" % int(shot_s[0]))
+			shot_s.pop_front()
+			Engine.time_scale = 3.0
+		if Engine.get_physics_frames() % 120 == 0 and w().surface:
+			var ai := w().surface.approach_info(p())
+			say("  ap=%s s=%.0f lat=%.0f vert=%.0f alt=%.0f vs=%.1f v=%.0f/%.0f fwd=%s" % [p().autopilot, ai["s"], ai["lat"],
+				ai["vert"], ai["alt"], ai["vs"], ai["speed"], ai["v_target"], str(p().forward().snapped(Vector3.ONE * 0.01))])
+		if p().autopilot == "taxi" and not touched:
+			touched = true
+			Engine.time_scale = 1.0
+			await wait(0.4)
+			await shot("44_touchdown")
+			Engine.time_scale = 3.0
+	Engine.time_scale = 1.0
+	check(touched, "touchdown on the runway")
+	check(p().hull >= hull0 - 1.0, "no ground hit on the way down (hull %.0f -> %.0f)" % [hull0, p().hull])
+	check(w().docked_at == sp, "taxied into the hangar and docked (%.0f s)" % ((Time.get_ticks_msec() - t_real) / 1000.0))
+	if w().docked_at == null:
+		return
+	await wait(5.5)
+	check(Game.at_spaceport() and Game.spread() < 0.035, "planetary market: half the spread (%.3f)" % Game.spread())
+	await shot("45_spaceport_market")
+	# a save in the hangar loads in the hangar
+	Game.save_game()
+	w().load_system(0, "docked", sp.id)
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	check(w().surface != null and w().docked_at is Spaceport, "loaded docked at the spaceport")
+	sp = w().docked_at as Spaceport
+	# take-off: out of the hangar, down the runway, climb to orbit
+	main.launch()
+	await wait(2.0)
+	check(p().autopilot == "takeoff", "take-off roll")
+	await wait(4.0)
+	await shot("46_takeoff_roll")
+	Engine.time_scale = 3.0
+	var ok := await until(func(): return w().surface == null, 60.0, 0.2)
+	Engine.time_scale = 1.0
+	check(ok, "climbed back to orbit")
+	if ok:
+		var alt := w().true_pos(p()).distance_to(sp.planet.true_pos) - R
+		check(alt > R * 0.05 and p().autopilot == "", "in orbit above the spaceport (%.0f m up)" % alt)
+		await wait(1.0)
+		await shot("47_back_in_orbit")
+	# without the computer: the tower lands the ship only inside the gates
+	var dc := Game.upgrade_level("docking_computer")
+	Game.state["upgrades"]["docking_computer"] = 0
+	p().auto_input = false
+	w().enter_surface(sp, false)
+	await wait(0.5)
+	p().request_dock()
+	check(p().autopilot == "", "no computer: no autoland far out (%s)" % p().autopilot)
+	var sf := w().surface
+	p().global_position = Vector3(0, sf.path_y(2500.0), 2500.0)
+	p().global_basis = Basis.looking_at(Vector3(0, -0.1, -1).normalized(), Vector3.UP)
+	p().velocity = p().forward() * 110.0
+	await wait(0.3)
+	p().request_dock()
+	check(p().autopilot == "land", "no computer: the tower lands the ship inside the gates")
+	await shot("48_tower_ils")
+	await _ground_hit()
+	p().hull = p().max_hull
+	Game.state["upgrades"]["docking_computer"] = maxi(dc, 1)
+	w().leave_surface()
+	await wait(0.5)
+	# every biome on the approach
+	for biome in ["desert", "ocean", "ice", "volcanic"]:
+		var sid := -1
+		for sy in Game.galaxy["systems"]:
+			for pl in Game.system_data(int(sy["id"])).get("planets", []):
+				if bool(pl.get("spaceport", false)) and str(pl["type"]) == biome:
+					sid = int(sy["id"])
+					break
+			if sid >= 0:
+				break
+		if sid < 0:
+			check(false, "a spaceport on a %s planet" % biome)
+			continue
+		w().load_system(sid, "jump")
+		await wait(0.8)
+		var bp: Spaceport = null
+		for st in w().stations:
+			if st is Spaceport and (st as Spaceport).biome() == biome:
+				bp = st
+		var t0 := Time.get_ticks_msec()
+		w().enter_surface(bp, false)
+		check(w().surface != null and w().surface.biome == biome, "%s surface built (%d ms)" % [biome, Time.get_ticks_msec() - t0])
+		p().auto_input = true
+		await wait(1.0)
+		await shot("49_%s_approach" % biome)
+		p().global_position = Vector3(0, w().surface.path_y(1400.0), 1400.0)
+		p().global_basis = Basis.looking_at(Vector3(0, -0.1, -1).normalized(), Vector3.UP)
+		p().velocity = p().forward() * 90.0
+		await wait(0.6)
+		await shot("49_%s_final" % biome)
+		await wait(2.0)
+		say("  %s fps on the final approach: %d (draw calls %d, primitives %d)" % [biome, Engine.get_frames_per_second(),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		p().auto_input = false
+		w().leave_surface()
+		await wait(0.3)
+	w().load_system(0, "docked")
+	main._on_docked(w().docked_at)
+	await wait(0.5)
+
+
+
+## --surfperf: fps on the final approach of each biome with parts of the land hidden in turn (finding what costs).
+func _surfperf() -> void:
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	for biome in ["volcanic", "ocean", "terran"]:
+		var sid := -1
+		for sy in Game.galaxy["systems"]:
+			for pl in Game.system_data(int(sy["id"])).get("planets", []):
+				if bool(pl.get("spaceport", false)) and str(pl["type"]) == biome and sid < 0:
+					sid = int(sy["id"])
+		w().load_system(sid, "jump")
+		await wait(0.8)
+		for st in w().stations:
+			if st is Spaceport and (st as Spaceport).biome() == biome:
+				w().enter_surface(st, false)
+		var sf := w().surface
+		p().auto_input = true
+		for part in ["all", "clouds", "water", "props", "port", "terrain", "everything"]:
+			for c in sf.get_children():
+				var hide := false
+				match part:
+					"clouds": hide = c is MeshInstance3D and (c as MeshInstance3D).mesh is QuadMesh
+					"water": hide = c.name == "Water"
+					"props": hide = c is MultiMeshInstance3D or (c is MeshInstance3D and (c as MeshInstance3D).mesh is QuadMesh) or c.name == "Water"
+					"port": hide = c == sf.model or c is MultiMeshInstance3D or (c is MeshInstance3D and (c as MeshInstance3D).mesh is QuadMesh) or c.name == "Water"
+					"terrain", "everything": hide = c is Node3D
+				if c is Node3D:
+					(c as Node3D).visible = not hide
+			p().global_position = Vector3(0, sf.path_y(1400.0), 1400.0)
+			p().global_basis = Basis.looking_at(Vector3(0, -0.1, -1).normalized(), Vector3.UP)
+			p().velocity = Vector3.ZERO
+			await wait(2.5)
+			say("PERF %s hide=%s fps=%d draws=%d prims=%d" % [biome, part, Engine.get_frames_per_second(),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		w().leave_surface()
+		await wait(0.3)
+
+
+
+func _ground_hit() -> void:
+	var sf := w().surface
+	# a hard landing off the runway: damage, no crash through the ground
+	p().autopilot = ""
+	p().global_position = Vector3(400, sf.ground_at(400, 3000) + sf.hover + 12.0, 3000)
+	p().global_basis = Basis.looking_at(Vector3(0, -0.6, -1).normalized(), Vector3.UP)
+	p().velocity = p().forward() * 70.0
+	p().throttle = 0.6
+	p().throttle_target = 0.6
+	p().shield = 0.0
+	var h1 := p().hull
+	var y_start := p().global_position.y - sf.ground_at(400, 3000)
+	await until(func(): return p().hull < h1, 3.0, 0.05)
+	await wait(0.3)
+	say("  ground hit: started %.1f m up, now %.1f m, v=%s" % [y_start, p().global_position.y - sf.ground_at(p().global_position.x, p().global_position.z), str(p().velocity.snapped(Vector3.ONE))])
+	check(p().hull < h1 and not p().dead and p().global_position.y > sf.ground_at(p().global_position.x, p().global_position.z),
+		"ground hit hurts, the ship stays above the ground (hull %.0f -> %.0f)" % [h1, p().hull])
+	await shot("48b_ground_hit")
+
+
 func _run() -> void:
 	if Game.has_arg("--docktest"):
 		await _docktest()
@@ -1314,6 +1549,30 @@ func _run() -> void:
 		return
 	if Game.has_arg("--flickertest"):
 		await _flickertest()
+		return
+	if Game.has_arg("--surfperf"):
+		await wait(1.5)
+		await _surfperf()
+		get_tree().quit()
+		return
+	if Game.has_arg("--groundtest"):
+		await wait(1.5)
+		if w().docked_at:
+			main.launch()
+			await wait(1.0)
+		w().load_system(0, "jump")
+		await wait(0.8)
+		w().enter_surface(_port_of(0), false)
+		await wait(0.5)
+		await _ground_hit()
+		get_tree().quit()
+		return
+	if Game.has_arg("--landtest"):
+		await wait(1.5)
+		Game.add_cash(60000)
+		await _landing()
+		say("DONE fails=%d" % fails)
+		get_tree().quit(1 if fails > 0 else 0)
 		return
 	var t0 := Time.get_ticks_msec()
 	say("start lang=%s touch=%s quality_low=%s" % [Game.lang(), Game.use_touch(), Game.low_quality()])
@@ -1607,6 +1866,7 @@ func _run() -> void:
 	Game.state["cash"] = cash_b
 	Game.state["bank"] = bank_b
 	await _jobs_and_deep()
+	await _landing()
 	# ---- 9. save / load
 	var cash_s := int(Game.state["cash"])
 	Game.save_game()
