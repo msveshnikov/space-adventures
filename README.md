@@ -319,6 +319,15 @@ ground photos: `concept/ground/`. The ground textures in use are the `--photo` o
 the fallback. Check the look with `godot --path . -- --autotest --landshots` (renders/game/at_49_<biome>_*.png: orbit,
 approach, final, low, high) and the cost with `--surfperf`.
 
+Station and map UI (0.2.39): the nine goods icons are cut from one ChatGPT sheet, the rest (bevelled panels, glow,
+pictograms, economy hex badges) is drawn by `scripts/ui/ui_kit.gd`. Concepts: `concept/ui/market.png`,
+`concept/ui/galaxy_map.png`. Check with `godot --path . -- --autotest --fresh --uishots` (renders/game/at_50_market*,
+at_51_galaxy_map*).
+
+```
+python blender/scripts/make_ui_icons.py      # concept/ui/goods_icons.png (3x3) -> assets/ui/goods/<id>.png, 128x128
+```
+
 Note: `build_stations.py --only X` overwrites `blender/stations.blend` with station X alone, so build both before
 running style_check. After adding new files, run `godot --headless --path . --import`. Planet and sky textures are
 imported as Basis Universal (RDO 2.0) with mipmaps. Keep these settings if you recreate their .import files,

@@ -40,8 +40,8 @@ static func theme() -> Theme:
 	t.default_font_size = px(22)
 	t.set_color("font_color", "Label", TEXT)
 	var bn := panel_style(Color(0.03, 0.12, 0.17, 0.92), TEAL_DIM, 2)
-	var bh := panel_style(Color(0.05, 0.2, 0.26, 0.95), TEAL, 2)
-	var bp := panel_style(Color(0.35, 0.16, 0.03, 0.95), ORANGE, 2)
+	var bh := glow_style(Color(0.05, 0.2, 0.26, 0.95), TEAL, 2, 6, 0.35)
+	var bp := glow_style(Color(0.35, 0.16, 0.03, 0.95), ORANGE, 2, 6, 0.5)
 	var bd := panel_style(Color(0.03, 0.06, 0.08, 0.6), Color(0.3, 0.4, 0.45, 0.3), 1)
 	# focus (gamepad / TV remote): a bright double frame over the normal look, so it stands apart from mouse hover
 	var bf := panel_style(Color(0, 0, 0, 0), Color(1.0, 0.82, 0.45), 3)
@@ -99,18 +99,177 @@ static func _knob(r: int, col: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## 0.2.39: the concept's sci-fi frames: two opposite corners cut at 45 degrees (a one-segment "rounded" corner is a
+## bevel), the other two almost square. `radius` sets the size of the cut.
 static func panel_style(bg: Color, border: Color, w: int = 2, radius: int = 6) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
 	s.set_border_width_all(w)
-	s.set_corner_radius_all(radius)
-	s.corner_detail = 3
+	var cut := maxi(radius * 2, 10)
+	s.corner_radius_top_left = cut
+	s.corner_radius_bottom_right = cut
+	s.corner_radius_top_right = 2
+	s.corner_radius_bottom_left = 2
+	s.corner_detail = 1
+	s.anti_aliasing_size = 0.8
 	s.content_margin_left = 14
 	s.content_margin_right = 14
 	s.content_margin_top = 8
 	s.content_margin_bottom = 8
 	return s
+
+
+## A panel_style with a neon glow round it (the selected row, the main buttons).
+static func glow_style(bg: Color, border: Color, w: int = 2, radius: int = 6, glow: float = 0.45) -> StyleBoxFlat:
+	var s := panel_style(bg, border, w, radius)
+	s.shadow_color = Color(border.r, border.g, border.b, glow)
+	s.shadow_size = 7
+	return s
+
+
+## Big action buttons (Buy / Sell / Jump): teal or orange glass with a glow, a picture on the left.
+static func big_button(text: String, cb: Callable, col: Color, icon_kind: String = "", size: int = 26) -> Button:
+	var b := button(text, cb, size)
+	b.add_theme_font_override("font", bold())
+	var dark := Color(col.r * 0.22, col.g * 0.22, col.b * 0.22, 0.95)
+	var mid := Color(col.r * 0.36, col.g * 0.36, col.b * 0.36, 0.97)
+	b.add_theme_stylebox_override("normal", glow_style(dark, col, 2, 9, 0.35))
+	b.add_theme_stylebox_override("hover", glow_style(mid, col.lightened(0.3), 2, 9, 0.6))
+	b.add_theme_stylebox_override("pressed", glow_style(Color(col.r * 0.5, col.g * 0.5, col.b * 0.5, 1.0), Color.WHITE, 2, 9, 0.8))
+	b.add_theme_stylebox_override("disabled", panel_style(Color(0.03, 0.06, 0.08, 0.6), Color(col.r, col.g, col.b, 0.25), 2, 9))
+	b.add_theme_color_override("font_color", col.lightened(0.45))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.custom_minimum_size.y = px(58)
+	if icon_kind != "":
+		b.icon = pictogram(icon_kind, px(30), col.lightened(0.3))
+		b.add_theme_constant_override("h_separation", px(12))
+	return b
+
+
+static var _picto: Dictionary = {}
+
+
+## Small line pictograms drawn in code (cart, coins, jump chevrons, cargo box, crosshair...), white-on-transparent.
+static func pictogram(kind: String, sz: int, col: Color) -> Texture2D:
+	var key := "%s_%d_%s" % [kind, sz, col.to_html()]
+	if _picto.has(key):
+		return _picto[key]
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var lines: Array = []   # [x0, y0, x1, y1] in 0..1
+	var circles: Array = [] # [cx, cy, r, filled]
+	match kind:
+		"cart":
+			lines = [[0.05, 0.2, 0.2, 0.2], [0.2, 0.2, 0.32, 0.65], [0.32, 0.65, 0.82, 0.65], [0.26, 0.35, 0.92, 0.35], [0.92, 0.35, 0.82, 0.65]]
+			circles = [[0.37, 0.82, 0.07, true], [0.76, 0.82, 0.07, true]]
+		"coins":
+			for k in 3:
+				var y := 0.78 - k * 0.2
+				lines.append([0.2, y, 0.8, y])
+				lines.append([0.2, y - 0.1, 0.8, y - 0.1])
+				lines.append([0.2, y - 0.1, 0.2, y])
+				lines.append([0.8, y - 0.1, 0.8, y])
+		"jump":
+			lines = [[0.15, 0.2, 0.45, 0.5], [0.45, 0.5, 0.15, 0.8], [0.5, 0.2, 0.8, 0.5], [0.8, 0.5, 0.5, 0.8]]
+		"box":
+			lines = [[0.5, 0.1, 0.9, 0.3], [0.9, 0.3, 0.5, 0.5], [0.5, 0.5, 0.1, 0.3], [0.1, 0.3, 0.5, 0.1],
+				[0.1, 0.3, 0.1, 0.72], [0.1, 0.72, 0.5, 0.92], [0.5, 0.92, 0.9, 0.72], [0.9, 0.72, 0.9, 0.3], [0.5, 0.5, 0.5, 0.92]]
+		"target":
+			circles = [[0.5, 0.5, 0.32, false], [0.5, 0.5, 0.07, true]]
+			lines = [[0.5, 0.05, 0.5, 0.25], [0.5, 0.75, 0.5, 0.95], [0.05, 0.5, 0.25, 0.5], [0.75, 0.5, 0.95, 0.5]]
+		"plus":
+			lines = [[0.2, 0.5, 0.8, 0.5], [0.5, 0.2, 0.5, 0.8]]
+		"minus":
+			lines = [[0.2, 0.5, 0.8, 0.5]]
+		"route":
+			circles = [[0.18, 0.78, 0.1, true], [0.82, 0.22, 0.1, true]]
+			lines = [[0.18, 0.78, 0.45, 0.6], [0.45, 0.6, 0.55, 0.4], [0.55, 0.4, 0.82, 0.22]]
+		"pick":
+			lines = [[0.22, 0.88, 0.68, 0.32], [0.3, 0.18, 0.6, 0.22], [0.6, 0.22, 0.8, 0.4], [0.8, 0.4, 0.86, 0.7]]
+		"factory":
+			lines = [[0.1, 0.86, 0.9, 0.86], [0.1, 0.86, 0.1, 0.5], [0.1, 0.5, 0.32, 0.62], [0.32, 0.62, 0.32, 0.5], [0.32, 0.5, 0.56, 0.62],
+				[0.56, 0.62, 0.56, 0.2], [0.56, 0.2, 0.72, 0.2], [0.72, 0.2, 0.72, 0.62], [0.72, 0.62, 0.9, 0.62], [0.9, 0.62, 0.9, 0.86]]
+		"leaf":
+			lines = [[0.14, 0.86, 0.28, 0.48], [0.28, 0.48, 0.52, 0.24], [0.52, 0.24, 0.88, 0.12], [0.88, 0.12, 0.8, 0.46],
+				[0.8, 0.46, 0.6, 0.7], [0.6, 0.7, 0.14, 0.86], [0.14, 0.86, 0.66, 0.34]]
+		"chip":
+			lines = [[0.28, 0.28, 0.72, 0.28], [0.72, 0.28, 0.72, 0.72], [0.72, 0.72, 0.28, 0.72], [0.28, 0.72, 0.28, 0.28]]
+			for k in [0.38, 0.5, 0.62]:
+				lines.append_array([[k, 0.1, k, 0.28], [k, 0.72, k, 0.9], [0.1, k, 0.28, k], [0.72, k, 0.9, k]])
+			circles = [[0.5, 0.5, 0.08, true]]
+		"star":
+			circles = [[0.5, 0.5, 0.16, true]]
+			for k in 8:
+				var an := k * TAU / 8.0
+				lines.append([0.5 + cos(an) * 0.28, 0.5 + sin(an) * 0.28, 0.5 + cos(an) * 0.42, 0.5 + sin(an) * 0.42])
+		"planet":
+			circles = [[0.5, 0.5, 0.24, false]]
+			lines = [[0.06, 0.68, 0.94, 0.32]]
+		"station":
+			circles = [[0.5, 0.5, 0.3, false], [0.5, 0.5, 0.08, true]]
+			lines = [[0.5, 0.06, 0.5, 0.94], [0.06, 0.5, 0.94, 0.5]]
+		"shield":
+			lines = [[0.5, 0.08, 0.86, 0.24], [0.86, 0.24, 0.8, 0.6], [0.8, 0.6, 0.5, 0.92], [0.5, 0.92, 0.2, 0.6], [0.2, 0.6, 0.14, 0.24], [0.14, 0.24, 0.5, 0.08]]
+		"galaxy":
+			for k in 2:
+				var off := PI * k
+				var prev := Vector2(0.5, 0.5)
+				for i in range(1, 12):
+					var t := i / 11.0
+					var an := off + t * 4.2
+					var pt := Vector2(0.5 + cos(an) * t * 0.44, 0.5 + sin(an) * t * 0.36)
+					lines.append([prev.x, prev.y, pt.x, pt.y])
+					prev = pt
+			circles = [[0.5, 0.5, 0.08, true]]
+	var wpx := maxf(1.6, sz * 0.085)
+	for y in sz:
+		for x in sz:
+			var p := Vector2((x + 0.5) / sz, (y + 0.5) / sz)
+			var d := 9.0
+			for l in lines:
+				var a := Vector2(l[0], l[1])
+				var b2 := Vector2(l[2], l[3])
+				var t := clampf((p - a).dot(b2 - a) / maxf((b2 - a).length_squared(), 1e-6), 0.0, 1.0)
+				d = minf(d, (p - (a + (b2 - a) * t)).length() * sz)
+			for c in circles:
+				var dc: float = (p - Vector2(c[0], c[1])).length() * sz
+				d = minf(d, maxf(dc - c[2] * sz, 0.0) if c[3] else absf(dc - c[2] * sz))
+			var al := clampf(wpx * 0.5 + 0.5 - d, 0.0, 1.0)
+			if al > 0.0:
+				img.set_pixel(x, y, Color(col.r, col.g, col.b, al))
+	var tex := ImageTexture.create_from_image(img)
+	_picto[key] = tex
+	return tex
+
+
+static var _glow_tex: Texture2D
+
+
+## A soft round glow (white, alpha falling off from the centre), tinted when drawn: stars on the map.
+static func glow_texture() -> Texture2D:
+	if _glow_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
+				var a := pow(clampf(1.0 - d, 0.0, 1.0), 2.2)
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+		_glow_tex = ImageTexture.create_from_image(img)
+	return _glow_tex
+
+
+## A hexagon badge (dark glass, coloured rim, a pictogram inside) drawn on a canvas: economy marks on the map.
+static func draw_hex_badge(ci: CanvasItem, c: Vector2, r: float, col: Color, kind: String) -> void:
+	var pts := PackedVector2Array()
+	for k in 6:
+		var an := PI / 6.0 + k * TAU / 6.0
+		pts.append(c + Vector2(cos(an), sin(an)) * r)
+	ci.draw_colored_polygon(pts, Color(col.r * 0.25, col.g * 0.2, col.b * 0.15, 0.92))
+	pts.append(pts[0])
+	ci.draw_polyline(pts, col, maxf(1.5, r * 0.14), true)
+	var isz := int(r * 1.15)
+	ci.draw_texture_rect(pictogram(kind, isz, col.lightened(0.25)), Rect2(c - Vector2(isz, isz) * 0.5, Vector2(isz, isz)), false)
 
 
 static func label(text: String, size: int = 22, color: Color = TEXT) -> Label:

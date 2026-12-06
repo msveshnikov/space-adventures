@@ -128,6 +128,10 @@ func _ready() -> void:
 	content = UiKit.vbox(6)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(content)
+	# 0.2.39: a strip pinned under the scrolling content (the market's hold gauge and Buy / Sell)
+	footer = UiKit.hbox(10)
+	footer.visible = false
+	cv.add_child(footer)
 	Game.money_changed.connect(_refresh_header)
 	Game.cargo_changed.connect(_refresh_header)
 	Game.message.connect(func(text: String, kind: String):
@@ -403,10 +407,11 @@ func focus_default() -> void:
 		b.grab_focus()
 
 
-## Focusable controls of the tab content in reading order, without the rows being thrown away by a rebuild.
+## Focusable controls of the tab content (and the pinned footer) in reading order, without the rows being thrown
+## away by a rebuild.
 func _content_focusables() -> Array:
 	var out: Array = []
-	for c in content.get_children():
+	for c in content.get_children() + footer.get_children():
 		if c.is_queued_for_deletion():
 			continue
 		if c is Control and (c as Control).focus_mode == Control.FOCUS_ALL:
@@ -421,14 +426,24 @@ func show_tab(t: String) -> void:
 	# a button in the content (Buy, +1, Take...) rebuilds the tab: the gamepad focus returns to the same place
 	var fo := get_viewport().gui_get_focus_owner()
 	var fi := -1
-	if fo and content.is_ancestor_of(fo):
+	if fo and (content.is_ancestor_of(fo) or footer.is_ancestor_of(fo)):
 		fi = _content_focusables().find(fo)
 	tab = t
 	var tt := _tutor_tab() if not bool(Game.state.get("tutorial_done", false)) else ""
 	for k in _tabs:
-		(_tabs[k] as Button).add_theme_color_override("font_color", UiKit.ORANGE if k == t else (UiKit.GREEN if k == tt else UiKit.TEXT))
+		var tb := _tabs[k] as Button
+		tb.add_theme_color_override("font_color", Color(1, 0.9, 0.75) if k == t else (UiKit.GREEN if k == tt else UiKit.TEXT))
+		# the open tab is lit orange, as in the concept
+		if k == t:
+			tb.add_theme_stylebox_override("normal", UiKit.glow_style(Color(0.35, 0.15, 0.02, 0.95), UiKit.ORANGE, 2, 6, 0.4))
+		else:
+			tb.remove_theme_stylebox_override("normal")
 	for c in content.get_children():
 		c.queue_free()
+	for c in footer.get_children():
+		c.queue_free()
+	footer.visible = false
+	_f_total = null
 	match t:
 		"market": _market()
 		"shipyard": _shipyard()
@@ -483,43 +498,339 @@ func _small(text: String, cb: Callable, enabled := true) -> Button:
 
 
 # ------------------------------------------------------------------ market
+## 0.2.39: the market after concept/ui/market.png: category chips, one row per good (icon, buy and sell price, the
+## price against the galaxy norm, a quantity slider with - and +), the selected row lit orange; pinned below: the hold
+## gauge, the deal (tonnes, cost / takings) and big BUY / SELL buttons for the selected good.
+var _m_cat := "all"
+var _m_sel := ""
+var _m_qty: Dictionary = {}
+var _m_rows: Dictionary = {}      # good id -> [PanelContainer, HSlider, Label]
+var footer: HBoxContainer
+var _f_total: Label
+var _f_cost: Label
+var _f_buy: Button
+var _f_sell: Button
+
+const CATS := [["all", "Все товары", "All goods"], ["ore", "Руды", "Ores"], ["industrial", "Промышленные", "Industrial"],
+	["tech", "Техника", "Tech"], ["bio", "Медицина", "Medical"], ["contraband", "Оружие", "Weapons"]]
+static var _goods_icons: Dictionary = {}
+
+
+static func good_icon(id: String) -> Texture2D:
+	if not _goods_icons.has(id):
+		var path := "res://assets/ui/goods/%s.png" % id
+		_goods_icons[id] = load(path) if ResourceLoader.exists(path) else null
+	return _goods_icons[id]
+
+
+func _max_buy(sid: int, id: String) -> int:
+	if Game.is_illegal(sid, id):
+		return 0
+	return maxi(0, mini(mini(Game.stock(sid, id), Game.cargo_free()), int(Game.state["cash"]) / maxi(Game.buy_price(sid, id), 1)))
+
+
 func _market() -> void:
 	var ru := Game.lang() == "ru"
-	content.add_child(UiKit.label(Game.t("market") + " — " + str(Game.system_brief(int(Game.state["system"])).get("economy_ru" if ru else "economy", "")), 26, UiKit.ORANGE))
-	var w := [180, 92, 96, 70, 62, 270]
-	content.add_child(_row(["Товар" if ru else "Good", "Купить" if ru else "Buy", "Продать" if ru else "Sell", "Склад" if ru else "Stock",
-		"Трюм" if ru else "Hold", ""], w, [UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM]))
 	var sid := int(Game.state["system"])
+	_m_rows.clear()
+	var head := UiKit.hbox(14)
+	var title := UiKit.label("ТОВАРНЫЙ РЫНОК" if ru else "COMMODITY MARKET", 30, UiKit.TEXT)
+	head.add_child(title)
+	var eco := UiKit.label(str(Game.system_brief(sid).get("economy_ru" if ru else "economy", "")), 20, UiKit.ORANGE)
+	eco.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(eco)
+	content.add_child(head)
+	# category chips (only those with goods; weapons only where they are sold or carried)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", UiKit.px(8))
+	chips.add_theme_constant_override("v_separation", UiKit.px(6))
+	var cats_here := {"all": true}
 	for g in Game.economy.get("goods", []):
-		var id := str(g["id"])
-		var illegal := Game.is_illegal(sid, id)
-		var bp := Game.buy_price(sid, id)
-		var sp := Game.sell_price(sid, id)
-		var base := float(g["base"])
-		var trend := "+" if Game.price(sid, id) > base * 1.1 else ("-" if Game.price(sid, id) < base * 0.9 else "=")
-		var tcol := UiKit.RED if trend == "+" else (UiKit.GREEN if trend == "-" else UiKit.DIM)
-		var have := int(Game.state["cargo"].get(id, 0))
-		var btns := UiKit.hbox(4)
-		btns.add_child(_small("+1", func(): Game.buy(id, 1), not illegal))
-		btns.add_child(_small("+10", func(): Game.buy(id, 10), not illegal))
-		btns.add_child(_small("−1", func(): Game.sell(id, 1), have > 0))
-		btns.add_child(_small(Game.t("all"), func(): Game.sell(id, have), have > 0))
-		var name := Game.name_of(g) + ("  (!)" if illegal else "")
-		var ev := Game.event_price_mult(sid, id)
-		if ev > 1.0:
-			name += "  ▲"
-		elif ev < 1.0:
-			name += "  ▼"
-		var row := _row([name, str(bp) if not illegal else "—", str(sp) if not illegal else str(Game.black_price(sid, id)), str(Game.stock(sid, id)), str(have), btns], w,
-			[UiKit.RED if illegal else (UiKit.GREEN if ev != 1.0 else UiKit.TEXT), tcol, UiKit.ORANGE if illegal else tcol, UiKit.DIM, UiKit.TEAL if have > 0 else UiKit.DIM])
-		content.add_child(row)
-	content.add_child(_note(("Красная цена — выше обычной, зелёная — ниже. ▲▼ — новости: дефицит или затоваривание." if ru else
-		"Red price - above normal, green - below. ▲▼ - news: a shortage or a glut."), 16, UiKit.DIM))
+		cats_here[str(g.get("category", ""))] = true
+	for c in CATS:
+		if not cats_here.has(c[0]):
+			continue
+		var on: bool = _m_cat == c[0]
+		var key: String = c[0]
+		var b := UiKit.button(c[1] if ru else c[2], func():
+			_m_cat = key
+			show_tab("market"), 18)
+		b.custom_minimum_size = Vector2(UiKit.px(96), UiKit.px(40))
+		if on:
+			b.add_theme_stylebox_override("normal", UiKit.glow_style(Color(0.35, 0.15, 0.02, 0.95), UiKit.ORANGE, 2, 6, 0.4))
+			b.add_theme_color_override("font_color", Color(1, 0.9, 0.75))
+		chips.add_child(b)
+	content.add_child(chips)
+	# the table
+	var w := [214, 86, 86, 96, 236]
+	var hdr := _row(["   " + ("Товар" if ru else "Goods"), "Купить" if ru else "Buy", "Продать" if ru else "Sell",
+		"К норме" if ru else "Trend", "Количество, т" if ru else "Quantity, t"], w, [UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM, UiKit.DIM])
+	for i in range(1, hdr.get_child_count()):
+		(hdr.get_child(i) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for l in hdr.get_children():
+		(l as Label).add_theme_font_size_override("font_size", UiKit.px(16))
+	content.add_child(hdr)
+	var ids: Array = []
+	for g in Game.economy.get("goods", []):
+		if _m_cat == "all" or str(g.get("category", "")) == _m_cat:
+			ids.append(str(g["id"]))
+	if _m_sel == "" or not ids.has(_m_sel):
+		_m_sel = ""
+		for id in ids:   # select a good in the hold first (selling is the usual reason to dock), else the first one
+			if int(Game.state["cargo"].get(id, 0)) > 0:
+				_m_sel = id
+				break
+		if _m_sel == "" and not ids.is_empty():
+			_m_sel = ids[0]
+	for g in Game.economy.get("goods", []):
+		if ids.has(str(g["id"])):
+			content.add_child(_market_row(g, sid, w, ru))
+	content.add_child(_note(("Цена к норме галактики: ▼ зелёная — дешевле обычного (выгодно купить), ▲ красная — дороже (выгодно продать). "
+		+ "Новости (дефицит, затоваривание) — значок у названия." if ru else
+		"Price against the galaxy norm: green ▼ - cheaper than usual (good to buy), red ▲ - dearer (good to sell). "
+		+ "News (a shortage, a glut) - a mark by the name."), 15, UiKit.DIM))
 	if Game.contraband_t(sid) > 0 or _has_banned(sid):
 		content.add_child(_note(("(!) — запрещено в этой системе: купить нельзя, а продать можно только на чёрном рынке — оранжевая цена, в 1,4 раза выше. "
 			+ "Полицейский патруль сканирует трюм в полёте, таможня — часть кораблей при стыковке: контрабанду конфискуют и штрафуют на половину её цены.") if ru else
 			("(!) - banned in this system: you can't buy it, and it sells only on the black market - the orange price, 1.4 times higher. "
-			+ "Police patrols scan holds in flight and customs check some ships at docking: contraband is confiscated with a fine of half its value."), 16, UiKit.ORANGE))
+			+ "Police patrols scan holds in flight and customs check some ships at docking: contraband is confiscated with a fine of half its value."), 15, UiKit.ORANGE))
+	_market_footer(sid, ru)
+	_m_restyle()
+	_m_show_sel()
+
+
+## Scrolls the chosen good's row into view (it may be lower down, e.g. the machines in the hold on a phone).
+func _m_show_sel() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _sc != null and _m_rows.has(_m_sel) and is_instance_valid(_m_rows[_m_sel][0]):
+		_sc.ensure_control_visible(_m_rows[_m_sel][0])
+
+
+func _market_row(g: Dictionary, sid: int, w: Array, ru: bool) -> Control:
+	var id := str(g["id"])
+	var illegal := Game.is_illegal(sid, id)
+	var have := int(Game.state["cargo"].get(id, 0))
+	var mx := maxi(_max_buy(sid, id), have)
+	if not _m_qty.has(id):
+		_m_qty[id] = have if have > 0 else mini(10, mx)
+	_m_qty[id] = clampi(int(_m_qty[id]), 0, mx)
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_STOP
+	var h := UiKit.hbox(8)
+	pc.add_child(h)
+	# icon + name + stock / hold line
+	var nm := UiKit.hbox(8)
+	nm.custom_minimum_size.x = UiKit.px(w[0])
+	var ic := TextureRect.new()
+	ic.texture = good_icon(id)
+	ic.custom_minimum_size = Vector2(UiKit.px(44), UiKit.px(44))
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	nm.add_child(ic)
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", 0)
+	nv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var name := Game.name_of(g) + ("  (!)" if illegal else "")
+	var ev := Game.event_price_mult(sid, id)
+	if ev > 1.0:
+		name += "  ▲"
+	elif ev < 1.0:
+		name += "  ▼"
+	var nl := UiKit.label(name, 20, UiKit.RED if illegal else (UiKit.GREEN if ev != 1.0 else UiKit.TEXT))
+	nl.clip_text = true
+	nl.custom_minimum_size.x = UiKit.px(w[0] - 56)
+	nv.add_child(nl)
+	var hold_txt := ""
+	if have > 0:
+		hold_txt = ("   в трюме %d" if ru else "   hold %d") % have
+	var sub := UiKit.label(("склад %d" if ru else "stock %d") % Game.stock(sid, id) + hold_txt, 14,
+		UiKit.TEAL if have > 0 else UiKit.DIM)
+	nv.add_child(sub)
+	nm.add_child(nv)
+	h.add_child(nm)
+	var bp := Game.buy_price(sid, id)
+	var spv := Game.black_price(sid, id) if illegal else Game.sell_price(sid, id)
+	for v in [["—" if illegal else _num(bp), UiKit.TEXT, w[1]], [_num(spv), UiKit.ORANGE if illegal else UiKit.TEXT, w[2]]]:
+		var l := UiKit.label(v[0], 22, v[1])
+		l.custom_minimum_size.x = UiKit.px(v[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.add_child(l)
+	var pct := int(round((Game.price(sid, id) / maxf(float(g["base"]), 1.0) - 1.0) * 100.0))
+	var tr := UiKit.label(("▲ +%d%%" % pct) if pct > 0 else (("▼ %d%%" % pct) if pct < 0 else "= 0%"), 20,
+		UiKit.RED if pct >= 8 else (UiKit.GREEN if pct <= -8 else UiKit.DIM))
+	tr.custom_minimum_size.x = UiKit.px(w[3])
+	tr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_child(tr)
+	# quantity: - [slider] + [n]
+	var q := UiKit.hbox(4)
+	q.custom_minimum_size.x = UiKit.px(w[4])
+	var minus := _qty_btn("minus", func(): _set_qty(id, int(_m_qty[id]) - 1))
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = maxi(mx, 1)
+	sl.step = 1
+	sl.value = int(_m_qty[id])
+	sl.editable = mx > 0
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.custom_minimum_size = Vector2(UiKit.px(90), UiKit.px(30))
+	sl.focus_mode = Control.FOCUS_ALL
+	sl.value_changed.connect(func(v: float): _set_qty(id, int(v), false))
+	var plus := _qty_btn("plus", func(): _set_qty(id, int(_m_qty[id]) + 1))
+	plus.set_meta("qty_plus", id)
+	var ql := UiKit.label(str(_m_qty[id]), 20, UiKit.TEXT)
+	ql.custom_minimum_size = Vector2(UiKit.px(46), 0)
+	ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var qp := PanelContainer.new()
+	var qs := UiKit.panel_style(Color(0, 0.03, 0.05, 0.8), UiKit.TEAL_DIM, 1, 3)
+	qs.content_margin_left = 4
+	qs.content_margin_right = 4
+	qs.content_margin_top = 2
+	qs.content_margin_bottom = 2
+	qp.add_theme_stylebox_override("panel", qs)
+	qp.add_child(ql)
+	for c in [minus, sl, plus, qp]:
+		q.add_child(c)
+	minus.disabled = mx <= 0
+	plus.disabled = mx <= 0
+	h.add_child(q)
+	pc.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_select_good(id))
+	for c in [minus, sl, plus]:
+		(c as Control).focus_entered.connect(func(): _select_good(id))
+	_m_rows[id] = [pc, sl, ql]
+	return pc
+
+
+func _qty_btn(kind: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.icon = UiKit.pictogram(kind, UiKit.px(18), UiKit.TEAL)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(UiKit.px(38), UiKit.px(38))
+	b.focus_mode = Control.FOCUS_ALL
+	b.pressed.connect(func():
+		Sfx.play("ui_click")
+		cb.call())
+	return b
+
+
+func _select_good(id: String) -> void:
+	if _m_sel == id:
+		return
+	_m_sel = id
+	_m_restyle()
+	_market_footer_refresh()
+
+
+func _set_qty(id: String, v: int, move_slider := true) -> void:
+	if not _m_rows.has(id):
+		return
+	var sl: HSlider = _m_rows[id][1]
+	v = clampi(v, 0, int(sl.max_value) if sl.editable else 0)
+	_m_qty[id] = v
+	(_m_rows[id][2] as Label).text = str(v)
+	if move_slider and int(sl.value) != v:
+		sl.set_value_no_signal(v)
+	_m_sel = id
+	_m_restyle()
+	_market_footer_refresh()
+
+
+func _m_restyle() -> void:
+	for id in _m_rows:
+		var pc: PanelContainer = _m_rows[id][0]
+		var on: bool = id == _m_sel
+		var st := UiKit.glow_style(Color(0.16, 0.08, 0.02, 0.9), UiKit.ORANGE, 2, 6, 0.45) if on else \
+			UiKit.panel_style(Color(0.02, 0.08, 0.11, 0.55), Color(UiKit.TEAL, 0.22), 1, 6)
+		st.content_margin_top = 4
+		st.content_margin_bottom = 4
+		pc.add_theme_stylebox_override("panel", st)
+
+
+func _market_footer(sid: int, ru: bool) -> void:
+	# the hold gauge
+	var cp := PanelContainer.new()
+	cp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cv := UiKit.vbox(4)
+	cp.add_child(cv)
+	var ch := UiKit.hbox(8)
+	var bi := TextureRect.new()
+	bi.texture = UiKit.pictogram("box", UiKit.px(24), UiKit.TEAL)
+	bi.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	ch.add_child(bi)
+	var ct := UiKit.label("ТРЮМ" if ru else "CARGO HOLD", 18, UiKit.TEXT)
+	ct.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ch.add_child(ct)
+	ch.add_child(UiKit.label("%d / %d %s" % [Game.cargo_used(), int(Game.stat("cargo")), "т" if ru else "t"], 18, UiKit.TEAL))
+	cv.add_child(ch)
+	var gauge := Control.new()
+	gauge.custom_minimum_size = Vector2(UiKit.px(170), UiKit.px(16))
+	gauge.draw.connect(func():
+		UiKit.bar(gauge, Rect2(Vector2.ZERO, gauge.size), float(Game.cargo_used()) / maxf(Game.stat("cargo"), 1.0), UiKit.TEAL, 16))
+	cv.add_child(gauge)
+	footer.add_child(cp)
+	# the deal
+	var tp := PanelContainer.new()
+	tp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tv := UiKit.vbox(0)
+	tp.add_child(tv)
+	_f_total = UiKit.label("", 17, UiKit.TEXT)
+	_f_total.clip_text = true
+	tv.add_child(_f_total)
+	_f_cost = UiKit.label("", 15, UiKit.DIM)
+	_f_cost.clip_text = true
+	tv.add_child(_f_cost)
+	footer.add_child(tp)
+	_f_buy = UiKit.big_button("КУПИТЬ" if ru else "BUY", func(): _trade(true), UiKit.TEAL, "cart", 24)
+	_f_sell = UiKit.big_button("ПРОДАТЬ" if ru else "SELL", func(): _trade(false), UiKit.ORANGE, "coins", 24)
+	for b in [_f_buy, _f_sell]:
+		b.custom_minimum_size.x = UiKit.px(150)
+		footer.add_child(b)
+	footer.visible = true
+	_market_footer_refresh()
+
+
+func _market_footer_refresh() -> void:
+	if _f_total == null or not is_instance_valid(_f_total) or _m_sel == "":
+		return
+	var ru := Game.lang() == "ru"
+	var sid := int(Game.state["system"])
+	var id := _m_sel
+	var q := int(_m_qty.get(id, 0))
+	var have := int(Game.state["cargo"].get(id, 0))
+	var illegal := Game.is_illegal(sid, id)
+	var nb := mini(q, _max_buy(sid, id))
+	var ns := mini(q, have)
+	var unit_s := Game.black_price(sid, id) if illegal else Game.sell_price(sid, id)
+	var g := {}
+	for e in Game.economy.get("goods", []):
+		if str(e["id"]) == id:
+			g = e
+	_f_total.text = "%s · %d %s" % [Game.name_of(g), q, "т" if ru else "t"]
+	_f_total.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	_f_cost.text = ("купить −%s
+продать +%s" if ru else "buy −%s
+sell +%s") % [UiKit.money(nb * Game.buy_price(sid, id)), UiKit.money(ns * unit_s)]
+	_f_buy.disabled = nb <= 0
+	_f_sell.disabled = ns <= 0
+	_f_buy.text = ("КУПИТЬ %d" if ru else "BUY %d") % nb if nb > 0 else ("КУПИТЬ" if ru else "BUY")
+	_f_sell.text = ("ПРОДАТЬ %d" if ru else "SELL %d") % ns if ns > 0 else ("ПРОДАТЬ" if ru else "SELL")
+
+
+func _trade(buying: bool) -> void:
+	var id := _m_sel
+	if id == "":
+		return
+	var q := int(_m_qty.get(id, 0))
+	if buying:
+		Game.buy(id, q)
+	else:
+		Game.sell(id, mini(q, int(Game.state["cargo"].get(id, 0))))
+	Game.rumble(0.25, 0.06)
+	_m_qty.erase(id)   # the next default: what is left in the hold, or 10
+	show_tab("market")
 
 
 func _has_banned(sid: int) -> bool:

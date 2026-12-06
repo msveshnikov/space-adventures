@@ -68,8 +68,8 @@
   },
   {
    "id": "sell",
-   "ru": "Ты в Кордите. Долети до Глубинного завода, пристыкуйся и продай машины: «Рынок» → «Всё» в строке «Машины» — здесь они в цене.",
-   "en": "Welcome to Kordit. Dock at Kordit Deep Works and sell the machinery: Market, then «All» in the Machinery row - they pay well here.",
+   "ru": "Ты в Кордите. Долети до Глубинного завода, пристыкуйся и продай машины: «Рынок», выбери строку «Машины» (ползунок уже на всё, что в трюме) и жми «Продать» — здесь они в цене.",
+   "en": "Welcome to Kordit. Dock at Kordit Deep Works and sell the machinery: Market, pick the Machinery row (the slider is already on all you carry) and press «Sell» - they pay well here.",
    "done": "sold:machinery",
    "system": 1,
    "marker": "station_approach_0",
@@ -81,11 +81,11 @@
   {
    "id": "buy",
    "system": 1,
-   "ru": "Есть первая прибыль! Пустым не летают: шахты продают руду дёшево — зелёная цена. Купи титана («+10»), в Гелиосе за него дают почти вдвое больше.",
-   "en": "First profit! Never fly empty: mines sell ore cheap - the green price. Buy titanium («+10»); Helios pays almost twice as much for it.",
+   "ru": "Есть первая прибыль! Пустым не летают: шахты продают руду дёшево — зелёная ▼ в колонке «К норме». Выбери «Титан», выставь ползунком тонны и жми «Купить»: в Гелиосе за него дают почти вдвое больше.",
+   "en": "First profit! Never fly empty: mines sell ore cheap - the green ▼ in the «Trend» column. Pick Titanium, set the tons with the slider and press «Buy»: Helios pays almost twice as much for it.",
    "done": "cargo_bought",
-   "hint_ru": "Зелёная цена — ниже обычной (выгодно купить), красная — выше (выгодно продать)",
-   "hint_en": "Green price - below normal (good to buy), red - above (good to sell)"
+   "hint_ru": "Зелёная ▼ — дешевле обычного (выгодно купить), красная ▲ — дороже (выгодно продать)",
+   "hint_en": "Green ▼ - cheaper than usual (good to buy), red ▲ - dearer (good to sell)"
   },
   {
    "id": "fuel",

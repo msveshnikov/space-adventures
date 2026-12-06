@@ -118,10 +118,10 @@ static func settings(on_back: Callable) -> Control:
 		left.add_child(h)
 		if first == null:
 			first = s
-	for k in (["invert_y", "aim_assist", "third_person"] if Game.is_tv else ["invert_y", "gyro", "aim_assist", "third_person"]):
+	for k in (["invert_y", "aim_assist", "third_person", "vibration"] if Game.is_tv else ["invert_y", "gyro", "aim_assist", "third_person", "vibration"]):
 		var cb := CheckButton.new()
-		cb.text = Game.t({"invert_y": "invert", "gyro": "gyro", "aim_assist": "aim_assist", "third_person": "third_person"}[k])
-		cb.button_pressed = bool(Game.settings.get(k, false))
+		cb.text = Game.t({"invert_y": "invert", "gyro": "gyro", "aim_assist": "aim_assist", "third_person": "third_person", "vibration": "vibration"}[k])
+		cb.button_pressed = bool(Game.settings.get(k, k == "vibration"))
 		cb.add_theme_font_size_override("font_size", UiKit.px(20))
 		var key2: String = k
 		cb.toggled.connect(func(on: bool): Game.settings[key2] = on)

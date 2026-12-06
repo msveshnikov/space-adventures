@@ -12,6 +12,7 @@ const ECON_COL := {"mining": Color(0.91, 0.55, 0.2), "industrial": Color(0.35, 0
 	"hightech": Color(0.78, 0.47, 1.0)}
 const STAR_COL := {"yellow": Color(1, 0.9, 0.67), "red": Color(1, 0.55, 0.39), "blue": Color(0.67, 0.78, 1), "white": Color(0.94, 0.96, 1)}
 const SEC_COL := [Color(0.24, 0.78, 1.0), Color(1.0, 0.75, 0.24), Color(1.0, 0.27, 0.24)]
+const ECON_ICON := {"mining": "pick", "industrial": "factory", "agricultural": "leaf", "hightech": "chip"}
 
 var selected := -1
 var canvas: Control
@@ -62,17 +63,44 @@ func _ready() -> void:
 	canvas.gui_input.connect(_on_input)
 	canvas.clip_contents = true
 	root.add_child(canvas)
-	var zb := UiKit.hbox(6)
-	zb.position = Vector2(8, 8)
-	for z in [["+", 1.4], ["−", 1.0 / 1.4]]:
-		var b := UiKit.button(z[0], func(): _zoom_by(z[1], canvas.size * 0.5), 24, 48)
+	# 0.2.39 (concept/ui/galaxy_map.png): the title tab top left, the zoom column bottom left above the legend
+	var tp := PanelContainer.new()
+	tp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.3, 0.13, 0.02, 0.95), UiKit.ORANGE, 2, 8, 0.45))
+	tp.position = Vector2(10, 10)
+	tp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var th := UiKit.hbox(10)
+	var ti := TextureRect.new()
+	ti.texture = UiKit.pictogram("galaxy", UiKit.px(28), Color(1, 0.8, 0.55))
+	ti.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	th.add_child(ti)
+	th.add_child(UiKit.label("КАРТА ГАЛАКТИКИ" if Game.lang() == "ru" else "GALAXY MAP", 24, Color(1, 0.88, 0.7)))
+	tp.add_child(th)
+	canvas.add_child(tp)
+	var zb := UiKit.vbox(6)
+	zb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	zb.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	zb.offset_left = 10
+	zb.offset_bottom = -UiKit.px(62)
+	for z in [["plus", 1.4], ["minus", 1.0 / 1.4], ["target", 0.0]]:
+		var f: float = z[1]
+		var b := Button.new()
+		b.icon = UiKit.pictogram(z[0], UiKit.px(24), UiKit.TEAL)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(UiKit.px(48), UiKit.px(48))
+		b.focus_mode = Control.FOCUS_ALL
+		b.tooltip_text = ("Вся галактика" if Game.lang() == "ru" else "Whole galaxy") if f == 0.0 else ""
+		b.pressed.connect(func():
+			Sfx.play("ui_click")
+			if f == 0.0:
+				_zoom = 1.0
+				_center = _mid()
+				canvas.queue_redraw()
+			else:
+				_zoom_by(f, canvas.size * 0.5))
 		zb.add_child(b)
-	zb.add_child(UiKit.button("Вся галактика" if Game.lang() == "ru" else "Whole galaxy", func():
-		_zoom = 1.0
-		_center = _mid()
-		canvas.queue_redraw(), 18))
 	canvas.add_child(zb)
 	var side := UiKit.panel()
+	side.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.07, 0.11, 0.9), UiKit.TEAL, 2, 10, 0.25))
 	side.custom_minimum_size = Vector2(UiKit.px(340), 0)
 	root.add_child(side)
 	var sv := UiKit.vbox(6)
@@ -368,29 +396,52 @@ func _draw_map() -> void:
 	var news := {}
 	for e in Game.news():
 		news[int(e["sys"])] = (news.get(int(e["sys"]), []) as Array) + [str(e["kind"])]
-	# jump range
+	# jump range: a faint disc in a dashed teal ring (0.2.39, as in the concept)
 	var cp := _p(by[cur])
-	canvas.draw_arc(cp, rng * _scale, 0, TAU, 64, Color(UiKit.ORANGE, 0.8), 2.0)
+	var rr := rng * _scale
+	canvas.draw_circle(cp, rr, Color(UiKit.TEAL, 0.05))
+	var dash := int(clampf(rr / 6.0, 24.0, 120.0))
+	for k in dash:
+		var a0 := k * TAU / dash
+		canvas.draw_arc(cp, rr, a0, a0 + TAU / dash * 0.55, 4, Color(UiKit.TEAL, 0.75), 2.0, true)
+	# lanes: a wide faint glow under a thin bright line; the ones within range brighter
 	for l in Game.galaxy["lanes"]:
 		var a: Dictionary = by[int(l[0])]
 		var b: Dictionary = by[int(l[1])]
 		var d := float(l[2])
-		var col := Color(UiKit.TEAL, 0.55) if d <= rng else Color(UiKit.TEAL, 0.15)
-		canvas.draw_line(_p(a), _p(b), col, 2.0 if d <= rng else 1.0)
+		var ok := d <= rng
+		canvas.draw_line(_p(a), _p(b), Color(UiKit.TEAL, 0.12 if ok else 0.05), 6.0 if ok else 4.0, true)
+		canvas.draw_line(_p(a), _p(b), Color(0.6, 0.95, 1.0, 0.75) if ok else Color(UiKit.TEAL, 0.22), 1.6 if ok else 1.0, true)
+	var glow := UiKit.glow_texture()
+	var fs := UiKit.px(17)
+	var plate := UiKit.panel_style(Color(0.01, 0.04, 0.07, 0.78), Color(UiKit.TEAL, 0.28), 1, 4)
+	var plate_cur := UiKit.panel_style(Color(0.08, 0.05, 0.01, 0.85), Color(1.0, 0.8, 0.3, 0.8), 1, 4)
+	var plates: Array = []   # name plates go on top of every star and lane, the current and selected ones last
 	for s in Game.galaxy["systems"]:
 		var id := int(s["id"])
 		var p := _p(s)
+		var stc: Color = STAR_COL.get(str(s["star"]), Color.WHITE)
+		# the star: a soft halo in its colour, a bright core
+		canvas.draw_texture_rect(glow, Rect2(p - Vector2(22, 22), Vector2(44, 44)), false, Color(stc, 0.85))
+		canvas.draw_circle(p, 6.5, stc)
+		canvas.draw_circle(p, 3.2, Color(1, 1, 1, 0.95))
 		var sc: Color = SEC_COL[int(s["security"])]
-		canvas.draw_circle(p, 16, Color(sc, 0.12))
-		canvas.draw_circle(p, 7, STAR_COL.get(str(s["star"]), Color.WHITE))
-		canvas.draw_rect(Rect2(p + Vector2(10, -16), Vector2(10, 10)), ECON_COL.get(str(s["economy"]), Color.WHITE))
+		if int(s["security"]) > 0:
+			canvas.draw_arc(p, 10, 0, TAU, 20, Color(sc, 0.45), 1.2, true)
+		UiKit.draw_hex_badge(canvas, p + Vector2(20, -20), 11.0 * UiKit.scale(), ECON_COL.get(str(s["economy"]), Color.WHITE), ECON_ICON.get(str(s["economy"]), "star"))
 		var name := Game.name_of(s)
 		var visited: bool = Game.state["visited"].has(id)
-		canvas.draw_string(UiKit.bold(), p + Vector2(24, -4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18), UiKit.TEXT if visited else UiKit.DIM)
+		plates.append([id, name, p, visited])
 		if id == cur:
-			canvas.draw_arc(p, 14, 0, TAU, 24, UiKit.GREEN, 2.5)
+			# you are here: a gold double ring and a chevron above
+			var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+			canvas.draw_texture_rect(glow, Rect2(p - Vector2(34, 34), Vector2(68, 68)), false, Color(1.0, 0.75, 0.3, 0.55 + 0.25 * k))
+			canvas.draw_arc(p, 13, 0, TAU, 28, Color(1.0, 0.8, 0.35), 2.5, true)
+			var ch := p + Vector2(0, -24)
+			canvas.draw_colored_polygon(PackedVector2Array([ch + Vector2(-8, -9), ch + Vector2(8, -9), ch + Vector2(0, 2)]), Color(1.0, 0.75, 0.3))
 		if id == selected:
-			canvas.draw_arc(p, 20, 0, TAU, 24, UiKit.ORANGE, 3.0)
+			canvas.draw_arc(p, 19, 0, TAU, 32, Color(UiKit.ORANGE, 0.35), 7.0, true)
+			canvas.draw_arc(p, 19, 0, TAU, 32, UiKit.ORANGE, 2.5, true)
 		if jobs.has(id):
 			var jc := p + Vector2(-20, -20)
 			canvas.draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -8), jc + Vector2(8, 0), jc + Vector2(0, 8), jc + Vector2(-8, 0)]), Color(1.0, 0.86, 0.3))
@@ -398,7 +449,7 @@ func _draw_map() -> void:
 			canvas.draw_arc(p, 11, 0, TAU, 20, Color(1.0, 0.3, 0.25, 0.5), 1.0)
 		if news.has(id):
 			# news: a green up-arrow (shortage), a teal down-arrow (glut), a red warning triangle (pirates)
-			var nx := p + Vector2(24, 10)
+			var nx := p + Vector2(-26, -18)
 			for kind in news[id]:
 				var col: Color = {"shortage": UiKit.GREEN, "glut": UiKit.TEAL, "pirates": UiKit.RED}.get(kind, UiKit.TEXT)
 				var tri := PackedVector2Array([nx + Vector2(0, -7), nx + Vector2(7, 6), nx + Vector2(-7, 6)]) if kind != "glut" else 					PackedVector2Array([nx + Vector2(0, 7), nx + Vector2(7, -6), nx + Vector2(-7, -6)])
@@ -431,14 +482,43 @@ func _draw_map() -> void:
 			var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
 			canvas.draw_arc(p, 28 + 6 * k, 0, TAU, 32, Color(UiKit.RED, 0.5 + 0.5 * k), 3.0)
 			canvas.draw_string(UiKit.bold(), p + Vector2(-26, 40), "SOS", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18), UiKit.RED)
-	# legend
-	var y := canvas.size.y - 36
-	var x := 20.0
+	plates.sort_custom(func(x, y): return int(x[0] == cur or x[0] == selected) < int(y[0] == cur or y[0] == selected))
+	for pl in plates:
+		var tw := UiKit.bold().get_string_size(pl[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var np: Vector2 = pl[2] + Vector2(14, 8)
+		var on := int(pl[0]) == cur or int(pl[0]) == selected
+		canvas.draw_style_box(plate_cur if on else plate, Rect2(np, Vector2(tw + 16, fs + 8)))
+		canvas.draw_string(UiKit.bold(), np + Vector2(8, fs * 0.95 + 2), pl[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+			Color(1, 0.92, 0.7) if on else (UiKit.TEXT if pl[3] else UiKit.DIM))
+	# legend (economy badges) bottom left, the jump range top right, a frame round it all
+	var ru := Game.lang() == "ru"
+	var lh := float(UiKit.px(44))
+	var lfs := UiKit.px(15)
+	var items: Array = []
+	var lw := 16.0
 	for k in ECON_COL:
-		canvas.draw_rect(Rect2(x, y - 12, 12, 12), ECON_COL[k])
-		var nm: String = {"mining": "добывающая", "industrial": "промышленная", "agricultural": "аграрная", "hightech": "высокотехн."}[k] if Game.lang() == "ru" else str(k)
-		canvas.draw_string(_font, Vector2(x + 18, y), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(16), UiKit.DIM)
-		x += UiKit.px(160)
+		var nm: String = {"mining": "добывающая", "industrial": "промышленная", "agricultural": "аграрная", "hightech": "высокотехн."}[k] if ru else \
+			{"mining": "Mining", "industrial": "Industrial", "agricultural": "Agricultural", "hightech": "High tech"}[k]
+		var w := _font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x
+		items.append([k, nm, w])
+		lw += lh * 0.7 + w + 18.0
+	var lr := Rect2(10, canvas.size.y - lh - 10, lw, lh)
+	canvas.draw_style_box(UiKit.panel_style(Color(0.01, 0.04, 0.07, 0.82), Color(UiKit.TEAL, 0.45), 1, 6), lr)
+	var x := lr.position.x + 12.0
+	for it in items:
+		UiKit.draw_hex_badge(canvas, Vector2(x + lh * 0.3, lr.get_center().y), lh * 0.3, ECON_COL[it[0]], ECON_ICON[it[0]])
+		canvas.draw_string(_font, Vector2(x + lh * 0.7, lr.get_center().y + lfs * 0.35), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, UiKit.TEXT)
+		x += lh * 0.7 + float(it[2]) + 18.0
+	var jt := ("ДАЛЬНОСТЬ ПРЫЖКА  %.1f св. лет" if ru else "JUMP RANGE  %.1f ly") % rng
+	var jw := _font.get_string_size(jt, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x + lh + 24.0
+	var jr := Rect2(canvas.size.x - jw - 10, 10, jw, lh)   # top right, across from the title
+	if jr.position.x > UiKit.px(300):
+		canvas.draw_style_box(UiKit.panel_style(Color(0.01, 0.04, 0.07, 0.82), Color(UiKit.TEAL, 0.45), 1, 6), jr)
+		var jc := Vector2(jr.position.x + lh * 0.5 + 4, jr.get_center().y)
+		for k in 10:
+			canvas.draw_arc(jc, lh * 0.28, k * TAU / 10, k * TAU / 10 + TAU / 20, 3, UiKit.TEAL, 1.5, true)
+		canvas.draw_string(_font, Vector2(jc.x + lh * 0.5, jr.get_center().y + lfs * 0.35), jt, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, UiKit.TEAL)
+	canvas.draw_style_box(UiKit.glow_style(Color(0, 0, 0, 0), Color(UiKit.TEAL, 0.7), 2, 10, 0.0), Rect2(Vector2(1, 1), canvas.size - Vector2(2, 2)))
 
 
 func _fill_info() -> void:
@@ -451,16 +531,39 @@ func _fill_info() -> void:
 	var ru := Game.lang() == "ru"
 	var s := Game.system_brief(selected)
 	var cur := int(Game.state["system"])
-	info.add_child(UiKit.label(Game.name_of(s), 28, UiKit.ORANGE))
+	# 0.2.39: a header with the economy hex badge, then pictogram rows (concept/ui/galaxy_map.png)
+	var econ := str(s.get("economy", ""))
+	var ecol: Color = ECON_COL.get(econ, Color.WHITE)
+	var hd := UiKit.hbox(10)
+	var badge := Control.new()
+	badge.custom_minimum_size = Vector2(UiKit.px(46), UiKit.px(46))
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.draw.connect(func(): UiKit.draw_hex_badge(badge, badge.size * 0.5, badge.size.y * 0.46, ecol, ECON_ICON.get(econ, "star")))
+	hd.add_child(badge)
+	var nv := UiKit.vbox(0)
+	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var nl0 := UiKit.label(Game.name_of(s).to_upper(), 26, UiKit.ORANGE)
+	nl0.add_theme_font_override("font", UiKit.bold())
+	nl0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nv.add_child(nl0)
+	nv.add_child(UiKit.label(str(s.get("economy_ru" if ru else "economy", "")), 16, ecol))
+	hd.add_child(nv)
+	info.add_child(hd)
+	info.add_child(_sep())
 	var d := Game.distance_ly(cur, selected)
 	var sec: String = ["Центр (мирно)", "Окраина", "Дикий космос"][int(s["security"])] if ru else ["Core (safe)", "Frontier", "Wild space"][int(s["security"])]
-	for line in [[Game.t("economy"), str(s.get("economy_ru" if ru else "economy", ""))], [Game.t("security"), sec],
-		[Game.t("distance"), "%.1f %s" % [d, Game.t("ly")]], ["Планет / станций" if ru else "Planets / stations", "%d / %d" % [int(s["planets"]), int(s["stations"])]]]:
-		var h := UiKit.hbox(6)
-		var a := UiKit.label(line[0] + ":", 18, UiKit.DIM)
-		a.custom_minimum_size.x = UiKit.px(130)
+	for line in [["shield", Game.t("security"), sec, SEC_COL[int(s["security"])]],
+		["route", Game.t("distance"), ("%.1f %s" % [d, Game.t("ly")]) if selected != cur else ("вы здесь" if ru else "you are here"), UiKit.GREEN if d <= Game.stat("jump") else UiKit.RED],
+		["planet", "Планет / станций" if ru else "Planets / stations", "%d / %d" % [int(s["planets"]), int(s["stations"])], UiKit.TEXT]]:
+		var h := UiKit.hbox(8)
+		var ic := TextureRect.new()
+		ic.texture = UiKit.pictogram(line[0], UiKit.px(22), Color(UiKit.TEAL, 0.9))
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		h.add_child(ic)
+		var a := UiKit.label(line[1], 17, UiKit.DIM)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(a)
-		h.add_child(UiKit.label(line[1], 18, SEC_COL[int(s["security"])] if line[0] == Game.t("security") else UiKit.TEXT))
+		h.add_child(UiKit.label(line[2], 17, line[3] if selected != cur or line[0] != "route" else UiKit.GREEN))
 		info.add_child(h)
 	if bool(s.get("deep", false)):
 		var dl := UiKit.label("Дальняя система: богатые астероиды, обломки, пиратские асы." if ru else "Far system: rich asteroids, derelicts, pirate aces.", 15, UiKit.ORANGE)
@@ -509,7 +612,8 @@ func _fill_info() -> void:
 			var jl := UiKit.label("◆ " + Contracts.describe(c), 15, Color(1.0, 0.86, 0.3))
 			jl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			info.add_child(jl)
-	info.add_child(UiKit.label(Game.t("last_prices") + ":", 18, UiKit.TEAL))
+	info.add_child(_sep())
+	info.add_child(UiKit.label(Game.t("last_prices").to_upper(), 17, UiKit.TEAL))
 	var kp: Dictionary = Game.state.get("known_prices", {}).get(str(selected), {})
 	if kp.is_empty():
 		var l := UiKit.label(Game.t("no_prices"), 16, UiKit.DIM)
@@ -528,25 +632,47 @@ func _fill_info() -> void:
 				var buy_here := int(here[id][0])
 				col = UiKit.GREEN if sellp > buy_here * 1.25 else (UiKit.RED if sellp < buy_here * 0.9 else UiKit.TEXT)
 			var h2 := UiKit.hbox(6)
-			var a2 := UiKit.label(Game.name_of(g), 16, UiKit.DIM)
-			a2.custom_minimum_size.x = UiKit.px(150)
+			var gi := TextureRect.new()
+			gi.texture = StationUi.good_icon(id)
+			gi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			gi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			gi.custom_minimum_size = Vector2(UiKit.px(26), UiKit.px(26))
+			h2.add_child(gi)
+			var a2 := UiKit.label(Game.name_of(g), 16, UiKit.TEXT)
+			a2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			a2.clip_text = true
 			h2.add_child(a2)
-			h2.add_child(UiKit.label("%d / %d" % [buyp, sellp], 16, col))
+			var bl2 := UiKit.label(str(buyp), 16, UiKit.DIM)
+			bl2.custom_minimum_size.x = UiKit.px(50)
+			bl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			h2.add_child(bl2)
+			var sl2 := UiKit.label(str(sellp), 16, col)
+			sl2.custom_minimum_size.x = UiKit.px(50)
+			sl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			h2.add_child(sl2)
 			info.add_child(h2)
 		info.add_child(UiKit.label(("купить / продать; зелёное — выгодно везти отсюда" if ru else "buy / sell; green = profitable from here"), 14, UiKit.DIM))
 	if selected != cur:
-		var row := UiKit.hbox(8)
-		row.add_child(UiKit.button(Game.t("set_route"), func():
+		var rb := UiKit.big_button(Game.t("set_route"), func():
 			Game.state["jump_target"] = selected
 			canvas.queue_redraw()
-			_fill_info(), 18))
+			_fill_info(), UiKit.TEAL, "route", 18)
+		rb.custom_minimum_size.y = UiKit.px(46)
+		actions.add_child(rb)
 		if in_flight:
-			var jb := UiKit.accent_button(Game.t("jump_to"), func():
+			var jb := UiKit.big_button(Game.t("jump_to"), func():
 				Game.state["jump_target"] = selected
 				closed.emit()
-				World.inst.start_jump(selected), 20)
+				World.inst.start_jump(selected), UiKit.ORANGE, "jump", 22)
 			jb.disabled = d > Game.stat("jump")
-			row.add_child(jb)
-		actions.add_child(row)
+			actions.add_child(jb)
 		if d > Game.stat("jump"):
 			actions.add_child(UiKit.label(Game.t("out_of_range"), 16, UiKit.RED))
+
+
+func _sep() -> Control:
+	var r := ColorRect.new()
+	r.color = Color(UiKit.TEAL, 0.3)
+	r.custom_minimum_size = Vector2(0, 1)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r

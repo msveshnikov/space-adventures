@@ -530,29 +530,36 @@ func _gamepad() -> void:
 	await wait(0.2)
 	var fo := get_viewport().gui_get_focus_owner()
 	check(fo != null and su.is_ancestor_of(fo), "the station screen has a focused button for the D-pad (%s)" % str(fo))
-	# open the market with A on its tab button, then buy with A on a "+1" and keep the focus there
+	# open the market with A on its tab button; A on a row's "+" adds a ton and keeps the focus, A on BUY buys (0.2.39)
 	(su._tabs["market"] as Button).grab_focus()
 	await _pad(JOY_BUTTON_A)
 	await wait(0.2)
 	check(su.tab == "market", "A presses the focused tab button")
 	var plus: Button = null
 	for b in su.content.find_children("*", "Button", true, false):
-		if (b as Button).text == "+1" and not (b as Button).disabled:
+		if (b as Button).has_meta("qty_plus") and not (b as Button).disabled and su._max_buy(int(Game.state["system"]), str(b.get_meta("qty_plus"))) > 0:
 			plus = b
 			break
-	check(plus != null, "a +1 button in the market")
+	check(plus != null, "a + button in the market")
 	if plus:
+		var gid := str(plus.get_meta("qty_plus"))
+		su._set_qty(gid, 0)
 		plus.grab_focus()
-		var used := Game.cargo_used()
 		await _pad(JOY_BUTTON_A)
 		await wait(0.2)
-		check(Game.cargo_used() == used + 1, "A on +1 buys a ton")
+		check(su._m_sel == gid and int(su._m_qty.get(gid, 0)) == 1, "A on + selects the good and sets 1 t (%s %s)" % [su._m_sel, str(su._m_qty.get(gid))])
 		fo = get_viewport().gui_get_focus_owner()
-		check(fo != null and is_instance_valid(fo) and su.content.is_ancestor_of(fo) and (fo as Button).text == "+1",
-			"after the market is rebuilt the focus is back on +1 (%s)" % str(fo))
+		check(fo == plus, "the focus stays on + (%s)" % str(fo))
 		await _pad(JOY_BUTTON_DPAD_RIGHT)
 		fo = get_viewport().gui_get_focus_owner()
-		check(fo != null and su.content.is_ancestor_of(fo) and fo != plus, "D-pad right moves along the row")
+		check(fo != null and su.is_ancestor_of(fo) and fo != plus, "D-pad right moves along the row")
+		var used := Game.cargo_used()
+		su._f_buy.grab_focus()
+		await _pad(JOY_BUTTON_A)
+		await wait(0.2)
+		check(Game.cargo_used() == used + 1, "A on BUY buys the ton (%d -> %d)" % [used, Game.cargo_used()])
+		fo = get_viewport().gui_get_focus_owner()
+		check(fo != null and is_instance_valid(fo) and su.is_ancestor_of(fo), "after the market is rebuilt a button has the focus (%s)" % str(fo))
 		await shot("18a_pad_market")
 	# Y launches
 	await _pad(JOY_BUTTON_Y)
@@ -1593,6 +1600,30 @@ func _run() -> void:
 		w().enter_surface(_port_of(0), false)
 		await wait(0.5)
 		await _ground_hit()
+		get_tree().quit()
+		return
+	if Game.has_arg("--uishots"):
+		# the market and the galaxy map, for working on their look
+		await wait(1.5)
+		Game.state["tutorial_done"] = true
+		Game.state["cargo"]["titanium"] = 6
+		main.station_ui.show_tab("market")
+		await wait(0.5)
+		await shot("50_market")
+		main.station_ui._m_cat = "ore"
+		main.station_ui.show_tab("market")
+		await wait(0.3)
+		await shot("50_market_ores")
+		main.station_ui._m_cat = "all"
+		Game.state["jump_target"] = 1
+		main.open_map(true)
+		await wait(0.8)
+		await shot("51_galaxy_map")
+		main.gmap.selected = int(Game.state["system"])
+		main.gmap._fill_info()
+		main.gmap.canvas.queue_redraw()
+		await wait(0.5)
+		await shot("51b_galaxy_map_here")
 		get_tree().quit()
 		return
 	if Game.has_arg("--landshots"):

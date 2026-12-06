@@ -769,6 +769,7 @@ func tick(dt: float, p: PlayerShip) -> void:
 		if hard > 12.0 and _ground_warn <= 0.0:
 			p.take_damage((hard - 12.0) * 0.8 + 6.0, null, g, true)
 			Game.notify(World.inst._t("ground_hit"), "danger")
+			Game.rumble(1.0, 0.45)
 			_ground_warn = 1.5
 
 
@@ -789,6 +790,8 @@ func _tick_gates(p: PlayerShip, docked: bool) -> void:
 
 
 func touchdown(p: PlayerShip) -> void:
+	# 0.2.39: the wheels hit the concrete: a jolt by the sink rate (a firm landing shakes more)
+	Game.rumble(clampf(0.35 + absf(p.velocity.y) / 12.0, 0.35, 1.0), 0.18)
 	p.autopilot = "taxi"
 	p.input_vec = Vector3.ZERO
 	Sfx.play("dock", -10.0, 0.6)

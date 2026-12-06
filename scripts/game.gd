@@ -112,7 +112,7 @@ func stat_for(ship_id: String, key: String) -> float:
 var state: Dictionary = {}
 var settings: Dictionary = {
 	"lang": "", "music": 0.6, "sfx": 0.8, "sensitivity": 1.0, "invert_y": false, "gyro": true,
-	"quality": "auto", "touch": "auto", "aim_assist": true,
+	"quality": "auto", "touch": "auto", "aim_assist": true, "vibration": true,
 }
 var market_offsets: Dictionary = {}   # "sys:good" -> offset (live price shift)
 var play_time := 0.0
@@ -928,7 +928,7 @@ const STR := {
 	"music": ["Музыка", "Music"], "sfx": ["Звуки", "Sound"], "sensitivity": ["Чувствительность", "Sensitivity"],
 	"invert": ["Инверсия по вертикали", "Invert vertical"], "gyro": ["Доводка наклоном (гироскоп)", "Gyro fine aim"],
 	"quality": ["Графика", "Graphics"], "language": ["Язык", "Language"], "touch": ["Экранное управление", "Touch controls"],
-	"aim_assist": ["Помощь в прицеливании", "Aim assist"], "third_person": ["Камера за кораблём (V)", "Camera behind the ship (V)"], "skip_tutorial": ["Пропустить обучение", "Skip tutorial"],
+	"aim_assist": ["Помощь в прицеливании", "Aim assist"], "third_person": ["Камера за кораблём (V)", "Camera behind the ship (V)"], "vibration": ["Вибрация", "Vibration"], "skip_tutorial": ["Пропустить обучение", "Skip tutorial"],
 	"economy": ["Экономика", "Economy"], "security": ["Безопасность", "Security"], "last_prices": ["Последние известные цены", "Last known prices"],
 	"no_prices": ["Цены неизвестны — побывайте там или купите сводку", "Prices unknown - visit or buy a digest"],
 	"distance": ["Расстояние", "Distance"], "ly": ["св. лет", "ly"], "rank_combat": ["Боевой рейтинг", "Combat rank"],
@@ -973,6 +973,17 @@ func _pad_keys(t: String) -> String:
 	if not pad_mode:
 		return t
 	return t.replace("Маршевый ускоритель — J.", "Маршевый ускоритель — X.").replace("Cruise boost: J.", "Cruise boost: X.")
+
+
+## 0.2.39: a jolt felt in the hands: the phone's vibration motor and every connected gamepad (strength 0..1).
+func rumble(strength: float, seconds: float) -> void:
+	if not bool(settings.get("vibration", true)) or has_arg("--autotest"):
+		return
+	strength = clampf(strength, 0.0, 1.0)
+	if OS.get_name() == "Android" or OS.get_name() == "iOS":
+		Input.vibrate_handheld(int(seconds * 1000.0), strength)
+	for d in Input.get_connected_joypads():
+		Input.start_joy_vibration(d, strength * 0.6, strength, seconds)
 
 
 func notify(text: String, kind: String = "info") -> void:
