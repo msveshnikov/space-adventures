@@ -366,19 +366,19 @@ func _text(pos: Vector2, s: String, size: int, col: Color, align := HORIZONTAL_A
 	_cv.draw_string(_font, pos, s, align, w, size, col)
 
 
-func _arrow_or_marker(cam: Camera3D, pos: Vector3, col: Color, label: String, shape: String) -> void:
+func _arrow_or_marker(cam: Camera3D, pos: Vector3, col: Color, label: String, shape: String, small := false) -> void:
 	var vp := draw.size
 	var behind := cam.is_position_behind(pos)
 	var sp := cam.unproject_position(pos)
 	var margin := 40.0
 	var on := not behind and sp.x > margin and sp.x < vp.x - margin and sp.y > margin and sp.y < vp.y * 0.62
 	if on:
-		var s := 12.0
+		var s := 9.0 if small else 12.0
 		if shape == "diamond":
 			draw.draw_polyline(PackedVector2Array([sp + Vector2(0, -s), sp + Vector2(s, 0), sp + Vector2(0, s), sp + Vector2(-s, 0), sp + Vector2(0, -s)]), col, 2.0)
 		else:
 			draw.draw_arc(sp, s, 0, TAU, 20, col, 2.0)
-		_text(sp + Vector2(16, -8), label, 16, col)
+		_text(sp + Vector2(s + 4.0, -8), label, 14 if small else 16, col)
 	else:
 		var c := Vector2(vp.x * 0.5, vp.y * 0.36)
 		var d := (sp - c)
@@ -389,9 +389,16 @@ func _arrow_or_marker(cam: Camera3D, pos: Vector3, col: Color, label: String, sh
 		d = d.normalized()
 		var edge := c + d * minf(vp.x * 0.42, vp.y * 0.3)
 		var a := d.angle()
-		var pts := PackedVector2Array([edge + Vector2.from_angle(a) * 16, edge + Vector2.from_angle(a + 2.5) * 12, edge + Vector2.from_angle(a - 2.5) * 12])
+		var k := 0.75 if small else 1.0
+		var pts := PackedVector2Array([edge + Vector2.from_angle(a) * 16 * k, edge + Vector2.from_angle(a + 2.5) * 12 * k, edge + Vector2.from_angle(a - 2.5) * 12 * k])
 		draw.draw_colored_polygon(pts, col)
-		_text(edge + Vector2(-60, 28), label, 15, col, HORIZONTAL_ALIGNMENT_CENTER, 120)
+		var lr := Rect2(edge + Vector2(-160, 28 * k - 14.0), Vector2(320, 17))   # wide enough for "Глубинный завод Кордит  55.6 км"
+		var tries := 0
+		while tries < 6 and _edge_labels.any(func(o: Rect2): return o.intersects(lr)):
+			lr.position.y += 17.0
+			tries += 1
+		_edge_labels.append(lr)
+		_text(lr.position + Vector2(0, 14.0), label, 13 if small else 15, col, HORIZONTAL_ALIGNMENT_CENTER, 320)
 
 
 ## Mining: what the asteroid under the reticle holds (and how close it is to cracking), and the floating ore chunks.
@@ -462,7 +469,11 @@ func _faction_color(s: Node3D) -> Color:
 
 
 # ------------------------------------------------------------------ draw
+var _edge_labels: Array[Rect2] = []   # labels of this frame's off-screen arrows, so two arrows side by side don't overprint
+
+
 func _draw_hud() -> void:
+	_edge_labels.clear()
 	if world == null or world.player == null or not is_instance_valid(world.player) or world.docked_at != null:
 		return
 	var p := world.player
@@ -802,24 +813,27 @@ func _draw_space_marks(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
 	# --- nav target (station / tutorial marker)
 	var nav_pos := Vector3.INF
 	var nav_name := ""
+	var nav_node: Node3D = null
 	var step := str(Game.state.get("tutorial", ""))
 	if not bool(Game.state.get("tutorial_done", false)) and step in ["beacon", "target"] and world.markers.has("tutorial_beacon") and world.sys_id == 0:
 		nav_pos = world.to_global_from_true(world.markers["tutorial_beacon" if step == "beacon" else "tutorial_target"])
 		nav_name = "Маяк" if Game.lang() == "ru" else "Beacon"
 	elif world.nav_target and is_instance_valid(world.nav_target):
 		nav_pos = world.nav_target.global_position
+		nav_node = world.nav_target
 		nav_name = Game.name_of((world.nav_target as Station).data) if world.nav_target is Station else ""
 	elif not world.stations.is_empty():
 		nav_pos = world.stations[0].global_position
+		nav_node = world.stations[0]
 		nav_name = Game.name_of(world.stations[0].data)
 	if nav_pos != Vector3.INF:
 		_arrow_or_marker(cam, nav_pos, UiKit.GREEN, "%s  %s" % [nav_name, _fmt_dist(p.global_position.distance_to(nav_pos))], "diamond")
-	# --- spaceports (0.2.36): marked within 6 planet radii of their planet
+	# --- every other station and spaceport (0.2.42): a smaller green marker, at any range and behind a planet too,
+	# so a second station (an errand or a job there) can be found without hunting round the planet
 	for st in world.stations:
-		if st is Spaceport and st != world.nav_target:
-			var sp := st as Spaceport
-			if sp.planet_center().distance_to(p.global_position) < sp.planet_radius() * 6.0:
-				_arrow_or_marker(cam, sp.global_position, PORT_COL, "%s  %s" % [Game.name_of(sp.data), _fmt_dist(p.global_position.distance_to(sp.global_position))], "diamond")
+		if st != nav_node and is_instance_valid(st):
+			_arrow_or_marker(cam, st.global_position, PORT_COL if st is Spaceport else Color(UiKit.GREEN, 0.8),
+				"%s  %s" % [Game.name_of(st.data), _fmt_dist(p.global_position.distance_to(st.global_position))], "diamond", true)
 	# --- distress signals (derelicts in the deep)
 	for d in world.derelicts:
 		if not d["active"]:

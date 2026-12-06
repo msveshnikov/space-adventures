@@ -70,6 +70,7 @@ static func theme() -> Theme:
 	grh.bg_color = ORANGE
 	t.set_stylebox("grabber_area_highlight", "HSlider", grh)
 	t.set_icon("grabber_highlight", "HSlider", _knob(px(15), ORANGE))
+	t.set_icon("grabber", "HSlider", _knob(px(12), TEAL))   # a knob you can see and hit with a finger (0.2.42)
 	var tabsel := panel_style(Color(0.35, 0.16, 0.03, 0.95), ORANGE, 2)
 	var tabun := panel_style(Color(0.03, 0.12, 0.17, 0.9), TEAL_DIM, 1)
 	t.set_stylebox("tab_selected", "TabBar", tabsel)

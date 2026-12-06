@@ -1721,6 +1721,21 @@ func _run() -> void:
 		su._show_marta(Screens.marta(fo, 0, true, "Успел! Станция спасена — спасибо, пилот. Перевела тебе 11 500 кр.", func(): pass, su._marta_close))
 		await wait(0.6)
 		await shot("54c_marta_thanks")
+		main._clear_overlay()
+		# 0.2.42: every station and spaceport has a green marker (Cordite: the second station is behind the planet)
+		var cord := -1
+		for sy in Game.galaxy["systems"]:
+			if Game.sys_name(int(sy["id"])) in ["Кордит", "Cordite"]:
+				cord = int(sy["id"])
+		main.launch()
+		await wait(1.0)
+		w().load_system(cord if cord >= 0 else 0, "jump")
+		await wait(1.5)
+		_clear_pirates()
+		await shot("55_station_markers")
+		var far_st: Node3D = w().stations[w().stations.size() - 1]
+		await _aim(w().true_pos(far_st))
+		await shot("55b_station_markers_aim")
 		get_tree().quit()
 		return
 	if Game.has_arg("--landshots"):
@@ -1777,6 +1792,40 @@ func _run() -> void:
 	msu._set_qty("uranium", int(msu._m_qty.get("uranium", 0)) + 999)
 	check(int(msu._m_qty["uranium"]) == maxi(uexp, int(Game.state["cargo"].get("uranium", 0))), "+ past the cap stays at the cap")
 	check(msu._f_limit != null and msu._f_limit.text != "", "the footer says what caps the purchase (%s)" % (msu._f_limit.text if msu._f_limit else ""))
+	if Game.use_touch():
+		# 0.2.42: a finger dragged along a quantity slider takes it all the way (the list's finger scroll used to
+		# take over after 14 px and leave the slider short)
+		msu._select_good("iron")
+		var isl: HSlider = msu._m_rows["iron"][1]
+		msu._sc.ensure_control_visible(isl)
+		await wait(0.3)
+		var xf := get_viewport().get_final_transform() * isl.get_global_transform_with_canvas()
+		var a0 := xf * Vector2(isl.size.x * 0.1, isl.size.y * 0.5)
+		var a1 := xf * Vector2(isl.size.x * 1.15, isl.size.y * 0.5 + 6.0)
+		var ev := InputEventScreenTouch.new()
+		ev.index = 0
+		ev.position = a0
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+		for k in range(1, 13):
+			var dr := InputEventScreenDrag.new()
+			dr.index = 0
+			dr.position = a0.lerp(a1, k / 12.0)
+			dr.relative = (a1 - a0) / 12.0
+			dr.velocity = (a1 - a0) * 4.0
+			Input.parse_input_event(dr)
+			await get_tree().process_frame
+		var up := InputEventScreenTouch.new()
+		up.index = 0
+		up.position = a1
+		up.pressed = false
+		Input.parse_input_event(up)
+		await wait(0.2)
+		check(int(msu._m_qty["iron"]) == int(isl.max_value) and int(isl.max_value) > 1,
+			"a finger drags the quantity slider to the end (%d / %d)" % [int(msu._m_qty["iron"]), int(isl.max_value)])
+		await shot("01b_market_slider_drag")
+		msu._set_qty("iron", 0)
 	main.station_ui.show_tab("shipyard")
 	await shot("02_shipyard")
 	Game.add_cash(60000)

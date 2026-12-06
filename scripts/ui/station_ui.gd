@@ -160,7 +160,9 @@ func _input(e: InputEvent) -> void:
 		if t.index != 0:
 			return
 		if t.pressed:
-			_fd = _sc.get_global_rect().has_point(t.position)
+			# a finger that lands on a quantity slider drags the slider, not the list (0.2.42: the scroll took over
+			# after 14 px and ate the slider's mouse motion, so it stopped short of the end)
+			_fd = _sc.get_global_rect().has_point(t.position) and not _on_slider(t.position)
 			_fdrag = false
 			_facc = Vector2.ZERO
 			_fling = Vector2.ZERO
@@ -188,6 +190,20 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and _fdrag:
 		# the mouse emulated from the finger: keep it from re-arming the button under it or scrolling a second time
 		get_viewport().set_input_as_handled()
+
+
+## Is this screen point on (or just around) one of the market's quantity sliders?
+func _on_slider(pt: Vector2) -> bool:
+	for id in _m_rows:
+		var o = _m_rows[id][1]   # (untyped: the rows of a market left for another tab hold freed sliders)
+		if not is_instance_valid(o):
+			continue
+		var sl := o as HSlider
+		if sl.is_visible_in_tree():
+			var r := sl.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, sl.size)
+			if r.grow(UiKit.px(8)).has_point(pt):
+				return true
+	return false
 
 
 func _process(dt: float) -> void:
@@ -727,7 +743,7 @@ func _market_row(g: Dictionary, sid: int, w: Array, ru: bool) -> Control:
 	sl.editable = mx > 0
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sl.custom_minimum_size = Vector2(UiKit.px(90), UiKit.px(30))
+	sl.custom_minimum_size = Vector2(UiKit.px(90), UiKit.px(44 if Game.use_touch() else 30))   # a finger-sized strip
 	sl.focus_mode = Control.FOCUS_ALL
 	sl.value_changed.connect(func(v: float): _set_qty(id, int(v), false))
 	var plus := _qty_btn("plus", func(): _set_qty(id, int(_m_qty[id]) + 1))
