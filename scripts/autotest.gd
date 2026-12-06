@@ -1152,6 +1152,7 @@ func _features_034() -> void:
 	await wait(0.6)
 	Game.state["paints"] = []
 	Game.state["paint"] = "factory"
+	su._y_sec = "paint"
 	su.show_tab("shipyard")
 	await wait(0.3)
 	var paint_card: Control = su.content.find_child("Paint_crimson", true, false)
@@ -1188,6 +1189,7 @@ func _ship_shop() -> void:
 	await wait(0.8)
 	Game.state["cargo"] = {}
 	Game.add_cash(1500000)
+	main.station_ui._y_sec = "ships"
 	main.station_ui.show_tab("shipyard")
 	await wait(0.4)
 	await shot("18a_ship_shop")
@@ -1624,6 +1626,33 @@ func _run() -> void:
 		main.gmap.canvas.queue_redraw()
 		await wait(0.5)
 		await shot("51b_galaxy_map_here")
+		main.close_map()
+		main._set_overlay(Screens.captured(1240, {"iron": 8, "uranium": 2, "electronics": 3}, false, "falcon", func(): pass))
+		await wait(0.6)
+		await shot("52_captured")
+		main._set_overlay(Screens.captured(3100, {"weapons": 4}, true, "cobra", func(): pass))
+		await wait(0.6)
+		await shot("52b_arrested")
+		main._clear_overlay()
+		Game.add_cash(40000)
+		Game.state["upgrades"]["engine"] = 2
+		Game.state["upgrades"]["hyperdrive"] = 1
+		Game.state["upgrades"]["shields"] = 3
+		Game.state["upgrades"]["docking_computer"] = 1
+		main.station_ui.show_tab("shipyard")
+		await wait(0.8)
+		await shot("53_shipyard")
+		main.station_ui._sc.scroll_vertical = 400
+		await wait(0.4)
+		await shot("53a_shipyard_down")
+		main.station_ui._y_sec = "ships"
+		main.station_ui.show_tab("shipyard")
+		await wait(0.5)
+		await shot("53b_shipyard_ships")
+		main.station_ui._y_sec = "paint"
+		main.station_ui.show_tab("shipyard")
+		await wait(0.5)
+		await shot("53c_shipyard_paint")
 		get_tree().quit()
 		return
 	if Game.has_arg("--landshots"):
@@ -1961,6 +1990,7 @@ func _run() -> void:
 	# ---- 10a. shot down by pirates -> captured: the ship is lost, the upgrades stay
 	Game.state["ship"] = "falcon"
 	Game.state["upgrades"]["laser"] = 2
+	Game.state["cargo"] = {"iron": 8, "uranium": 2, "electronics": 3}
 	main.launch()
 	await wait(4.0)
 	var money0 := int(Game.state["cash"]) + int(Game.state["bank"])

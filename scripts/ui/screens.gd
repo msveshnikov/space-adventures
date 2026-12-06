@@ -221,44 +221,204 @@ static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable,
 	return root
 
 
-## Shot down: captured by pirates, or arrested by the Confederation police (arrested = true).
-static func captured(ransom: int, cargo_lost: int, arrested: bool, ship_lost: String, on_continue: Callable) -> Control:
-	var root := _modal(Color(0.01, 0.03, 0.12, 0.85) if arrested else Color(0.12, 0.01, 0.01, 0.85))
-	root.set_meta("arrested", arrested)
-	var v := root.get_meta("box") as VBoxContainer
+## Shot down: captured by pirates, or arrested by the Confederation police (arrested = true). 0.2.40: laid out after
+## concept/ui/captured.png - the captain (or the officer) on the left, on the right the ransom, the cargo that is gone
+## (goods icons, tonnes, value), the ship that is gone (its picture and price), what is kept, and a big Continue.
+## cargo: good id -> tonnes taken.
+static func captured(ransom: int, cargo: Dictionary, arrested: bool, ship_lost: String, on_continue: Callable) -> Control:
 	var ru := Game.lang() == "ru"
-	var h := UiKit.hbox(18)
+	var acc := Color(0.45, 0.7, 1.0) if arrested else Color(1.0, 0.27, 0.22)
+	var root := Control.new()
+	root.theme = UiKit.theme()
+	UiKit.full(root)
+	root.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.set_meta("arrested", arrested)
+	var bg := ColorRect.new()
+	bg.color = Color(0.01, 0.03, 0.1, 0.9) if arrested else Color(0.1, 0.01, 0.01, 0.9)
+	UiKit.full(bg)
+	root.add_child(bg)
+	var box := HBoxContainer.new()
+	box.anchor_left = 0.04
+	box.anchor_right = 0.96
+	box.anchor_top = 0.05
+	box.anchor_bottom = 0.95
+	box.add_theme_constant_override("separation", UiKit.px(18))
+	root.add_child(box)
+	# the portrait, framed and glowing in the accent colour
+	var pf := PanelContainer.new()
+	var pst := UiKit.glow_style(Color(0, 0, 0, 0.6), acc, 2, 12, 0.5)
+	pst.set_content_margin_all(3)
+	pf.add_theme_stylebox_override("panel", pst)
+	pf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pf.size_flags_stretch_ratio = 0.62
 	var tr := TextureRect.new()
-	tr.texture = load("res://assets/ui/portraits/police.jpg" if arrested else "res://assets/ui/portraits/pirate_captain.jpg")
-	tr.custom_minimum_size = Vector2(UiKit.px(200), UiKit.px(200))
+	var full := "res://assets/ui/portraits/pirate_captain_full.jpg"
+	tr.texture = load("res://assets/ui/portraits/police.jpg" if arrested else (full if ResourceLoader.exists(full) else "res://assets/ui/portraits/pirate_captain.jpg"))
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	h.add_child(tr)
-	var col := UiKit.vbox(8)
-	col.add_child(UiKit.label(Game.t("arrested" if arrested else "captured"), 32, Color(0.45, 0.7, 1.0) if arrested else UiKit.RED))
+	tr.custom_minimum_size = Vector2(UiKit.px(150), 0)
+	pf.add_child(tr)
+	box.add_child(pf)
+	# the right side scrolls on short screens, so Continue is always reachable
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.follow_focus = true
+	box.add_child(sc)
+	var v := UiKit.vbox(10)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(v)
+	# title plate
+	var tp := PanelContainer.new()
+	tp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(acc.r * 0.3, acc.g * 0.3, acc.b * 0.3, 0.95), acc, 2, 14, 0.6))
+	var th := UiKit.hbox(14)
+	th.alignment = BoxContainer.ALIGNMENT_CENTER
+	th.add_child(_picto("badge" if arrested else "skull", 40, acc.lightened(0.3)))
+	var tl := UiKit.label(Game.t("arrested" if arrested else "captured"), 34, acc.lightened(0.45))
+	tl.add_theme_font_override("font", UiKit.bold())
+	th.add_child(tl)
+	tp.add_child(th)
+	v.add_child(tp)
 	var say: Label
 	if arrested:
 		say = UiKit.label(("«Пилот, вы задержаны за нападение на мирных граждан. Штраф списан, корабль конфискован. "
 			+ "Розыск снят — и впредь без глупостей».") if ru else
 			("\"Pilot, you are under arrest for attacking lawful citizens. The fine is paid, your ship is impounded. "
-			+ "Your record is cleared - no more nonsense.\""), 19, UiKit.TEXT)
+			+ "Your record is cleared - no more nonsense.\""), 18, UiKit.TEXT)
 	else:
 		say = UiKit.label(("«Хороший кораблик был. Был. Плати — и проваливай на ближайшую станцию».") if ru else
-			"\"Nice little ship you had. Had. Pay up and get lost to the nearest station.\"", 19, UiKit.TEXT)
+			"\"Nice little ship you had. Had. Pay up and get lost to the nearest station.\"", 18, UiKit.TEXT)
 	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	say.custom_minimum_size.x = UiKit.px(380)
-	col.add_child(say)
-	col.add_child(UiKit.label("%s: %s" % [Game.t("fine" if arrested else "ransom"), UiKit.money(ransom)], 22, UiKit.ORANGE))
-	col.add_child(UiKit.label("%s: %d %s" % [Game.t("seized_cargo" if arrested else "lost_cargo"), cargo_lost, "т" if ru else "t"], 20, UiKit.TEXT))
-	var sname := Game.name_of(Game.SHIPS.get(ship_lost, {}))
-	col.add_child(UiKit.label(Game.t("seized_ship" if arrested else "lost_ship") + (" («%s») — новый «Воробей» ждёт на станции" % sname if ru else " (%s) - a new Sparrow waits at the station" % sname), 20, UiKit.TEXT))
-	col.add_child(UiKit.label("Все улучшения сохранены — они ваши навсегда" if ru else "All your upgrades are kept - they are yours for good", 20, UiKit.GREEN))
-	h.add_child(col)
-	v.add_child(h)
-	var cont := UiKit.accent_button(Game.t("continue"), on_continue, 24)
+	say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var sp := PanelContainer.new()
+	sp.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.01, 0.03, 0.05, 0.8), Color(UiKit.TEAL, 0.3), 1, 8))
+	sp.add_child(say)
+	v.add_child(sp)
+	# the ransom (the fine)
+	var rp := PanelContainer.new()
+	rp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.14, 0.03, 0.02, 0.92) if not arrested else Color(0.02, 0.05, 0.12, 0.92), acc, 2, 12, 0.45))
+	var rh := UiKit.hbox(16)
+	rh.alignment = BoxContainer.ALIGNMENT_CENTER
+	rh.add_child(_picto("coins", 44, Color(1.0, 0.82, 0.3)))
+	rh.add_child(UiKit.label((Game.t("fine" if arrested else "ransom")).to_upper(), 22, UiKit.TEXT))
+	var rl := UiKit.label(UiKit.money(ransom), 38, Color(1.0, 0.84, 0.35))
+	rl.add_theme_font_override("font", UiKit.bold())
+	rh.add_child(rl)
+	rp.add_child(rh)
+	v.add_child(rp)
+	# what is gone: the cargo and the ship, side by side
+	var lr := UiKit.hbox(10)
+	v.add_child(lr)
+	var cp := _loss_panel("box", Game.t("seized_cargo" if arrested else "lost_cargo"))
+	var cv: VBoxContainer = cp.get_meta("body")
+	var total := 0
+	var tons := "т" if ru else "t"
+	for g in Game.economy["goods"]:
+		var id := str(g["id"])
+		var q := int(cargo.get(id, 0))
+		if q <= 0:
+			continue
+		var val := q * int(g.get("base", 0))
+		total += val
+		var r := UiKit.hbox(8)
+		var gi := TextureRect.new()
+		gi.texture = StationUi.good_icon(id)
+		gi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		gi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		gi.custom_minimum_size = Vector2(UiKit.px(30), UiKit.px(30))
+		r.add_child(gi)
+		var nl := UiKit.label(Game.name_of(g), 17, UiKit.TEXT)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(nl)
+		r.add_child(UiKit.label("%d %s" % [q, tons], 17, UiKit.TEXT))
+		cv.add_child(r)
+	if total == 0:
+		cv.add_child(UiKit.label("Трюм был пуст" if ru else "The hold was empty", 17, UiKit.DIM))
+	cv.add_child(_hline(acc))
+	var tot := UiKit.hbox(8)
+	var tt := UiKit.label("НА СУММУ" if ru else "TOTAL VALUE", 16, acc)
+	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tot.add_child(tt)
+	tot.add_child(UiKit.label("≈ " + UiKit.money(total), 17, acc))
+	cv.add_child(tot)
+	lr.add_child(cp)
+	var shp := _loss_panel("ship", Game.t("seized_ship" if arrested else "lost_ship"))
+	var shv: VBoxContainer = shp.get_meta("body")
+	var si := TextureRect.new()
+	var spath := "res://assets/ui/ships/%s.png" % ship_lost
+	if ResourceLoader.exists(spath):
+		si.texture = load(spath)
+	si.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	si.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	si.custom_minimum_size = Vector2(UiKit.px(190), UiKit.px(96))
+	si.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shv.add_child(si)
+	var sn := UiKit.label(Game.name_of(Game.SHIPS.get(ship_lost, {})), 19, UiKit.TEXT)
+	sn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shv.add_child(sn)
+	var sv := UiKit.label(UiKit.money(int(Game.SHOP.get(ship_lost, {}).get("price", 0))), 18, acc)
+	sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shv.add_child(sv)
+	lr.add_child(shp)
+	# what is kept: the upgrades and a free Sparrow (the concept's "insurance payout" plate)
+	var kp := PanelContainer.new()
+	kp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.1, 0.12, 0.92), UiKit.TEAL, 2, 12, 0.35))
+	var kh := UiKit.hbox(14)
+	kh.add_child(_picto("shield", 42, UiKit.TEAL))
+	var kv := UiKit.vbox(2)
+	kv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var k1 := UiKit.label("ВСЕ УЛУЧШЕНИЯ СОХРАНЕНЫ" if ru else "ALL UPGRADES KEPT", 21, UiKit.TEAL)
+	k1.add_theme_font_override("font", UiKit.bold())
+	kv.add_child(k1)
+	var k2 := UiKit.label("Они ваши навсегда. Новый «Воробей» ждёт на станции — бесплатно." if ru else
+		"They are yours for good. A new Sparrow waits at the station, free of charge.", 16, UiKit.TEXT)
+	k2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	kv.add_child(k2)
+	kh.add_child(kv)
+	kp.add_child(kh)
+	v.add_child(kp)
+	var cont := UiKit.big_button(Game.t("continue").to_upper(), on_continue, UiKit.ORANGE, "jump", 26)
+	cont.custom_minimum_size = Vector2(UiKit.px(320), UiKit.px(62))
+	cont.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(cont)
 	root.set_meta("focus", cont)
 	return root
+
+
+static func _picto(kind: String, sz: int, col: Color) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = UiKit.pictogram(kind, UiKit.px(sz), col)
+	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return t
+
+
+static func _hline(col: Color) -> Control:
+	var r := ColorRect.new()
+	r.color = Color(col, 0.45)
+	r.custom_minimum_size = Vector2(0, 1)
+	return r
+
+
+## A teal glass panel with a pictogram and a title; its body (meta "body") takes the rows.
+static func _loss_panel(kind: String, title: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.01, 0.05, 0.08, 0.92), Color(UiKit.TEAL, 0.7), 2, 10, 0.2))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := UiKit.vbox(6)
+	p.add_child(v)
+	var h := UiKit.hbox(10)
+	h.add_child(_picto(kind, 28, UiKit.TEAL))
+	var l := UiKit.label(title.to_upper(), 19, UiKit.TEAL)
+	l.add_theme_font_override("font", UiKit.bold())
+	h.add_child(l)
+	v.add_child(h)
+	v.add_child(_hline(UiKit.TEAL))
+	var body := UiKit.vbox(5)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(body)
+	p.set_meta("body", body)
+	return p
 
 
 ## Crashed into an asteroid, a station or a planet: Marta's rescue crew tows you home, nothing but the cargo is lost.

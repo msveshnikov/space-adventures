@@ -428,6 +428,8 @@ func show_tab(t: String) -> void:
 	var fi := -1
 	if fo and (content.is_ancestor_of(fo) or footer.is_ancestor_of(fo)):
 		fi = _content_focusables().find(fo)
+	if t != tab and _sc:
+		_sc.scroll_vertical = 0   # a new tab starts at its top (0.2.40)
 	tab = t
 	var tt := _tutor_tab() if not bool(Game.state.get("tutorial_done", false)) else ""
 	for k in _tabs:
@@ -841,41 +843,314 @@ func _has_banned(sid: int) -> bool:
 
 
 # ------------------------------------------------------------------ shipyard
+var _y_sec := "upgrades"   # the shipyard's section: upgrades, ships, paint (0.2.40)
+const YARD_SECS := [["upgrades", "Улучшения", "Upgrades", "wrench"], ["ships", "Корабли", "Ships", "ship"], ["paint", "Окраска", "Paint", "brush"]]
+## title ru, title en, what it does ru, en, unit ru, en
+const UPG := {
+	"engine": ["Двигатель", "Engine", "Тяга и скорость", "Thrust and top speed", "м/с", "m/s"],
+	"thrusters": ["Маневровые", "Thrusters", "Скорость поворота", "Turn rate", "×", "×"],
+	"hyperdrive": ["Гипердвигатель", "Hyperdrive", "Дальность прыжка", "Jump range", "св. лет", "ly"],
+	"shields": ["Щиты", "Shields", "Защита корабля", "Ship protection", "", ""],
+	"hull": ["Броня корпуса", "Hull armour", "Прочность корпуса", "Hull strength", "", ""],
+	"energy": ["Генератор", "Generator", "Запас энергии", "Energy store", "", ""],
+	"laser": ["Лазерные пушки", "Laser cannons", "Основное оружие: урон", "Primary weapon: damage", "×", "×"],
+	"cooling": ["Охлаждение", "Cooling", "Лазер греется медленнее", "Lasers heat up slower", "×", "×"],
+	"missiles": ["Ракетная подвеска", "Missile rack", "Самонаводящиеся ракеты", "Homing missiles", "шт", ""],
+	"cargo": ["Трюм", "Cargo hold", "Вместимость", "Cargo capacity", "т", "t"],
+	"docking_computer": ["Стыковочный компьютер", "Docking computer", "Автостыковка с 20 км", "Auto-docking from 20 km", "", ""],
+	"scanner": ["Сканер цен", "Price scanner", "Цены соседей на карте", "Neighbour prices on the map", "", ""],
+}
+
+
+## The shipyard (0.2.40, after concept/ui/shipyard.png): section chips; Upgrades - the ship on a holo pad and a card per
+## upgrade (painted icon, level bar, value now -> next, price, a big Upgrade); Ships and Paint as before; the ship's
+## stats pinned underneath, with the gain the upgrades give.
 func _shipyard() -> void:
 	var ru := Game.lang() == "ru"
-	content.add_child(UiKit.label(Game.t("shipyard") + " — " + Game.name_of(Game.SHIPS[Game.state["ship"]]), 26, UiKit.ORANGE))
-	_ships(ru)
-	_paints(ru)
-	content.add_child(UiKit.label("Улучшения" if ru else "Upgrades", 22, UiKit.ORANGE))
-	content.add_child(_note("Улучшения остаются с вами при смене корабля." if ru else "Upgrades move with you to a new ship.", 16, UiKit.DIM))
-	var w := [290, 200, 120, 120]
+	var head := UiKit.hbox(14)
+	head.add_child(UiKit.label("ВЕРФЬ" if ru else "SHIPYARD", 30, UiKit.TEXT))
+	var sn := UiKit.label(Game.name_of(Game.SHIPS[Game.state["ship"]]), 20, UiKit.ORANGE)
+	sn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(sn)
+	content.add_child(head)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", UiKit.px(8))
+	chips.add_theme_constant_override("v_separation", UiKit.px(6))
+	for c in YARD_SECS:
+		var on: bool = _y_sec == c[0]
+		var key: String = c[0]
+		var b := UiKit.button(c[1] if ru else c[2], func():
+			_y_sec = key
+			_sc.scroll_vertical = 0
+			show_tab("shipyard"), 18)
+		b.icon = UiKit.pictogram(c[3], UiKit.px(20), Color(1, 0.85, 0.6) if on else UiKit.TEAL)
+		b.custom_minimum_size = Vector2(UiKit.px(150), UiKit.px(42))
+		if on:
+			b.add_theme_stylebox_override("normal", UiKit.glow_style(Color(0.35, 0.15, 0.02, 0.95), UiKit.ORANGE, 2, 6, 0.4))
+			b.add_theme_color_override("font_color", Color(1, 0.9, 0.75))
+		chips.add_child(b)
+	content.add_child(chips)
+	match _y_sec:
+		"ships": _ships(ru)
+		"paint": _paints(ru)
+		_: _upgrades(ru)
+	_yard_footer(ru)
+
+
+func _upgrades(ru: bool) -> void:
+	# the ship on its holo pad, what it is, and the note that upgrades move with the pilot
+	var hero := PanelContainer.new()
+	hero.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.01, 0.05, 0.08, 0.75), Color(UiKit.TEAL, 0.6), 2, 12, 0.2))
+	var hh := UiKit.hbox(16)
+	hero.add_child(hh)
+	var sid: String = Game.state.get("ship", "sparrow")
+	var pad := Control.new()
+	pad.custom_minimum_size = Vector2(UiKit.px(300), UiKit.px(150))
+	pad.draw.connect(func():
+		var c := Vector2(pad.size.x * 0.5, pad.size.y * 0.8)
+		var g := UiKit.glow_texture()
+		pad.draw_texture_rect(g, Rect2(c - Vector2(pad.size.x * 0.5, pad.size.y * 0.3), Vector2(pad.size.x, pad.size.y * 0.6)), false, Color(UiKit.TEAL, 0.55))
+		for k in 3:
+			var rx := pad.size.x * (0.42 - k * 0.1)
+			var pts := PackedVector2Array()
+			for i in 49:
+				var an := i * TAU / 48.0
+				pts.append(c + Vector2(cos(an) * rx, sin(an) * rx * 0.18))
+			pad.draw_polyline(pts, Color(UiKit.TEAL, 0.8 - k * 0.2), 2.0, true))
+	var tr := TextureRect.new()
+	var path := "res://assets/ui/ships/%s.png" % sid
+	if ResourceLoader.exists(path):
+		tr.texture = load(path)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	UiKit.full(tr)
+	tr.offset_bottom = -UiKit.px(14)
+	tr.mouse_filter = Control.MOUSE_FILTER_STOP
+	tr.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tr.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not _fdrag:
+			open_ship_look.call_deferred(sid))
+	pad.add_child(tr)
+	hh.add_child(pad)
+	var hv := UiKit.vbox(6)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.alignment = BoxContainer.ALIGNMENT_CENTER
+	var nm := UiKit.label(Game.name_of(Game.SHIPS[sid]).to_upper(), 28, UiKit.ORANGE)
+	nm.add_theme_font_override("font", UiKit.bold())
+	hv.add_child(nm)
+	hv.add_child(_note(str(Game.SHOP.get(sid, {}).get("role_ru" if ru else "role_en", "")), 16, UiKit.DIM))
+	hv.add_child(_note("Улучшения — ваши навсегда: они переходят на любой новый корабль." if ru else
+		"Upgrades are yours for good: they move to any new ship.", 16, UiKit.TEAL))
+	var lb := UiKit.button("Осмотреть 3D" if ru else "Look in 3D", func(): open_ship_look(sid), 18, 64)
+	lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	hv.add_child(lb)
+	hh.add_child(hv)
+	content.add_child(hero)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", UiKit.px(10))
+	grid.add_theme_constant_override("v_separation", UiKit.px(10))
+	content.add_child(grid)
 	for u in Game.economy.get("upgrades", []):
-		var id := str(u["id"])
-		var lv := Game.upgrade_level(id)
-		var levels: Array = u["levels"]
-		var maxed := lv >= levels.size() - 1
-		var nxt: Dictionary = levels[mini(lv + 1, levels.size() - 1)]
-		var cur_v = levels[lv]["value"]
-		var desc := "%s %d/%d: %s" % [Game.t("level"), lv, levels.size() - 1, _num(cur_v)]
-		if not maxed:
-			desc += " → " + _num(nxt["value"])
-		if id == "docking_computer":   # a 0/1 level says nothing; say what it adds to the free traffic control
-			desc = ("Есть: автостыковка" if maxed else "Автостыковка с 20 км") if ru else ("Installed" if maxed else "Auto-dock from 20 km")
-		var price := int(nxt["price"])
-		var can := not maxed and int(Game.state["cash"]) >= price
-		var b := _small(Game.t("max") if maxed else Game.t("buy"), func(): _buy_upgrade(id, price), can)
-		content.add_child(_row([str(u.get("name_ru" if ru else "id", id)), desc, "" if maxed else UiKit.money(price), b], w,
-			[UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+		grid.add_child(_upgrade_card(u, ru))
+	grid.add_child(_missile_card(ru))
+
+
+func _upgrade_card(u: Dictionary, ru: bool) -> Control:
+	var id := str(u["id"])
+	var lv := Game.upgrade_level(id)
+	var levels: Array = u["levels"]
+	var top := levels.size() - 1
+	var maxed := lv >= top
+	var nxt: Dictionary = levels[mini(lv + 1, top)]
+	var price := int(nxt["price"])
+	var meta: Array = UPG.get(id, [id, id, "", "", "", ""])
+	var unit: String = meta[4] if ru else meta[5]
+	var on_off := top == 1
+	var val := ""
+	if on_off:
+		val = ("установлен" if ru else "installed") if maxed else ("нет" if ru else "none")
+	else:
+		val = _num(levels[lv]["value"]) + ("" if maxed else " → " + _num(nxt["value"])) + ((" " + unit) if unit != "" and unit != "×" else "")
+		if unit == "×":
+			val = "×" + val.replace(" → ", " → ×")
+	var card := _yard_card(maxed)
+	card.name = "Upg_" + id
+	var v := UiKit.vbox(6)
+	card.add_child(v)
+	var h := UiKit.hbox(12)
+	v.add_child(h)
+	var ic := TextureRect.new()
+	var ip := "res://assets/ui/upgrades/%s.png" % id
+	if ResourceLoader.exists(ip):
+		ic.texture = load(ip)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(UiKit.px(76), UiKit.px(76))
+	h.add_child(ic)
+	var tv := UiKit.vbox(3)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(tv)
+	var t := UiKit.label(str(meta[0] if ru else meta[1]).to_upper(), 19, UiKit.TEXT)
+	t.add_theme_font_override("font", UiKit.bold())
+	t.clip_text = true
+	tv.add_child(t)
+	var sub := UiKit.label(str(meta[2] if ru else meta[3]), 15, UiKit.DIM)
+	sub.clip_text = true
+	tv.add_child(sub)
+	var ph := UiKit.hbox(8)
+	ph.add_child(_level_bar(lv, top))
+	ph.add_child(UiKit.label(("Ур. %d/%d" if ru else "Lv %d/%d") % [lv, top], 15, UiKit.TEXT))
+	tv.add_child(ph)
+	var vl := UiKit.label(val, 16, UiKit.TEAL)
+	vl.clip_text = true
+	tv.add_child(vl)
+	var bh := UiKit.hbox(8)
+	v.add_child(bh)
+	if maxed:
+		var ml := UiKit.label(("✓ МАКСИМУМ" if ru else "✓ MAXED") if not on_off else ("✓ УСТАНОВЛЕН" if ru else "✓ INSTALLED"), 17, UiKit.GREEN)
+		ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		bh.add_child(ml)
+	else:
+		bh.add_child(_price_tag(price))
+		var b := UiKit.big_button(("УСТАНОВИТЬ" if ru else "INSTALL") if on_off else ("УЛУЧШИТЬ" if ru else "UPGRADE"), func():
+			_buy_upgrade(id, price)
+			show_tab(tab), UiKit.ORANGE, "jump", 17)
+		b.custom_minimum_size = Vector2(UiKit.px(150), UiKit.px(42))
+		b.disabled = int(Game.state["cash"]) < price
+		b.set_meta("upgrade", id)
+		bh.add_child(b)
+	return card
+
+
+func _missile_card(ru: bool) -> Control:
 	var slots := int(Game.stat("missile_slots"))
 	var have := int(Game.state.get("missiles", 0))
 	var mp := int(Game.economy["services"]["missile_cr"])
 	var fill := mini(slots - have, int(Game.state["cash"]) / maxi(mp, 1))
-	var mb := UiKit.hbox(8)
-	mb.add_child(_small("+1", func(): _buy_missile(mp), have < slots and int(Game.state["cash"]) >= mp))
-	mb.add_child(_small(("Все (+%d)" if ru else "Fill (+%d)") % maxi(fill, 0), func(): _buy_missile(mp, fill), fill > 1))
-	content.add_child(_row([Game.t("missiles"), "%d / %d" % [have, slots], UiKit.money(mp), mb], w, [UiKit.TEXT, UiKit.TEAL, UiKit.ORANGE]))
+	var card := _yard_card(false)
+	var v := UiKit.vbox(6)
+	card.add_child(v)
+	var h := UiKit.hbox(12)
+	v.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/ui/upgrades/missiles.png") if ResourceLoader.exists("res://assets/ui/upgrades/missiles.png") else null
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(UiKit.px(76), UiKit.px(76))
+	h.add_child(ic)
+	var tv := UiKit.vbox(3)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(tv)
+	var t := UiKit.label(("РАКЕТЫ" if ru else "MISSILES"), 19, UiKit.TEXT)
+	t.add_theme_font_override("font", UiKit.bold())
+	tv.add_child(t)
+	tv.add_child(UiKit.label("Боезапас подвески" if ru else "Rack ammunition", 15, UiKit.DIM))
+	var ph := UiKit.hbox(8)
+	ph.add_child(_level_bar(have, maxi(slots, 1)))
+	ph.add_child(UiKit.label("%d / %d" % [have, slots], 15, UiKit.TEXT))
+	tv.add_child(ph)
 	if slots == 0:
-		content.add_child(_note("Сначала купите ракетную подвеску." if ru else "Buy a missile rack first.", 16, UiKit.DIM))
+		tv.add_child(_note("Сначала купите ракетную подвеску." if ru else "Buy a missile rack first.", 15, UiKit.DIM))
+	var bh := UiKit.hbox(8)
+	v.add_child(bh)
+	bh.add_child(_price_tag(mp, "за шт." if ru else "each"))
+	bh.add_child(_small("+1", func(): _buy_missile(mp), have < slots and int(Game.state["cash"]) >= mp))
+	bh.add_child(_small(("Все (+%d)" if ru else "Fill (+%d)") % maxi(fill, 0), func(): _buy_missile(mp, fill), fill > 1))
+	return card
+
+
+func _yard_card(done: bool) -> PanelContainer:
+	var pc := PanelContainer.new()
+	var st := UiKit.glow_style(Color(0.02, 0.07, 0.1, 0.88), Color(UiKit.GREEN, 0.55) if done else Color(UiKit.TEAL, 0.7), 2, 10, 0.18)
+	st.set_content_margin_all(UiKit.px(10))
+	pc.add_theme_stylebox_override("panel", st)
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return pc
+
+
+## Segments like the concept's level bar: lit (teal) up to the level, dark after.
+func _level_bar(lv: int, top: int) -> Control:
+	var c := Control.new()
+	var n := maxi(top, 1)
+	c.custom_minimum_size = Vector2(UiKit.px(minf(18.0 * n, 110.0)), UiKit.px(14))
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.draw.connect(func():
+		var gap := 3.0
+		var w := (c.size.x - gap * (n - 1)) / n
+		for k in n:
+			var x := k * (w + gap)
+			var pts := PackedVector2Array([Vector2(x + 3, 0), Vector2(x + w, 0), Vector2(x + w - 3, c.size.y), Vector2(x, c.size.y)])
+			c.draw_colored_polygon(pts, Color(0.45, 0.95, 1.0) if k < lv else Color(1, 1, 1, 0.12)))
+	return c
+
+
+func _price_tag(price: int, suffix := "") -> Control:
+	var h := UiKit.hbox(6)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ic := TextureRect.new()
+	ic.texture = UiKit.pictogram("coins", UiKit.px(22), Color(1.0, 0.82, 0.3))
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	var l := UiKit.label(UiKit.money(price) + ((" " + suffix) if suffix != "" else ""), 18, Color(1.0, 0.84, 0.35))
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
+	return h
+
+
+## What the current ship can do with the upgrades, and how much the upgrades add (the concept's bottom bar).
+func _yard_footer(ru: bool) -> void:
+	var tiles := [
+		["gauge", "СКОРОСТЬ" if ru else "SPEED", "speed", "%d " + ("м/с" if ru else "m/s")],
+		["shield", "ЩИТ / КОРПУС" if ru else "SHIELD / HULL", "shield", ""],
+		["box", "ТРЮМ" if ru else "CARGO", "cargo", "%d " + ("т" if ru else "t")],
+		["jump", "ПРЫЖОК" if ru else "JUMP", "jump", "%.0f " + Game.t("ly")],
+	]
+	var base := _stats_bare()
+	for tdef in tiles:
+		var key: String = tdef[2]
+		var now := Game.stat(key)
+		var txt := ""
+		var gain := 0.0
+		if key == "shield":
+			txt = "%d / %d" % [int(Game.stat("shield")), int(Game.stat("hull"))]
+			gain = (Game.stat("shield") + Game.stat("hull")) / maxf(float(base["shield"]) + float(base["hull"]), 1.0) - 1.0
+		else:
+			txt = str(tdef[3]) % now
+			gain = now / maxf(float(base[key]), 0.001) - 1.0
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.01, 0.05, 0.08, 0.9), Color(UiKit.TEAL, 0.6), 2, 8, 0.15))
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var h := UiKit.hbox(10)
+		pc.add_child(h)
+		var ic := TextureRect.new()
+		ic.texture = UiKit.pictogram(tdef[0], UiKit.px(30), UiKit.TEAL)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+		var v := UiKit.vbox(0)
+		v.add_child(UiKit.label(tdef[1], 13, UiKit.DIM))
+		var vh := UiKit.hbox(6)
+		vh.add_child(UiKit.label(txt, 18, UiKit.TEXT))
+		if gain > 0.005:
+			vh.add_child(UiKit.label("+%d%%" % roundi(gain * 100.0), 15, UiKit.GREEN))
+		v.add_child(vh)
+		h.add_child(v)
+		footer.add_child(pc)
+	footer.visible = true
+
+
+## The ship's stats with no upgrades at all (to show what the upgrades add).
+func _stats_bare() -> Dictionary:
+	var keep: Dictionary = Game.state.get("upgrades", {})
+	Game.state["upgrades"] = {}
+	var out := {}
+	for k in ["speed", "shield", "hull", "cargo", "jump"]:
+		out[k] = Game.stat(k)
+	Game.state["upgrades"] = keep
+	return out
 
 
 # ------------------------------------------------------------------ paint schemes (0.2.34)
@@ -908,7 +1183,7 @@ func _paint_card(id: String, cur: String, ru: bool) -> Control:
 	var owned := Game.owns_paint(id)
 	var pc := PanelContainer.new()
 	pc.name = "Paint_" + id
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.04, 0.08, 0.11, 0.85), UiKit.ORANGE if on else Color(UiKit.TEAL, 0.3), 2 if on else 1))
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.16, 0.08, 0.02, 0.88) if on else Color(0.02, 0.07, 0.1, 0.88), UiKit.ORANGE if on else Color(UiKit.TEAL, 0.6), 2, 8, 0.35 if on else 0.12))
 	var v := UiKit.vbox(4)
 	pc.add_child(v)
 	var sw := Control.new()
@@ -992,12 +1267,8 @@ func _ship_card(id: String, cur: String, credit: int, ru: bool) -> Control:
 	var sh: Dictionary = Game.SHOP[id]
 	var mine := id == cur
 	var pc := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.12, 0.85)
-	sb.border_color = UiKit.ORANGE if mine else Color(UiKit.TEAL, 0.35)
-	sb.set_border_width_all(2 if mine else 1)
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(UiKit.px(8))
+	var sb := UiKit.glow_style(Color(0.16, 0.08, 0.02, 0.88) if mine else Color(0.02, 0.07, 0.1, 0.88), UiKit.ORANGE if mine else Color(UiKit.TEAL, 0.7), 2, 10, 0.3 if mine else 0.15)
+	sb.set_content_margin_all(UiKit.px(10))
 	pc.add_theme_stylebox_override("panel", sb)
 	var h := UiKit.hbox(12)
 	pc.add_child(h)
@@ -1013,7 +1284,9 @@ func _ship_card(id: String, cur: String, credit: int, ru: bool) -> Control:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
 	var title := Game.name_of(Game.SHIPS[id]) + ("  —  ваш корабль" if mine and ru else ("  -  your ship" if mine else ""))
-	v.add_child(UiKit.label(title, 22, UiKit.ORANGE if mine else UiKit.TEXT))
+	var tl := UiKit.label(title, 22, UiKit.ORANGE if mine else UiKit.TEXT)
+	tl.add_theme_font_override("font", UiKit.bold())
+	v.add_child(tl)
 	v.add_child(_note(str(sh["role_ru" if ru else "role_en"]), 16, UiKit.DIM))
 	var line := _ship_line(id, ru)
 	v.add_child(_note(line, 16, UiKit.TEAL))
@@ -1028,7 +1301,11 @@ func _ship_card(id: String, cur: String, credit: int, ru: bool) -> Control:
 	if not mine:
 		var net := int(sh["price"]) - credit
 		var why := _ship_blocker(id, net, ru)
-		var b := _small(("Купить" if ru else "Buy") if why == "" else why, func(): _buy_ship(id, net), why == "")
+		var b := UiKit.big_button(("КУПИТЬ" if ru else "BUY") if why == "" else why, func():
+			_buy_ship(id, net)
+			show_tab(tab), UiKit.ORANGE, "cart" if why == "" else "", 17)
+		b.custom_minimum_size = Vector2(UiKit.px(150), UiKit.px(42))
+		b.disabled = why != ""
 		hb.add_child(b)
 	# the picture opens the 3D look too
 	tr.mouse_filter = Control.MOUSE_FILTER_STOP

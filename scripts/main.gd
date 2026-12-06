@@ -548,7 +548,7 @@ func _on_player_died() -> void:
 	var from_cash := mini(ransom, int(Game.state["cash"]))
 	Game.state["cash"] = int(Game.state["cash"]) - from_cash
 	Game.state["bank"] = int(Game.state["bank"]) - (ransom - from_cash)
-	var lost := Game.cargo_used()
+	var lost: Dictionary = Game.state.get("cargo", {}).duplicate()
 	# the pirates (or the police) take the ship; the upgrades are the pilot's for good, like on a ship bought in the
 	# shipyard, so the next ship gets them all (0.2.28: they used to be lost and the ship kept)
 	var ship_lost := str(Game.state.get("ship", "sparrow"))

@@ -319,13 +319,16 @@ ground photos: `concept/ground/`. The ground textures in use are the `--photo` o
 the fallback. Check the look with `godot --path . -- --autotest --landshots` (renders/game/at_49_<biome>_*.png: orbit,
 approach, final, low, high) and the cost with `--surfperf`.
 
-Station and map UI (0.2.39): the nine goods icons are cut from one ChatGPT sheet, the rest (bevelled panels, glow,
-pictograms, economy hex badges) is drawn by `scripts/ui/ui_kit.gd`. Concepts: `concept/ui/market.png`,
-`concept/ui/galaxy_map.png`. Check with `godot --path . -- --autotest --fresh --uishots` (renders/game/at_50_market*,
-at_51_galaxy_map*).
+Station and map UI (0.2.39-0.2.40): the nine goods icons and the twelve upgrade icons are cut from two ChatGPT
+sheets, the rest (bevelled panels, glow, pictograms, economy hex badges, level bars, the holo pad) is drawn by
+`scripts/ui/ui_kit.gd` and the screens. Concepts: `concept/ui/market.png`, `galaxy_map.png`, `captured.png`,
+`shipyard.png`; the big pirate portrait of the capture screen is cut from `captured.png`. Check with
+`godot --path . -- --autotest --fresh --uishots` (renders/game/at_50_market*, at_51_galaxy_map*, at_52_captured,
+at_52b_arrested, at_53_shipyard*).
 
 ```
-python blender/scripts/make_ui_icons.py      # concept/ui/goods_icons.png (3x3) -> assets/ui/goods/<id>.png, 128x128
+python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/
+blender -b --factory-startup -P blender/scripts/ship_shop_images.py   # assets/ui/ships/<id>.png, 640x360, transparent
 ```
 
 Note: `build_stations.py --only X` overwrites `blender/stations.blend` with station X alone, so build both before
