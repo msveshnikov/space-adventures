@@ -57,7 +57,8 @@ populate → make_fx → make_audio. После новых файлов — `god
 
 ## Google Play
 «Space Adventures», пакет `com.maxsoft.spaceadventures`, Play Console app id 4973647970164912800 (dev 5957945224586801272).
-Первый выпуск 6 (0.2.4) на 178 стран + страницы en-US/ru-RU отправлены на проверку 2026-12-02. Категория «Симуляторы»,
+Первый выпуск 6 (0.2.4) на 178 стран + страницы en-US/ru-RU отправлены на проверку 2026-12-02; 2026-12-07, не дождавшись
+проверки, его заменил выпуск 46 (0.2.44) вместе с форм-фактором Android TV. Категория «Симуляторы»,
 аудитория 13+, IARC: PEGI 7, ESRB «Для всех»; рекламы нет; в безопасности данных — ID пользователя, примерное
 местоположение (страна), действия в приложении, ID устройства (хеш адреса), всё необязательно (есть офлайн).
 Промо-видео: https://youtu.be/IsX9w2upAhU (канал Manga TV). Политика: https://maxims.top/space/privacy.html (#delete).
@@ -68,7 +69,9 @@ populate → make_fx → make_audio. После новых файлов — `god
 - Android TV (с 0.2.20): APK тоже собирается через Gradle (пресет «Android»), armeabi-v7a + arm64 (TV-приставки часто
   32-битные). Перед экспортом — `tools/prepare_android_tv.ps1` (оверлей `store/android_tv/`: баннер 320×180,
   touchscreen не обязателен; LEANBACK даёт сам Godot через show_in_android_tv). Для Play: «Расширенные настройки →
-  Форм-факторы → Android TV», баннер `store/play/tv_banner_1280x720.png`, скриншоты 1920×1080 те же.
+  Типы устройств → Android TV» (добавлен 2026-12-07), баннер `store/play/tv_banner_1280x720.png`, TV-скриншоты —
+  те же en_*/ru_* 1920×1080 (выбираются чекбоксами в библиотеке объектов → «Добавить на страницу приложения»; у ru-RU
+  по умолчанию подставляются en_*, их надо заменить). Узкая панель браузера обрезает библиотеку — `resize_window` 1400×900.
 - Графика: `python tools/play_store.py` → `store/play/` (кадры трейлера + автотест в 1080p на en/ru). Тексты: `store/listing.md`.
 - Загрузка из встроенного браузера: CORS-сервер на 127.0.0.1:8765; Play Console читает localhost (AAB — подмена
   `HTMLInputElement.prototype.click`), YouTube Studio — нет (куски по 1.4 МБ через hash → IndexedDB). Панель браузера
