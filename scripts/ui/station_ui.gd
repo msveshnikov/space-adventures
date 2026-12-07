@@ -1933,35 +1933,61 @@ func _big_card(caption: String, value: String, col: Color, sub := "") -> Control
 	return pc
 
 
-## A small stat tile for the flow of numbers: value on top, caption under it.
-func _stat_tile(value: String, caption: String, col: Color = UiKit.TEAL) -> Control:
+## A stat tile (0.2.43): a pictogram, the value and a two-line caption in capitals.
+func _stat_tile(value: String, caption: String, col: Color, icon: String) -> Control:
 	var pc := PanelContainer.new()
-	pc.custom_minimum_size = Vector2(UiKit.px(140), 0)
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.07, 0.1, 0.8), Color(UiKit.TEAL, 0.2), 1))
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := UiKit.panel_style(Color(0.03, 0.07, 0.1, 0.88), Color(UiKit.TEAL, 0.35), 1, 7)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 8
+	pc.add_theme_stylebox_override("panel", sb)
+	var h := UiKit.hbox(8)
+	pc.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = UiKit.pictogram(icon, UiKit.px(36), col)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
 	var v := UiKit.vbox(0)
-	pc.add_child(v)
-	v.add_child(UiKit.label(value, 24, col))
-	v.add_child(UiKit.label(caption, 14, UiKit.DIM))
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var val := UiKit.label(value, 22, col)
+	val.add_theme_font_override("font", UiKit.bold())
+	v.add_child(val)
+	var cl := UiKit.label(caption.to_upper(), 12, UiKit.DIM)
+	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cl.custom_minimum_size.x = UiKit.px(70)
+	v.add_child(cl)
 	return pc
 
 
-## Combat or trade rank: its name, a bar to the next rank and how much is left.
+## Combat or trade rank (0.2.43, after concept/ui/bounties.png): a hex emblem, the rank's name, a segmented bar to
+## the next rank and how much is left.
 func _rank_card(kind: String, ru: bool) -> Control:
 	var rp := Game.rank_progress(kind)
 	var combat := kind == "combat"
 	var col := UiKit.ORANGE if combat else UiKit.TEAL
 	var pc := PanelContainer.new()
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(col, 0.5), 1))
-	var v := UiKit.vbox(4)
-	pc.add_child(v)
-	v.add_child(UiKit.label(Game.t("rank_combat" if combat else "rank_trade"), 15, UiKit.DIM))
-	v.add_child(UiKit.label(Game.combat_rank() if combat else Game.trade_rank(), 26, col))
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.03, 0.08, 0.11, 0.9), Color(col, 0.65), 2, 9, 0.18))
+	var h := UiKit.hbox(14)
+	pc.add_child(h)
+	var em := Control.new()
+	em.custom_minimum_size = Vector2(UiKit.px(76), UiKit.px(76))
+	em.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	em.draw.connect(func(): UiKit.draw_hex_badge(em, em.size * 0.5, em.size.y * 0.48, col, "skull" if combat else "box"))
+	h.add_child(em)
+	var v := UiKit.vbox(3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var cap := UiKit.label(Game.t("rank_combat" if combat else "rank_trade").to_upper(), 16, UiKit.TEXT)
+	cap.add_theme_font_override("font", UiKit.bold())
+	v.add_child(cap)
+	v.add_child(UiKit.label(Game.combat_rank() if combat else Game.trade_rank(), 28, col))
 	var nxt := int(rp[3])
 	var frac := 1.0 if nxt < 0 else clampf(float(int(rp[1]) - int(rp[2])) / float(maxi(1, nxt - int(rp[2]))), 0.0, 1.0)
 	var bar := Control.new()
-	bar.custom_minimum_size = Vector2(0, UiKit.px(12))
-	bar.draw.connect(func(): UiKit.bar(bar, Rect2(Vector2.ZERO, bar.size), frac, col, 16))
+	bar.custom_minimum_size = Vector2(0, UiKit.px(14))
+	bar.draw.connect(func(): UiKit.bar(bar, Rect2(Vector2.ZERO, bar.size), frac, col, 12))
 	v.add_child(bar)
 	var left := nxt - int(rp[1])
 	var txt := ""
@@ -1977,7 +2003,7 @@ func _rank_card(kind: String, ru: bool) -> Control:
 		txt = ("Ещё %d %s до «%s»" % [left, word, str(rp[4])]) if ru else ("%d more pirate%s to %s" % [left, "" if left == 1 else "s", str(rp[4])])
 	else:
 		txt = ("Ещё %s прибыли до «%s»" if ru else "%s more profit to %s") % [UiKit.money(left), str(rp[4])]
-	v.add_child(UiKit.label(txt, 15, UiKit.TEXT))
+	v.add_child(UiKit.label(txt, 15, UiKit.DIM))
 	return pc
 
 
@@ -2134,109 +2160,288 @@ func _course(sid: int) -> void:
 
 
 # ------------------------------------------------------------------ bounties & ranks
-## Police portrait and heading, the two ranks with progress, the pilot's numbers as tiles, the price on pirates' heads
-## by zone, and the galaxy leaderboard.
+## 0.2.43, after concept/ui/bounties.png: a header (the police officer, the title, the police emblem and what is paid
+## or still to collect), the two ranks with hex emblems, six stat tiles with pictograms, then the wanted cards (a picture
+## of each pirate ship and its price per zone) beside the galaxy leaderboard (pirates / trade).
 func _bounties() -> void:
 	var ru := Game.lang() == "ru"
-	var head := UiKit.hbox(14)
+	# --- header
+	var hp := PanelContainer.new()
+	hp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.07, 0.11, 0.9), Color(UiKit.TEAL, 0.7), 2, 9, 0.22))
+	var head := UiKit.hbox(16)
+	hp.add_child(head)
 	var tp := TextureRect.new()
 	tp.texture = load("res://assets/ui/portraits/police.jpg")
-	tp.custom_minimum_size = Vector2(UiKit.px(96), UiKit.px(96))
+	tp.custom_minimum_size = Vector2(UiKit.px(112), UiKit.px(112))
 	tp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	head.add_child(tp)
-	var t := _tab_title(Game.t("bounties"), "Полиция платит за каждого сбитого пирата на любой станции при стыковке. Помощь другому пилоту — половина награды." if ru else
-		"The police pay for every pirate you shoot down, at any station when you dock. Helping another pilot pays half.")
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(t)
-	content.add_child(head)
-	var pend := int(Game.state.get("pending_bounty", 0))
-	if pend > 0:
-		content.add_child(_big_card("Награды к получению" if ru else "Bounties to collect", UiKit.money(pend), UiKit.ORANGE,
-			"выплатят при следующей стыковке" if ru else "paid at your next docking"))
+	var tv := UiKit.vbox(4)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	var tl := UiKit.label(Game.t("bounties").to_upper(), 34, UiKit.TEXT)
+	tl.add_theme_font_override("font", UiKit.bold())
+	tv.add_child(tl)
+	tv.add_child(_note("Полиция Конфедерации платит за каждого сбитого пирата на любой станции при стыковке. Помощь другому пилоту — половина награды." if ru else
+		"The Confederation police pay for every pirate you shoot down, at any station when you dock. Helping another pilot pays half.", 16, UiKit.DIM))
+	head.add_child(tv)
+	var em := TextureRect.new()
+	em.texture = UiKit.pictogram("police", UiKit.px(72), UiKit.TEAL)
+	em.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(em)
+	head.add_child(_payout_card(ru))
+	content.add_child(hp)
+	# --- ranks
 	var ranks := UiKit.hbox(12)
 	ranks.add_child(_rank_card("combat", ru))
 	ranks.add_child(_rank_card("trade", ru))
 	content.add_child(ranks)
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", UiKit.px(8))
-	flow.add_theme_constant_override("v_separation", UiKit.px(8))
-	flow.add_child(_stat_tile(str(Game.state.get("kills", 0)), "сбито пиратов" if ru else "pirates destroyed", UiKit.ORANGE))
-	flow.add_child(_stat_tile(UiKit.money(int(Game.state.get("bounty_total", 0))), "получено наград" if ru else "bounties collected", UiKit.GREEN))
-	flow.add_child(_stat_tile(str(Game.state.get("jobs_done", 0)), "заданий выполнено" if ru else "jobs done"))
-	flow.add_child(_stat_tile(UiKit.money(int(Game.state.get("trade_profit", 0))), "прибыль от торговли" if ru else "trade profit"))
-	flow.add_child(_stat_tile("%d / %d" % [Game.state["visited"].size(), Game.galaxy["systems"].size()], "систем посещено" if ru else "systems visited"))
-	flow.add_child(_stat_tile(str(Game.state.get("deaths", 0)), "раз в плену" if ru else "times captured", UiKit.DIM))
-	content.add_child(flow)
-	# the price on a pirate's head, by zone
-	content.add_child(UiKit.label("Цена за голову" if ru else "Price on their heads", 22, UiKit.ORANGE))
+	# --- the pilot's numbers
+	var cw := content.size.x if content.size.x > 0.0 else get_viewport_rect().size.x * 0.68
+	var grid := GridContainer.new()
+	grid.columns = 6 if cw >= UiKit.px(1000) else 3
+	grid.add_theme_constant_override("h_separation", UiKit.px(8))
+	grid.add_theme_constant_override("v_separation", UiKit.px(8))
+	grid.add_child(_stat_tile(str(Game.state.get("kills", 0)), "сбито пиратов" if ru else "pirates destroyed", UiKit.ORANGE, "skull"))
+	grid.add_child(_stat_tile(UiKit.money(int(Game.state.get("bounty_total", 0))), "получено наград" if ru else "bounties collected", GOLD, "coins"))
+	grid.add_child(_stat_tile(str(Game.state.get("jobs_done", 0)), "заданий выполнено" if ru else "jobs done", UiKit.TEAL, "clipboard"))
+	grid.add_child(_stat_tile(UiKit.money(int(Game.state.get("trade_profit", 0))), "прибыль от торговли" if ru else "trade profit", UiKit.GREEN, "chart"))
+	grid.add_child(_stat_tile("%d / %d" % [Game.state["visited"].size(), Game.galaxy["systems"].size()], "систем посещено" if ru else "systems visited", UiKit.TEAL, "pin"))
+	grid.add_child(_stat_tile(str(Game.state.get("deaths", 0)), "раз в плену" if ru else "times captured", UiKit.DIM, "cuffs"))
+	content.add_child(grid)
+	# --- wanted | leaderboard
+	var low := UiKit.hbox(12)
+	low.add_child(_wanted(ru))
+	low.add_child(_leaderboard(ru))
+	content.add_child(low)
+
+
+const GOLD := Color(1.0, 0.8, 0.28)
+
+
+## The header's right card: the bounties the station just paid (they are paid on docking), or the ones still to collect
+## (a pilot's bounty can arrive while docked), or an empty card.
+func _payout_card(ru: bool) -> Control:
+	var pend := int(Game.state.get("pending_bounty", 0))
+	var paid := int(Game.state.get("bounty_paid_here", 0))
+	var on := pend > 0 or paid > 0
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size.x = UiKit.px(290)
+	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if on:
+		pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.24, 0.11, 0.02, 0.94), UiKit.ORANGE, 2, 10, 0.55))
+	else:
+		pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.06, 0.09, 0.85), Color(UiKit.DIM, 0.35), 1, 10))
+	var h := UiKit.hbox(12)
+	pc.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = UiKit.pictogram("coins", UiKit.px(50), GOLD if on else Color(UiKit.DIM, 0.6))
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	var v := UiKit.vbox(0)
+	h.add_child(v)
+	var cap := ""
+	var amount := ""
+	var sub := ""
+	if pend > 0:
+		cap = "К ПОЛУЧЕНИЮ" if ru else "BOUNTIES TO COLLECT"
+		amount = UiKit.money(pend)
+		sub = "выплатят при следующей стыковке" if ru else "paid at your next docking"
+	elif paid > 0:
+		cap = "ВЫПЛАЧЕНО ПРИ СТЫКОВКЕ" if ru else "PAID ON DOCKING"
+		amount = "+" + UiKit.money(paid)
+		sub = "переведено на ваш счёт" if ru else "added to your cash"
+	else:
+		cap = "К ПОЛУЧЕНИЮ" if ru else "BOUNTIES TO COLLECT"
+		amount = UiKit.money(0)
+		sub = "сбейте пирата — полиция заплатит" if ru else "shoot down a pirate to earn one"
+	var cl := UiKit.label(cap, 15, Color(1, 0.75, 0.45) if on else UiKit.DIM)
+	cl.add_theme_font_override("font", UiKit.bold())
+	v.add_child(cl)
+	v.add_child(UiKit.label(amount, 32, GOLD if on else UiKit.DIM))
+	v.add_child(UiKit.label(sub, 14, UiKit.TEXT if on else UiKit.DIM))
+	return pc
+
+
+## "Wanted": a card per pirate ship - its picture in a bracketed frame, the name, the bounty in each zone.
+func _wanted(ru: bool) -> Control:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.size_flags_stretch_ratio = 1.5
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.88), Color(UiKit.TEAL, 0.5), 2, 9))
+	var v := UiKit.vbox(8)
+	pc.add_child(v)
+	var hh := UiKit.hbox(8)
+	hh.add_child(Screens._stripes(20))
+	var ht := UiKit.label("РОЗЫСК" if ru else "WANTED", 22, UiKit.TEXT)
+	ht.add_theme_font_override("font", UiKit.bold())
+	hh.add_child(ht)
+	v.add_child(hh)
 	var bt: Dictionary = Game.economy.get("bounty", {})
 	var mult: Dictionary = bt.get("security_mult", {"0": 1.0, "1": 1.2, "2": 1.5})
-	var tbl := PanelContainer.new()
-	tbl.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.07, 0.1, 0.8), Color(UiKit.TEAL, 0.25), 1))
-	var g := GridContainer.new()
-	g.columns = 4
-	g.add_theme_constant_override("h_separation", UiKit.px(18))
-	g.add_theme_constant_override("v_separation", UiKit.px(4))
-	tbl.add_child(g)
-	var heads := ["Пират" if ru else "Pirate", "Центр" if ru else "Core", ("Окраины ×%s" if ru else "Frontier x%s") % str(mult.get("1", 1.2)),
-		("Дикий космос ×%s" if ru else "Wild space x%s") % str(mult.get("2", 1.5))]
-	for k in heads.size():
-		var l := UiKit.label(heads[k], 15, UiKit.DIM)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if k == 0 else HORIZONTAL_ALIGNMENT_RIGHT
-		g.add_child(l)
+	var cards := UiKit.hbox(8)
 	for id in ["pirate_hulk", "pirate_raider", "pirate_interceptor"]:
-		g.add_child(UiKit.label(Game.name_of(Game.SHIPS[id]), 18, UiKit.TEXT))
-		for z in ["0", "1", "2"]:
-			var l := UiKit.label(UiKit.money(int(float(bt.get(id, 0)) * float(mult.get(z, 1.0)))), 18, UiKit.GREEN if z == "2" else UiKit.TEAL)
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			g.add_child(l)
-	content.add_child(tbl)
-	content.add_child(_note("Асы из заданий и пираты-главари стоят дороже." if ru else "Aces from jobs and pirate leaders are worth more.", 15, UiKit.DIM))
-	# galaxy leaderboard
-	content.add_child(UiKit.label("Галактические рейтинги" if ru else "Galaxy leaderboard", 22, UiKit.ORANGE))
+		cards.add_child(_wanted_card(id, float(bt.get(id, 0)), mult, ru))
+	v.add_child(cards)
+	v.add_child(UiKit.label("Асы из заданий и главари пиратских баз стоят дороже." if ru else "Aces from jobs and pirate base chiefs are worth more.", 14, UiKit.DIM))
+	return pc
+
+
+func _wanted_card(id: String, base: float, mult: Dictionary, ru: bool) -> Control:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := UiKit.panel_style(Color(0.03, 0.07, 0.11, 0.95), Color(UiKit.TEAL, 0.45), 2, 7)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 6
+	pc.add_theme_stylebox_override("panel", sb)
+	var v := UiKit.vbox(4)
+	pc.add_child(v)
+	var tex: Texture2D = load("res://assets/ui/ships/%s.png" % id)
+	var pic := Control.new()
+	pic.custom_minimum_size = Vector2(UiKit.px(150), UiKit.px(92))
+	pic.clip_contents = true
+	var seed_ := hash(id)
+	pic.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, pic.size)
+		pic.draw_rect(r, Color(0.04, 0.035, 0.11))
+		pic.draw_texture_rect(UiKit.glow_texture(), Rect2(r.size * Vector2(0.05, -0.5), r.size * Vector2(1.1, 1.7)), false, Color(0.5, 0.22, 0.75, 0.55))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_
+		for k in 26:
+			pic.draw_rect(Rect2(Vector2(rng.randf() * r.size.x, rng.randf() * r.size.y), Vector2.ONE * (1.0 + rng.randf())), Color(1, 1, 1, rng.randf_range(0.3, 0.9)))
+		var hgt := r.size.y * 1.3
+		var wid := hgt * 16.0 / 9.0
+		if wid > r.size.x * 1.25:
+			wid = r.size.x * 1.25
+			hgt = wid * 9.0 / 16.0
+		pic.draw_texture_rect(tex, Rect2((r.size - Vector2(wid, hgt)) * 0.5, Vector2(wid, hgt)), false)
+		var L := float(UiKit.px(14))
+		var o := float(UiKit.px(5))
+		for cn in [[o, o, 1.0, 1.0], [r.size.x - o, o, -1.0, 1.0], [o, r.size.y - o, 1.0, -1.0], [r.size.x - o, r.size.y - o, -1.0, -1.0]]:
+			var p := Vector2(cn[0], cn[1])
+			pic.draw_line(p, p + Vector2(L * cn[2], 0), UiKit.ORANGE, 2.0)
+			pic.draw_line(p, p + Vector2(0, L * cn[3]), UiKit.ORANGE, 2.0))
+	v.add_child(pic)
+	var nh := UiKit.hbox(6)
+	var sk := TextureRect.new()
+	sk.texture = UiKit.pictogram("skull", UiKit.px(22), UiKit.RED)
+	sk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nh.add_child(sk)
+	var nm := UiKit.label(Game.name_of(Game.SHIPS[id]).to_upper(), 16, UiKit.TEXT)
+	nm.add_theme_font_override("font", UiKit.bold())
+	nm.clip_text = true
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nh.add_child(nm)
+	v.add_child(nh)
+	var zones := [["0", "Центр" if ru else "Core", UiKit.TEAL], ["1", "Окраины" if ru else "Frontier", UiKit.TEAL],
+		["2", "Дикий" if ru else "Wild", UiKit.GREEN]]
+	for z in zones:
+		var row := UiKit.hbox(5)
+		var ci := TextureRect.new()
+		ci.texture = UiKit.pictogram("coins", UiKit.px(16), GOLD)
+		ci.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ci)
+		var zl := UiKit.label(str(z[1]), 15, UiKit.DIM)
+		zl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(zl)
+		var pl := UiKit.label(UiKit.money(int(base * float(mult.get(z[0], 1.0)))), 16, z[2])
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(pl)
+		v.add_child(row)
+	return pc
+
+
+var _lb_key := "kills"
+const MEDALS := [Color(1.0, 0.8, 0.25), Color(0.8, 0.85, 0.9), Color(0.85, 0.55, 0.3)]
+
+
+## The galaxy leaderboard: pirates destroyed or trade profit (two chips), the top five, and the player's own place in
+## orange (under a gap if lower down).
+func _leaderboard(ru: bool) -> Control:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.88), Color(UiKit.TEAL, 0.5), 2, 9))
+	var v := UiKit.vbox(5)
+	pc.add_child(v)
+	var hh := UiKit.hbox(8)
+	var tr := TextureRect.new()
+	tr.texture = UiKit.pictogram("trophy", UiKit.px(28), GOLD)
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hh.add_child(tr)
+	var ht := UiKit.label("РЕЙТИНГ ГАЛАКТИКИ" if ru else "GALAXY LEADERBOARD", 18, UiKit.TEXT)
+	ht.add_theme_font_override("font", UiKit.bold())
+	ht.clip_text = true
+	ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(ht)
+	v.add_child(hh)
 	if not Net.online:
-		content.add_child(_note("Нет связи с сервером — рейтинги недоступны." if ru else "Offline - the leaderboard is unavailable.", 17, UiKit.DIM))
-		return
+		v.add_child(_note("Нет связи с сервером — рейтинги недоступны." if ru else "Offline - the leaderboard is unavailable.", 16, UiKit.DIM))
+		return pc
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _top_asked > 10.0:
 		_top_asked = now
 		Net.request_top()
-	var lb := UiKit.hbox(12)
-	lb.add_child(_board("kills", "Сбито пиратов" if ru else "Pirates destroyed", ru))
-	lb.add_child(_board("profit", "Прибыль от торговли" if ru else "Trade profit", ru))
-	content.add_child(lb)
-	content.add_child(_note(("Вы — %s · пилотов в галактике: %d · сейчас в игре: %d" if ru else "You are %s · pilots: %d · online now: %d") %
-		[Net.pilot, Net.pilots_total, Net.players_online], 15, UiKit.DIM))
-
-
-const MEDALS := [Color(1.0, 0.8, 0.25), Color(0.8, 0.85, 0.9), Color(0.85, 0.55, 0.3)]
-
-
-## One leaderboard column: place, pilot, value (right-aligned); the player's own line in orange.
-func _board(key: String, title: String, ru: bool) -> Control:
-	var pc := PanelContainer.new()
-	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.07, 0.1, 0.8), Color(UiKit.TEAL, 0.3), 1))
-	var v := UiKit.vbox(3)
-	pc.add_child(v)
-	v.add_child(UiKit.label(title, 18, UiKit.TEAL))
-	var rows: Array = Net.top.get(key, [])
+	var chips := UiKit.hbox(6)
+	for k in [["kills", "Пираты" if ru else "Pirates"], ["profit", "Торговля" if ru else "Trade"]]:
+		var key: String = k[0]
+		var b := UiKit.button(str(k[1]), func():
+			_lb_key = key
+			show_tab("bounties"), 16)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = UiKit.px(36 if not Game.use_touch() else 44)
+		if key == _lb_key:
+			b.add_theme_stylebox_override("normal", UiKit.panel_style(Color(0.3, 0.13, 0.02, 0.95), UiKit.ORANGE, 2))
+			b.add_theme_color_override("font_color", Color(1, 0.85, 0.6))
+		chips.add_child(b)
+	v.add_child(chips)
+	var ch := UiKit.hbox(8)
+	var c0 := UiKit.label("#", 14, UiKit.DIM)
+	c0.custom_minimum_size.x = UiKit.px(26)
+	ch.add_child(c0)
+	var c1 := UiKit.label("ПИЛОТ" if ru else "PILOT", 14, UiKit.DIM)
+	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ch.add_child(c1)
+	ch.add_child(UiKit.label(("СБИТО" if ru else "KILLS") if _lb_key == "kills" else ("ПРИБЫЛЬ" if ru else "PROFIT"), 14, UiKit.DIM))
+	v.add_child(ch)
+	var rows: Array = Net.top.get(_lb_key, [])
 	if rows.is_empty():
 		v.add_child(UiKit.label("—", 17, UiKit.DIM))
+	var mine := -1
 	for i in rows.size():
-		var me: bool = str(rows[i]["name"]) == Net.pilot
-		var h := UiKit.hbox(8)
-		var n := UiKit.label("%d" % (i + 1), 17, MEDALS[i] if i < 3 else UiKit.DIM)
-		n.custom_minimum_size.x = UiKit.px(26)
-		h.add_child(n)
-		var nm := UiKit.label(str(rows[i]["name"]) + (("  (вы)" if ru else "  (you)") if me else ""), 17, UiKit.ORANGE if me else UiKit.TEXT)
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nm.clip_text = true
-		h.add_child(nm)
-		var val := UiKit.label(str(rows[i]["v"]) if key == "kills" else UiKit.money(int(rows[i]["v"])), 17, UiKit.ORANGE if me else UiKit.GREEN)
-		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		h.add_child(val)
-		v.add_child(h)
+		if str(rows[i]["name"]) == Net.pilot:
+			mine = i
+	for i in rows.size():
+		if i < 5 or i == mine:
+			if i == mine and i > 5:
+				v.add_child(UiKit.label("…", 15, UiKit.DIM))
+			v.add_child(_lb_row(i, rows[i], i == mine, ru))
+	v.add_child(_note(("Вы — %s · пилотов: %d · в игре: %d" if ru else "You are %s · pilots: %d · online: %d") %
+		[Net.pilot, Net.pilots_total, Net.players_online], 14, UiKit.DIM))
+	return pc
+
+
+func _lb_row(i: int, r: Dictionary, me: bool, ru: bool) -> Control:
+	var pc := PanelContainer.new()
+	var sb: StyleBoxFlat
+	if me:
+		sb = UiKit.glow_style(Color(0.32, 0.15, 0.02, 0.95), UiKit.ORANGE, 2, 6, 0.4)
+	else:
+		sb = UiKit.panel_style(Color(0.03, 0.08, 0.12, 0.6), Color(UiKit.TEAL, 0.15), 1, 5)
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	pc.add_theme_stylebox_override("panel", sb)
+	var h := UiKit.hbox(8)
+	pc.add_child(h)
+	var n := UiKit.label("%d" % (i + 1), 17, MEDALS[i] if i < 3 else (UiKit.ORANGE if me else UiKit.DIM))
+	n.add_theme_font_override("font", UiKit.bold())
+	n.custom_minimum_size.x = UiKit.px(26)
+	h.add_child(n)
+	var nm := UiKit.label(str(r["name"]) + (("  (вы)" if ru else "  (you)") if me else ""), 17, Color(1, 0.8, 0.5) if me else UiKit.TEXT)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.clip_text = true
+	h.add_child(nm)
+	var val := UiKit.label(str(r["v"]) if _lb_key == "kills" else UiKit.money(int(r["v"])), 17, Color(1, 0.8, 0.5) if me else UiKit.GREEN)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(val)
 	return pc

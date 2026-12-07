@@ -1738,6 +1738,10 @@ func _run() -> void:
 		await shot("55b_station_markers_aim")
 		get_tree().quit()
 		return
+	if Game.has_arg("--bountyshots"):
+		await _bounty_shots()
+		get_tree().quit()
+		return
 	if Game.has_arg("--landshots"):
 		await wait(1.5)
 		if w().docked_at:
@@ -2181,3 +2185,47 @@ func _run() -> void:
 	if f:
 		f.store_string("\n".join(log_lines))
 	get_tree().quit(1 if fails > 0 else 0)
+
+
+## --bountyshots (0.2.43): the Bounties tab after its concept - a payout on docking, then bounties still to collect,
+## with a made-up leaderboard (the player in it below the top five) - and the trade chip.
+func _bounty_shots() -> void:
+	await wait(1.5)
+	w().load_system(1, "docked")
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	Game.state["kills"] = 7
+	Game.state["bounty_total"] = 41560
+	Game.state["trade_profit"] = 6716
+	var was_online := Net.online
+	var was_pilot := Net.pilot
+	Net.online = true
+	Net.pilot = "Maxim"
+	var kills: Array = []
+	var profit: Array = []
+	var names := ["Kestrel", "Orlov", "Vega", "Rourke", "Space Cow", "Julka", "Maxim"]
+	for i in names.size():
+		kills.append({"name": names[i], "v": 142 - i * 19})
+		profit.append({"name": names[names.size() - 1 - i], "v": 980000 - i * 120000})
+	Net.top = {"kills": kills, "profit": profit}
+	Net.pilots_total = 23
+	Game.state["bounty_paid_here"] = 39400
+	main.station_ui.show_tab("bounties")
+	main.station_ui.tut_box.visible = false
+	await wait(0.4)
+	await shot("56_bounties_paid")
+	check(_fits_width(main.station_ui.content), "bounties tab: no sideways scrolling")
+	Game.state["bounty_paid_here"] = 0
+	Game.state["pending_bounty"] = 12400
+	main.station_ui._lb_key = "profit"
+	main.station_ui.show_tab("bounties")
+	main.station_ui.tut_box.visible = false
+	await wait(0.4)
+	await shot("56b_bounties_pending")
+	main.station_ui._sc.scroll_vertical = 10000
+	await wait(0.3)
+	await shot("56c_bounties_bottom")
+	main.station_ui._lb_key = "kills"
+	Game.state["pending_bounty"] = 0
+	Net.online = was_online
+	Net.pilot = was_pilot

@@ -1,7 +1,8 @@
 """Shipyard pictures of the player ships: a front three-quarter studio shot of each, for the ship shop.
 
-Run: blender -b --factory-startup -P blender/scripts/ship_shop_images.py
+Run: blender -b --factory-startup -P blender/scripts/ship_shop_images.py [-- id id ...]
 Out: assets/ui/ships/<id>.png (640x360), transparent background (0.2.40: the shipyard puts the ship on a holo pad).
+0.2.43: the pirates too, for the wanted cards on the Bounties tab.
 """
 import bpy
 import os
@@ -13,13 +14,15 @@ import lib_space as S
 import lib_render as R
 import build_ships as B
 
-PLAYER_SHIPS = ["sparrow", "cobra", "falcon", "barracuda", "corvette", "titan", "mule", "wanderer"]
+PLAYER_SHIPS = ["sparrow", "cobra", "falcon", "barracuda", "corvette", "titan", "mule", "wanderer",
+                "pirate_hulk", "pirate_raider", "pirate_interceptor"]
 MARGIN = {"barracuda": 1.08, "corvette": 1.12, "titan": 1.12}   # long ships need more room at this angle
 OUT = os.path.join(G.ASSETS, "ui", "ships")
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for sid in PLAYER_SHIPS:
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for sid in only or PLAYER_SHIPS:
         G.reset()
         S.std_space_mats()
         coll = G.collection(sid)

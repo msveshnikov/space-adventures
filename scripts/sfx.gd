@@ -1,6 +1,7 @@
 extends Node
 ## Autoload "Sfx": one-shot sounds (pooled), 3D sounds, engine loops, music with crossfade.
-## All audio is procedural (blender/scripts/make_audio.py).
+## Effects: CC0 recordings (Kenney) cut and layered by tools/make_sfx.py (0.2.43); loops and music are procedural
+## (blender/scripts/make_audio.py).
 
 const DIR := "res://assets/audio/"
 var _streams: Dictionary = {}

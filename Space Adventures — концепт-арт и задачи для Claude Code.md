@@ -192,6 +192,9 @@ consistent icon style.
   quest reward card.`
 - `captured` — `defeat screen: "CAPTURED BY PIRATES", ransom amount, lost cargo and ship list,
   insurance payout, button "Continue".`
+- `bounties` (0.2.43) — вкладка «Награды»: к промпту приложены концепт верфи (стиль) и скриншот старой вкладки;
+  шапка с офицером полиции и суммой к получению, два ранга, шесть плиток статистики, карточки «Wanted» с пиратскими
+  кораблями и ценой по зонам, рейтинг галактики.
 
 ## 6. Задачи
 

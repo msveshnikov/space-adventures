@@ -821,6 +821,7 @@ func dock(st: Station) -> void:
 	Sfx.play("dock")
 	_customs()
 	var b := int(Game.state.get("pending_bounty", 0))
+	Game.state["bounty_paid_here"] = b     # the Bounties tab shows what this docking paid (0.2.43)
 	if b > 0:
 		Game.add_cash(b)
 		Game.state["pending_bounty"] = 0
@@ -916,12 +917,13 @@ func _hyperspace() -> void:
 	var fr := ColorRect.new()
 	fr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fr.color = Color(0.82, 0.92, 1.0, 0.0)
+	# 0.2.43: a deep blue veil that comes up gently, not a white flash (it startled young pilots on a dark screen)
+	fr.color = Color(0.2, 0.36, 0.62, 0.0)
 	flash.add_child(fr)
 	get_tree().root.add_child(flash)
-	await get_tree().create_timer(2.1).timeout
+	await get_tree().create_timer(1.9).timeout
 	var tw := fr.create_tween()
-	tw.tween_property(fr, "color:a", 1.0, 0.3)
+	tw.tween_property(fr, "color:a", 1.0, 0.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	_tunnel_fx(false)
 	load_system(target, "jump")
@@ -929,7 +931,7 @@ func _hyperspace() -> void:
 		await get_tree().process_frame
 	in_tunnel = false
 	var tw2 := fr.create_tween()
-	tw2.tween_property(fr, "color:a", 0.0, 0.45).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(fr, "color:a", 0.0, 0.7).set_ease(Tween.EASE_OUT)
 	tw2.tween_callback(flash.queue_free)
 	jump_state.emit("arrived", 1.0)
 	Game.notify(_t("arrived") % Game.sys_name(target), "info")

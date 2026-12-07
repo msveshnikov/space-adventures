@@ -283,6 +283,13 @@ Music: the tracks were made in Suno (Warmth in the Void, Orbiting Hope, Space Ad
 `concept/music/`). `python blender/scripts/make_music.py` trims them, crossfades the end into the start for a seamless
 loop, matches loudness (−20 LUFS) and writes `assets/audio/music_{menu,flight,combat}[_2].ogg` (the game picks one of each pair at random).
 
+Sound effects (0.2.43): lasers, hits, explosions, missiles, docking, undocking, the hyperspace jump, lock tones and the
+UI clicks are cut, filtered and layered from CC0 recordings - Kenney's Sci-Fi Sounds, Interface Sounds and Impact
+Sounds (kenney.nl, Creative Commons Zero; the files used are in `assets/audio_src/kenney/` with the licence) - by
+`python tools/make_sfx.py [name ...]`, which matches each to the loudness of the procedural sound it replaced. The
+engine, cruise and wind loops, the alarm, cruise_on and the atmosphere entry stay procedural (`make_audio.py`; its
+`sfx` step writes the old versions of the same files, so run make_sfx.py after it).
+
 Promo trailer: the shots are filmed inside the game by `scripts/trailer.gd` with Godot's Movie Maker, then cut to the
 beat of the combat track with captions and the logo:
 
@@ -327,11 +334,13 @@ sheets, the rest (bevelled panels, glow, pictograms, economy hex badges, level b
 `scripts/ui/ui_kit.gd` and the screens. Concepts: `concept/ui/market.png`, `galaxy_map.png`, `captured.png`,
 `shipyard.png`; the big pirate portrait of the capture screen is cut from `captured.png`. Check with
 `godot --path . -- --autotest --fresh --uishots` (renders/game/at_50_market*, at_51_galaxy_map*, at_52_captured,
-at_52b_arrested, at_53_shipyard*).
+at_52b_arrested, at_53_shipyard*). The Bounties tab (0.2.43) follows `concept/ui/bounties.png`: police header with
+the payout card, rank emblems, stat tiles, wanted cards with the pirate ships (`assets/ui/ships/pirate_*.png`) and the
+leaderboard; check it with `--autotest --fresh --bountyshots` (renders/game/at_56_bounties*).
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/
-blender -b --factory-startup -P blender/scripts/ship_shop_images.py   # assets/ui/ships/<id>.png, 640x360, transparent
+blender -b --factory-startup -P blender/scripts/ship_shop_images.py   # assets/ui/ships/<id>.png, 640x360, transparent (pirates too; -- <id>... for some)
 ```
 
 Note: `build_stations.py --only X` overwrites `blender/stations.blend` with station X alone, so build both before
