@@ -337,6 +337,11 @@ sheets, the rest (bevelled panels, glow, pictograms, economy hex badges, level b
 at_52b_arrested, at_53_shipyard*). The Bounties tab (0.2.43) follows `concept/ui/bounties.png`: police header with
 the payout card, rank emblems, stat tiles, wanted cards with the pirate ships (`assets/ui/ships/pirate_*.png`) and the
 leaderboard; check it with `--autotest --fresh --bountyshots` (renders/game/at_56_bounties*).
+The Bank and Repair & fuel tabs (0.2.44) follow `concept/ui/bank.png` and `concept/ui/services.png`: a header with
+the clerk / dock chief (`assets/ui/portraits/banker.jpg`, `mechanic.jpg`, cut from `concept/ui/bank_services_portraits.png`),
+balance cards, the ransom risk and Deposit / Withdraw panels with amount chips; the launch checklist with "service
+all", hull / fuel / missile cards with drawings and the price digest strip. Check with `--autotest --fresh --bankshots`
+(renders/game/at_57_bank*, at_58_services*).
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

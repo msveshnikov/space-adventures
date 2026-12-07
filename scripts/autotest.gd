@@ -1742,6 +1742,10 @@ func _run() -> void:
 		await _bounty_shots()
 		get_tree().quit()
 		return
+	if Game.has_arg("--bankshots"):
+		await _bank_shots()
+		get_tree().quit()
+		return
 	if Game.has_arg("--landshots"):
 		await wait(1.5)
 		if w().docked_at:
@@ -2189,6 +2193,64 @@ func _run() -> void:
 
 ## --bountyshots (0.2.43): the Bounties tab after its concept - a payout on docking, then bounties still to collect,
 ## with a made-up leaderboard (the player in it below the top five) - and the trade chip.
+## The bank and the dock services tabs in a few states (0.2.44).
+func _bank_shots() -> void:
+	await wait(1.5)
+	w().load_system(1, "docked")
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	var ui = main.station_ui
+	Game.state["cash"] = 18450
+	Game.state["bank"] = 64200
+	ui.show_tab("bank")
+	ui.tut_box.visible = false
+	await wait(0.4)
+	await shot("57_bank")
+	check(_fits_width(ui.content), "bank tab: no sideways scrolling")
+	ui._sc.scroll_vertical = 10000
+	await wait(0.3)
+	await shot("57b_bank_bottom")
+	Game.state["hull"] = Game.stat("hull") * 0.45
+	Game.state["fuel_ly"] = Game.stat("jump") * 0.3
+	Game.state["missiles"] = 0
+	ui.show_tab("services")
+	ui.tut_box.visible = false
+	await wait(0.4)
+	await shot("58_services_needed")
+	check(_fits_width(ui.content), "services tab: no sideways scrolling")
+	ui._sc.scroll_vertical = 10000
+	await wait(0.3)
+	await shot("58b_services_bottom")
+	ui._service_all()
+	ui.show_tab("services")
+	ui.tut_box.visible = false
+	await wait(0.4)
+	await shot("58c_services_ready")
+	check(_fits_width(ui.content), "services tab, all done: no sideways scrolling")
+	Game.state["cash"] = 300
+	Game.state["hull"] = Game.stat("hull") * 0.5
+	ui.show_tab("services")
+	ui.tut_box.visible = false
+	await wait(0.4)
+	await shot("58d_services_short")
+	check(_fits_width(ui.content), "services tab, short of cash: no sideways scrolling")
+	Game.state["cash"] = 60000
+	ui._buy_upgrade("missiles", int(Game.upgrades_by_id["missiles"]["levels"][Game.upgrade_level("missiles") + 1]["price"]))
+	Game.state["missiles"] = 1
+	Game.state["fuel_ly"] = 0.0
+	ui.show_tab("services")
+	ui.tut_box.visible = false
+	await wait(0.4)
+	await shot("58e_services_racks")
+	check(_fits_width(ui.content), "services tab with racks: no sideways scrolling")
+	Game.state["cash"] = 0
+	ui.show_tab("bank")
+	ui.tut_box.visible = false
+	await wait(0.4)
+	await shot("57c_bank_empty_pockets")
+	check(_fits_width(ui.content), "bank tab, empty pockets: no sideways scrolling")
+
+
 func _bounty_shots() -> void:
 	await wait(1.5)
 	w().load_system(1, "docked")

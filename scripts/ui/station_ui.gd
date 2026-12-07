@@ -1589,14 +1589,16 @@ func _buy_missile(price: int, n := 1) -> void:
 
 
 # ------------------------------------------------------------------ services
-## The station dock: one "service everything" strip with the total, then three cards (hull, fuel, missiles), each with
-## a gauge, what it costs and a full / "as much as the money allows" button, and the price digest under them.
+## 0.2.44, after a ChatGPT concept: the dock chief's header, a "service all" strip with the launch checklist and the
+## total, three cards (hull, fuel, missiles) with a drawing, the gauge and big buttons, and the price digest strip.
 func _services() -> void:
 	var ru := Game.lang() == "ru"
 	var sv: Dictionary = Game.economy["services"]
 	var cash := int(Game.state["cash"])
-	content.add_child(_tab_title(Game.t("services"), "Док станции: заделать пробоины, залить баки и пополнить ракеты перед вылетом." if ru else
-		"The station dock: patch the hull, fill the tanks and restock missiles before you launch."))
+	content.add_child(_npc_header("res://assets/ui/portraits/mechanic.jpg", Game.t("services"),
+		"Док станции: заделаем пробоины, зальём баки для гиперпрыжков и пополним ракеты перед вылетом." if ru else
+		"The station dock: we patch the hull, fill the tanks for hyperspace jumps and reload missiles before you launch.",
+		"tools", UiKit.ORANGE))
 	var hull_max := Game.stat("hull")
 	var hull := float(Game.state["hull"])
 	var rate_h := float(sv["repair_cr_per_hull_point"])
@@ -1612,71 +1614,89 @@ func _services() -> void:
 	var mp := int(sv["missile_cr"])
 	var mc := maxi(0, slots - have) * mp
 	var total := rc + fc + mc
-	# --- one press for everything
-	var strip := PanelContainer.new()
+	# --- service everything: the checklist, the total, one button
 	var all_ok := total == 0
-	strip.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(UiKit.GREEN if all_ok else UiKit.ORANGE, 0.55), 1))
-	var sh := UiKit.hbox(12)
+	var strip := PanelContainer.new()
+	strip.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.03, 0.09, 0.05, 0.9), UiKit.GREEN, 2, 9, 0.3) if all_ok else
+		UiKit.glow_style(Color(0.2, 0.09, 0.02, 0.92), UiKit.ORANGE, 2, 9, 0.45))
+	var sh := UiKit.hbox(14)
 	strip.add_child(sh)
-	var sl := UiKit.label(("Корабль готов к вылету: корпус цел, баки полны, ракеты на месте." if ru else
-		"Ready to launch: the hull is sound, the tanks are full, the racks are loaded.") if all_ok else
-		(("Обслужить всё — корпус, топливо и ракеты: %s" if ru else "Service everything - hull, fuel and missiles: %s") % UiKit.money(total)),
-		19, UiKit.GREEN if all_ok else UiKit.TEXT)
-	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	sh.add_child(sl)
+	var cv := UiKit.vbox(2)
+	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var ccap := UiKit.label("ГОТОВНОСТЬ К ВЫЛЕТУ" if ru else "READY TO LAUNCH", 15, UiKit.GREEN if all_ok else Color(1, 0.75, 0.45))
+	ccap.add_theme_font_override("font", UiKit.bold())
+	cv.add_child(ccap)
+	var checks := UiKit.hbox(18)
+	checks.add_child(_check_chip("Корпус" if ru else "Hull", rc == 0))
+	checks.add_child(_check_chip("Топливо" if ru else "Fuel", fc == 0))
+	checks.add_child(_check_chip("Ракеты" if ru else "Missiles", mc == 0))
+	cv.add_child(checks)
+	sh.add_child(cv)
+	sh.add_child(_vline(UiKit.GREEN if all_ok else UiKit.ORANGE))
+	var tv := UiKit.vbox(0)
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tcap := UiKit.label(("КОРАБЛЬ ГОТОВ" if ru else "ALL SET") if all_ok else ("ОБСЛУЖИТЬ ВСЁ" if ru else "SERVICE ALL"), 15, UiKit.TEXT)
+	tcap.add_theme_font_override("font", UiKit.bold())
+	tv.add_child(tcap)
+	tv.add_child(UiKit.label(("Можно лететь" if ru else "Clear to launch") if all_ok else UiKit.money(total), 26 if all_ok else 30,
+		UiKit.GREEN if all_ok else GOLD))
+	sh.add_child(tv)
 	if not all_ok:
-		var all_b := UiKit.accent_button(("Обслужить · %s" if ru else "Service · %s") % UiKit.money(total) if cash >= total else
-			(("На все деньги · %s" if ru else "All I can afford · %s") % UiKit.money(cash)), func():
-			_service_all()
-			show_tab(tab), 18)
+		var all_b := _dock_button(("Обслужить" if ru else "Service") if cash >= total else
+			(("На все деньги · %s" if ru else "All I can afford · %s") % UiKit.money(cash)), func(): _service_all())
 		all_b.disabled = cash <= 0
-		all_b.custom_minimum_size = Vector2(UiKit.px(240), UiKit.px(44))
+		all_b.custom_minimum_size.x = UiKit.px(220)
+		all_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		sh.add_child(all_b)
 	content.add_child(strip)
 	# --- the three cards
 	var cards := UiKit.hbox(12)
 	var hf := hull / maxf(hull_max, 1.0)
-	var hcol := UiKit.GREEN if hf > 0.66 else (Color(1.0, 0.75, 0.25) if hf > 0.33 else UiKit.RED)
+	var hcol := GOLD if hf > 0.33 else UiKit.RED
+	if hf > 0.995:
+		hcol = UiKit.GREEN
 	var hb: Array = []
 	if rc > 0:
-		hb.append(_small(("Починить · %s" if ru else "Repair · %s") % UiKit.money(rc), func(): _repair_by(missing, rc), cash >= rc))
+		hb.append(_dock_button(("Починить · %s" if ru else "Repair · %s") % UiKit.money(rc), func(): _repair_by(missing, rc), cash >= rc))
 		var pts := floorf(float(cash) / rate_h)
 		if cash < rc and pts >= 1.0:
 			hb.append(_small(("На %s · +%d ед." if ru else "%s · +%d pts") % [UiKit.money(int(ceil(pts * rate_h))), int(pts)],
 				func(): _repair_by(pts, int(ceil(pts * rate_h)))))
-	cards.add_child(_service_card("hull", "Корпус" if ru else "Hull", "%d / %d" % [int(hull), int(hull_max)], hf, hcol,
-		("Без повреждений" if ru else "No damage") if rc == 0 else (("Пробоины: %d ед. · %s за единицу" if ru else "Damage: %d pts · %s per point")
-		% [int(ceil(missing)), UiKit.money(int(rate_h))]), hb))
+	cards.add_child(_dock_card("hull", "Корпус" if ru else "Hull", "%d / %d" % [int(hull), int(hull_max)], hcol,
+		("Без повреждений" if ru else "No damage") if rc == 0 else (("Пробоины: %d ед. · %s за единицу" if ru else "%d damage points · %s per point")
+		% [int(ceil(missing)), UiKit.money(int(rate_h))]), hf, _gauge(hf, hcol), hb))
 	var reach := _systems_within(fuel)
 	var fb: Array = []
 	if fc > 0:
-		fb.append(_small(("Заправить · %s" if ru else "Refuel · %s") % UiKit.money(fc), func(): _refuel_by(need, fc), cash >= fc))
+		fb.append(_dock_button(("Заправить · %s" if ru else "Refuel · %s") % UiKit.money(fc), func(): _refuel_by(need, fc), cash >= fc))
 		var ly := floorf(float(cash) / rate_f * 10.0) / 10.0
 		if cash < fc and ly >= 0.1:
 			fb.append(_small(("На %s · +%.1f св. лет" if ru else "%s · +%.1f ly") % [UiKit.money(int(ceil(ly * rate_f))), ly],
 				func(): _refuel_by(ly, int(ceil(ly * rate_f)))))
-	var fsub := ("В досягаемости: %d %s" if ru else "In range: %d system%s") % [reach, _plural_sys(reach) if ru else ("" if reach == 1 else "s")]
+	var fsub := ("В досягаемости: %d %s" if ru else "%d system%s in range now") % [reach, _plural_sys(reach) if ru else ("" if reach == 1 else "s")]
 	if fc > 0:
-		var full := _systems_within(fuel_max)
-		fsub += (" · полный бак: %d" if ru else " · full tank: %d") % full
-	cards.add_child(_service_card("fuel", "Топливо" if ru else "Fuel", "%.1f / %.0f %s" % [fuel, fuel_max, Game.t("ly")],
-		fuel / maxf(fuel_max, 0.1), UiKit.TEAL, fsub, fb))
+		fsub += ("\nс полным баком: %d" if ru else "\n%d with a full tank") % _systems_within(fuel_max)
+	var ff := fuel / maxf(fuel_max, 0.1)
+	cards.add_child(_dock_card("fuel", "Топливо" if ru else "Fuel", "%.1f / %.0f" % [fuel, fuel_max], UiKit.TEAL,
+		fsub, ff, _gauge(ff, UiKit.TEAL), fb, Game.t("ly")))
 	var mb: Array = []
 	if slots == 0:
-		mb.append(_small("Подвеска на верфи" if ru else "Racks: shipyard", func(): show_tab.call_deferred("shipyard")))
-		cards.add_child(_service_card("missile", "Ракеты" if ru else "Missiles", "—", 0.0, UiKit.ORANGE,
-			"Сначала купите ракетную подвеску" if ru else "Buy a missile rack first", mb))
+		mb.append(_dock_button("Подвеска на верфи" if ru else "Racks: shipyard", func(): show_tab.call_deferred("shipyard")))
+		cards.add_child(_dock_card("missile", "Ракеты" if ru else "Missiles", "—", UiKit.ORANGE,
+			"Сначала купите ракетную подвеску на верфи" if ru else "Buy a missile rack at the shipyard first", 0.0, _missile_slots(0, 0), mb))
 	else:
 		var fill := mini(slots - have, cash / maxi(mp, 1))
 		if have < slots:
-			mb.append(_small("+1 · %s" % UiKit.money(mp), func(): _buy_missile(mp), cash >= mp))
+			var row := UiKit.hbox(8)
+			var one := _dock_button("+1 · %s" % UiKit.money(mp), func(): _buy_missile(mp), cash >= mp)
+			row.add_child(one)
 			if slots - have > 1:
-				mb.append(_small(("Все +%d · %s" if ru else "Fill +%d · %s") % [maxi(fill, 0), UiKit.money(maxi(fill, 0) * mp)],
-					func(): _buy_missile(mp, fill), fill > 1))
-		cards.add_child(_service_card("missile", "Ракеты" if ru else "Missiles", "%d / %d" % [have, slots], float(have) / float(slots),
-			UiKit.ORANGE, ("Подвеска полна" if ru else "Racks full") if have >= slots else (("%s за ракету" if ru else "%s per missile") % UiKit.money(mp)), mb))
+				row.add_child(_dock_button(("Все +%d" if ru else "Fill +%d") % maxi(fill, 0), func(): _buy_missile(mp, fill), fill > 1))
+			mb.append(row)
+		cards.add_child(_dock_card("missile", "Ракеты" if ru else "Missiles", "%d / %d" % [have, slots], UiKit.ORANGE,
+			("Подвеска полна" if ru else "Racks full") if have >= slots else (("%s за ракету" if ru else "%s per missile") % UiKit.money(mp)),
+			float(have) / float(slots), _missile_slots(have, slots), mb))
 	content.add_child(cards)
 	# --- price digest
 	var dc := int(sv["price_digest_cr"])
@@ -1686,51 +1706,152 @@ func _services() -> void:
 		if int(sy["id"]) != sid and Game.distance_ly(sid, int(sy["id"])) <= 12.0:
 			near += 1
 	var dp := PanelContainer.new()
-	dp.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(UiKit.TEAL, 0.3), 1))
-	var dh := UiKit.hbox(12)
+	dp.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.88), Color(UiKit.TEAL, 0.5), 2, 9))
+	var dh := UiKit.hbox(14)
 	dp.add_child(dh)
-	dh.add_child(_service_icon("digest", UiKit.TEAL))
-	var dv := UiKit.vbox(2)
-	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dv.add_child(UiKit.label(Game.t("price_digest"), 20, UiKit.TEAL))
+	var di := TextureRect.new()
+	di.texture = UiKit.pictogram("chart", UiKit.px(52), UiKit.TEAL)
+	di.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dh.add_child(di)
+	dh.add_child(_vline(UiKit.TEAL))
+	var dv := UiKit.vbox(0)
+	dv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var dcap := UiKit.label("СВОДКА ЦЕН" if ru else "PRICE DIGEST", 17, UiKit.TEXT)
+	dcap.add_theme_font_override("font", UiKit.bold())
+	dv.add_child(dcap)
+	dv.add_child(UiKit.label(UiKit.money(dc), 28, UiKit.TEAL))
+	dh.add_child(dv)
+	dh.add_child(_vline(UiKit.TEAL))
 	var dn := _note(("Цены всех %d систем в пределах 12 св. лет появятся на карте галактики — видно, где что выгодно продать." if ru else
 		"Prices of all %d systems within 12 ly go onto the galaxy map, so you can see where to sell.") % near, 15, UiKit.DIM)
-	dv.add_child(dn)
-	dh.add_child(dv)
-	var db := _small(("Купить · %s" if ru else "Buy · %s") % UiKit.money(dc), func(): _digest(dc), cash >= dc)
-	db.custom_minimum_size.x = UiKit.px(170)
+	dn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dh.add_child(dn)
+	var db := _dock_button(("Купить · %s" if ru else "Buy · %s") % UiKit.money(dc), func(): _digest(dc), cash >= dc)
+	db.custom_minimum_size.x = UiKit.px(200)
+	db.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dh.add_child(db)
 	content.add_child(dp)
 
 
-## A service card: icon and title, a big value, a gauge, one line of detail and its buttons.
-func _service_card(icon: String, title: String, value: String, frac: float, col: Color, sub: String, buttons: Array) -> Control:
+## A big orange dock button that rebuilds the tab after its action.
+func _dock_button(text: String, cb: Callable, enabled := true) -> Button:
+	var b := UiKit.big_button(text, func():
+		cb.call()
+		show_tab(tab), UiKit.ORANGE, "", 20)
+	b.custom_minimum_size.y = UiKit.px(50)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.disabled = not enabled
+	return b
+
+
+## One item of the launch checklist: a green tick or an orange warning sign and its name.
+func _check_chip(text: String, ok: bool) -> Control:
+	var h := UiKit.hbox(6)
+	var ic := TextureRect.new()
+	ic.texture = UiKit.pictogram("check" if ok else "warn", UiKit.px(24), UiKit.GREEN if ok else UiKit.ORANGE)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	var l := UiKit.label(text.to_upper(), 18, UiKit.TEXT if ok else Color(1, 0.85, 0.65))
+	l.add_theme_font_override("font", UiKit.bold())
+	h.add_child(l)
+	return h
+
+
+## A segmented gauge for a dock card.
+func _gauge(frac: float, col: Color) -> Control:
+	var bar := Control.new()
+	bar.custom_minimum_size = Vector2(0, UiKit.px(18))
+	var f := clampf(frac, 0.0, 1.0)
+	bar.draw.connect(func(): UiKit.bar(bar, Rect2(Vector2.ZERO, bar.size), f, col, 12))
+	return bar
+
+
+## The missile racks: one small missile per filled slot, a dashed empty frame per free one.
+func _missile_slots(have: int, slots: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, UiKit.px(40) if slots > 0 else 0)
+	c.draw.connect(func():
+		if slots <= 0:
+			return
+		var per_row := mini(slots, 12)
+		var rows := int(ceil(float(slots) / per_row))
+		var cell := minf(c.size.x / per_row, c.size.y / rows * 1.6)
+		var ch := c.size.y / rows
+		var x0 := (c.size.x - cell * per_row) * 0.5
+		for i in slots:
+			var r := Rect2(x0 + (i % per_row) * cell + cell * 0.12, floorf(float(i) / per_row) * ch + ch * 0.08, cell * 0.76, ch * 0.84)
+			if i < have:
+				var cx := r.position.x + r.size.x * 0.5
+				var w := r.size.x * 0.22
+				var top := r.position.y
+				var bot := r.end.y
+				c.draw_colored_polygon(PackedVector2Array([Vector2(cx, top), Vector2(cx + w, top + r.size.y * 0.25),
+					Vector2(cx + w, bot - r.size.y * 0.15), Vector2(cx + w * 2.0, bot), Vector2(cx - w * 2.0, bot),
+					Vector2(cx - w, bot - r.size.y * 0.15), Vector2(cx - w, top + r.size.y * 0.25)]), UiKit.ORANGE)
+			else:
+				var dash := maxf(3.0, r.size.y / 7.0)
+				var col := Color(UiKit.DIM, 0.7)
+				for side in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.end.x, r.position.y), r.end],
+						[r.end, Vector2(r.position.x, r.end.y)], [Vector2(r.position.x, r.end.y), r.position]]:
+					c.draw_dashed_line(side[0], side[1], col, 1.5, dash)
+				var m := r.get_center()
+				var k := minf(r.size.x, r.size.y) * 0.18
+				c.draw_line(m - Vector2(k, 0), m + Vector2(k, 0), col, 1.5)
+				c.draw_line(m - Vector2(0, k), m + Vector2(0, k), col, 1.5))
+	return c
+
+
+## A dock card: a drawing (the hull, the tank, the missiles), a divider, the name and the big value, a line of detail,
+## the gauge and the buttons (or a green "all good").
+func _dock_card(kind: String, title: String, value: String, col: Color, sub: String, frac: float, gauge: Control, buttons: Array,
+		unit := "") -> Control:
 	var pc := PanelContainer.new()
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pc.size_flags_stretch_ratio = 1.0
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(col, 0.5), 1))
-	var v := UiKit.vbox(6)
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.07, 0.11, 0.9), Color(col, 0.75), 2, 9, 0.2))
+	var v := UiKit.vbox(8)
 	pc.add_child(v)
-	var head := UiKit.hbox(8)
-	head.add_child(_service_icon(icon, col))
-	var hl := UiKit.label(title, 20, col)
-	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	head.add_child(hl)
-	v.add_child(head)
-	v.add_child(UiKit.label(value, 28, UiKit.TEXT))
-	var bar := Control.new()
-	bar.custom_minimum_size = Vector2(0, UiKit.px(12))
-	var f := clampf(frac, 0.0, 1.0)
-	bar.draw.connect(func(): UiKit.bar(bar, Rect2(Vector2.ZERO, bar.size), f, col, 16))
-	v.add_child(bar)
+	var top := UiKit.hbox(12)
+	var art := Control.new()
+	var s := float(UiKit.px(72))
+	art.custom_minimum_size = Vector2(s, s)
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art.draw.connect(_draw_dock_art.bind(art, kind, col, frac, s))
+	top.add_child(art)
+	top.add_child(_vline(col))
+	var tv := UiKit.vbox(0)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var th := UiKit.hbox(6)
+	var tl := UiKit.label(title.to_upper(), 20, UiKit.TEXT)
+	tl.add_theme_font_override("font", UiKit.bold())
+	th.add_child(tl)
+	if unit != "":
+		var ul := UiKit.label(unit, 15, Color(col, 0.75))
+		ul.size_flags_vertical = Control.SIZE_SHRINK_END
+		th.add_child(ul)
+	tv.add_child(th)
+	tv.add_child(UiKit.label(value, 30, col))
+	top.add_child(tv)
+	v.add_child(top)
 	var sl := UiKit.label(sub, 15, UiKit.DIM)
 	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sl.custom_minimum_size.x = UiKit.px(200)
+	sl.custom_minimum_size.x = UiKit.px(180)
+	sl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(sl)
+	v.add_child(gauge)
 	if buttons.is_empty():
-		var ok := UiKit.label("✓ " + ("В порядке" if Game.lang() == "ru" else "All good"), 17, UiKit.GREEN)
-		ok.custom_minimum_size.y = UiKit.px(40)
-		ok.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var ok := UiKit.hbox(8)
+		ok.alignment = BoxContainer.ALIGNMENT_CENTER
+		ok.custom_minimum_size.y = UiKit.px(50)
+		var ic := TextureRect.new()
+		ic.texture = UiKit.pictogram("check", UiKit.px(26), UiKit.GREEN)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ok.add_child(ic)
+		var ol := UiKit.label(("В порядке" if Game.lang() == "ru" else "All good").to_upper(), 18, UiKit.GREEN)
+		ol.add_theme_font_override("font", UiKit.bold())
+		ol.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ok.add_child(ol)
 		v.add_child(ok)
 	for b in buttons:
 		(b as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1738,42 +1859,51 @@ func _service_card(icon: String, title: String, value: String, frac: float, col:
 	return pc
 
 
-## Line icons for the dock cards: a hull plate with a weld seam, a fuel canister, a missile, a price chart.
-func _service_icon(kind: String, col: Color) -> Control:
-	var c := Control.new()
-	var s := float(UiKit.px(30))
-	c.custom_minimum_size = Vector2(s, s)
-	c.draw.connect(_draw_service_icon.bind(c, kind, col, s))
-	return c
-
-
-func _draw_service_icon(c: Control, kind: String, col: Color, s: float) -> void:
-	var w := 2.0
-	var k := s / 30.0
+## The card drawings: a ship seen from above (cracks when damaged), a fuel tank filled to the level, two missiles.
+func _draw_dock_art(c: Control, kind: String, col: Color, frac: float, s: float) -> void:
+	var w := maxf(2.0, s / 30.0)
 	match kind:
 		"hull":
-			var pts := PackedVector2Array([Vector2(15, 2), Vector2(27, 8), Vector2(25, 22), Vector2(15, 28), Vector2(5, 22), Vector2(3, 8), Vector2(15, 2)])
-			for i in pts.size():
-				pts[i] *= k
-			c.draw_polyline(pts, col, w)
-			c.draw_line(Vector2(9, 15) * k, Vector2(21, 15) * k, col, w)
-			for x in [10, 14, 18]:
-				c.draw_line(Vector2(x, 12) * k, Vector2(x + 2, 18) * k, Color(col, 0.7), 1.5)
+			var pts := PackedVector2Array()
+			for p in [[0.5, 0.04], [0.62, 0.4], [0.94, 0.7], [0.92, 0.86], [0.62, 0.78], [0.57, 0.95], [0.43, 0.95], [0.38, 0.78],
+					[0.08, 0.86], [0.06, 0.7], [0.38, 0.4]]:
+				pts.append(Vector2(p[0], p[1]) * s)
+			c.draw_colored_polygon(pts, Color(col, 0.14))
+			pts.append(pts[0])
+			c.draw_polyline(pts, col, w, true)
+			c.draw_line(Vector2(0.5, 0.22) * s, Vector2(0.5, 0.5) * s, Color(col, 0.7), w * 0.7)
+			var dmg := clampf(1.0 - frac, 0.0, 1.0)
+			if dmg > 0.02:
+				var cracks := [[[0.3, 0.72], [0.38, 0.66], [0.34, 0.6], [0.42, 0.55]], [[0.62, 0.48], [0.68, 0.56], [0.64, 0.6], [0.74, 0.66]],
+					[[0.46, 0.84], [0.52, 0.76], [0.48, 0.7]]]
+				var n := clampi(int(ceil(dmg * 3.0)), 1, 3)
+				for i in n:
+					var cp := PackedVector2Array()
+					for q in cracks[i]:
+						cp.append(Vector2(q[0], q[1]) * s)
+					c.draw_polyline(cp, UiKit.RED if frac < 0.34 else UiKit.ORANGE, w * 0.8, true)
 		"fuel":
-			c.draw_rect(Rect2(Vector2(7, 7) * k, Vector2(16, 21) * k), col, false, w)
-			c.draw_line(Vector2(11, 7) * k, Vector2(11, 3) * k, col, w)
-			c.draw_line(Vector2(11, 3) * k, Vector2(19, 3) * k, col, w)
-			c.draw_rect(Rect2(Vector2(10, 17) * k, Vector2(10, 8) * k), Color(col, 0.6))
+			var body := Rect2(Vector2(0.24, 0.16) * s, Vector2(0.52, 0.8) * s)
+			c.draw_rect(Rect2(Vector2(0.38, 0.04) * s, Vector2(0.24, 0.12) * s), col, false, w)
+			c.draw_rect(body, Color(col, 0.08))
+			var bands := 5
+			var bh := (body.size.y - w * 2.0) / bands
+			var lit := int(round(clampf(frac, 0.0, 1.0) * bands))
+			for i in bands:
+				var r := Rect2(body.position.x + w * 1.5, body.end.y - w - (i + 1) * bh + 1.5, body.size.x - w * 3.0, bh - 3.0)
+				c.draw_rect(r, Color(col, 0.85) if i < lit else Color(col, 0.12))
+			c.draw_rect(body, col, false, w)
 		"missile":
-			c.draw_line(Vector2(6, 24) * k, Vector2(22, 8) * k, col, w * 1.6)
-			c.draw_colored_polygon(PackedVector2Array([Vector2(22, 8) * k, Vector2(27, 3) * k, Vector2(24, 11) * k]), col)
-			c.draw_line(Vector2(6, 24) * k, Vector2(4, 18) * k, col, w)
-			c.draw_line(Vector2(6, 24) * k, Vector2(12, 26) * k, col, w)
-		"digest":
-			for i in 4:
-				var hgt: float = [8.0, 15.0, 11.0, 21.0][i]
-				c.draw_rect(Rect2(Vector2(4 + i * 6, 26 - hgt) * k, Vector2(4, hgt) * k), Color(col, 0.75))
-			c.draw_line(Vector2(3, 27) * k, Vector2(28, 27) * k, col, 1.5)
+			for x in [0.32, 0.68]:
+				var mw := 0.1
+				var poly := PackedVector2Array()
+				for p in [[x, 0.04], [x + mw, 0.2], [x + mw, 0.72], [x + mw * 1.9, 0.92], [x - mw * 1.9, 0.92], [x - mw, 0.72], [x - mw, 0.2]]:
+					poly.append(Vector2(p[0], p[1]) * s)
+				if frac > 0.0:
+					c.draw_colored_polygon(poly, Color(col, 0.35))
+				poly.append(poly[0])
+				c.draw_polyline(poly, col, w, true)
+				c.draw_line(Vector2(x - mw, 0.3) * s, Vector2(x + mw, 0.3) * s, Color(col, 0.7), w * 0.6)
 
 
 func _systems_within(ly: float) -> int:
@@ -1847,59 +1977,210 @@ func _digest(c: int) -> void:
 
 
 # ------------------------------------------------------------------ bank
-## Two balance cards (cash on board / in the bank), what a capture would cost right now, and two panels to move money.
+var _bank_amt := {1: -1, -1: -1}   # the amount chip picked in each panel (0.2.44): -1 is "all"
+const BANK_CHIPS := [1000, 10000, 100000, -1]
+
+
+## 0.2.44, after a ChatGPT concept: the clerk's header with the vault, two balance cards (cash on board / in the bank),
+## the total with a cash-vs-savings bar and the ransom risk, Deposit and Withdraw panels (chips pick the amount, a big
+## button moves it) and a tip strip.
 func _bank() -> void:
 	var ru := Game.lang() == "ru"
 	var cash := int(Game.state["cash"])
 	var bank := int(Game.state["bank"])
-	content.add_child(_tab_title("Галактический банк" if ru else "Galactic bank",
-		"Пираты забирают выкуп с наличных на борту. Деньги на счёте в сохранности, снять их можно на любой станции." if ru else
-		"Pirates take their ransom from the cash on board. Money in the bank is safe and can be drawn at any station."))
-	var h := UiKit.hbox(12)
-	h.add_child(_big_card("Наличные на борту" if ru else "Cash on board", UiKit.money(cash), UiKit.TEAL,
-		"в плену заберут 30 %" if ru else "30% goes to pirates if captured"))
-	h.add_child(_big_card("На счёте" if ru else "In the bank", UiKit.money(bank), UiKit.GREEN,
-		"в сохранности" if ru else "safe"))
-	content.add_child(h)
-	var total := cash + bank
-	var share := Control.new()
-	share.custom_minimum_size = Vector2(0, UiKit.px(10))
-	var frac := float(bank) / float(total) if total > 0 else 0.0
-	share.draw.connect(func():
-		share.draw_rect(Rect2(Vector2.ZERO, share.size), Color(UiKit.TEAL, 0.55))
-		share.draw_rect(Rect2(Vector2(share.size.x * (1.0 - frac), 0), Vector2(share.size.x * frac, share.size.y)), Color(UiKit.GREEN, 0.8)))
-	content.add_child(share)
 	var r := Game.ransom_now()
-	var risk := ("Всего %s. Если пираты возьмут вас в плен сейчас, выкуп составит %s." if ru else
-		"Total %s. If pirates captured you now, the ransom would be %s.") % [UiKit.money(total), UiKit.money(r)]
-	content.add_child(_note(risk, 17, UiKit.RED if r > 2000 else UiKit.DIM))
+	content.add_child(_npc_header("res://assets/ui/portraits/banker.jpg", "Галактический банк" if ru else "Galactic bank",
+		"Храните кредиты в надёжном месте. Наличные на борту пираты берут в выкуп, деньги на счёте в сохранности и доступны на любой станции." if ru else
+		"Keep your credits safe. Pirates take their ransom from the cash on board; money in the bank is secure and available at any station.",
+		"vault", UiKit.TEAL))
+	var bal := UiKit.hbox(12)
+	bal.add_child(_balance_card("wallet", "Наличные на борту" if ru else "Cash on board", UiKit.money(cash), UiKit.TEAL,
+		(("Под угрозой: %s при плене" if ru else "At risk: %s if captured") % UiKit.money(r)) if cash > 0 else
+		("Пусто — пиратам нечего взять с борта" if ru else "Empty - nothing on board for pirates"), UiKit.RED if cash > 0 else UiKit.DIM))
+	bal.add_child(_balance_card("safe", "На счёте" if ru else "In the bank", UiKit.money(bank), UiKit.GREEN,
+		"В сохранности от пиратов" if ru else "Safe from pirates", UiKit.GREEN))
+	content.add_child(bal)
+	# --- the total, the split bar and the ransom
+	var mid := UiKit.hbox(12)
+	var tp := PanelContainer.new()
+	tp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tp.size_flags_stretch_ratio = 2.0
+	tp.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.88), Color(UiKit.TEAL, 0.5), 2, 9))
+	var th := UiKit.hbox(16)
+	tp.add_child(th)
+	var tv := UiKit.vbox(0)
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var trow := UiKit.hbox(10)
+	var tcap := UiKit.label("ВСЕГО" if ru else "TOTAL", 20, UiKit.TEXT)
+	tcap.add_theme_font_override("font", UiKit.bold())
+	tcap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	trow.add_child(tcap)
+	trow.add_child(UiKit.label(UiKit.money(cash + bank), 28, GOLD))
+	tv.add_child(trow)
+	tv.add_child(UiKit.label("наличные / счёт" if ru else "cash vs savings", 14, UiKit.DIM))
+	th.add_child(tv)
+	var total := cash + bank
+	var frac := float(cash) / float(total) if total > 0 else 0.0
+	var split := Control.new()
+	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.custom_minimum_size = Vector2(UiKit.px(120), UiKit.px(26))
+	split.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	split.draw.connect(func():
+		var sz := split.size
+		var rr := Rect2(Vector2.ZERO, sz)
+		split.draw_rect(rr, Color(0, 0, 0, 0.45))
+		if total > 0:
+			var cw := sz.x * frac
+			if cw > 0.5:
+				split.draw_rect(Rect2(0, 0, cw, sz.y), Color(UiKit.TEAL, 0.9))
+			if cw < sz.x - 0.5:
+				split.draw_rect(Rect2(cw, 0, sz.x - cw, sz.y), Color(UiKit.GREEN, 0.85))
+			split.draw_rect(Rect2(0, 0, sz.x, sz.y * 0.35), Color(1, 1, 1, 0.12))
+		split.draw_rect(rr, Color(UiKit.TEAL, 0.6), false, 1.5))
+	th.add_child(split)
+	mid.add_child(tp)
+	var rp := PanelContainer.new()
+	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hot := cash > 0
+	rp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.2, 0.04, 0.04, 0.9), UiKit.RED, 2, 9, 0.35) if hot else
+		UiKit.panel_style(Color(0.03, 0.06, 0.09, 0.85), Color(UiKit.DIM, 0.35), 2, 9))
+	var rh := UiKit.hbox(12)
+	rp.add_child(rh)
+	var sk := TextureRect.new()
+	sk.texture = UiKit.pictogram("skull", UiKit.px(48), UiKit.RED if hot else UiKit.DIM)
+	sk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rh.add_child(sk)
+	var rv := UiKit.vbox(0)
+	var rcap := UiKit.label("РИСК ВЫКУПА" if ru else "PIRATE RANSOM RISK", 15, Color(1, 0.6, 0.55) if hot else UiKit.DIM)
+	rcap.add_theme_font_override("font", UiKit.bold())
+	rv.add_child(rcap)
+	rv.add_child(UiKit.label(UiKit.money(r), 28, UiKit.RED if hot else UiKit.DIM))
+	rh.add_child(rv)
+	mid.add_child(rp)
+	content.add_child(mid)
+	# --- deposit / withdraw
 	var acts := UiKit.hbox(12)
 	acts.add_child(_money_panel("Положить на счёт" if ru else "Deposit", cash, 1, ru))
 	acts.add_child(_money_panel("Снять со счёта" if ru else "Withdraw", bank, -1, ru))
 	content.add_child(acts)
-	content.add_child(_note("Совет: перед вылетом в дикий космос положите деньги на счёт, на покупки снимайте сколько нужно." if ru else
-		"Tip: bank your money before a trip into wild space, draw what you need for shopping.", 15, UiKit.DIM))
+	# --- the tip
+	var tip := PanelContainer.new()
+	tip.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.8), Color(UiKit.TEAL, 0.35), 1, 7))
+	var tiph := UiKit.hbox(12)
+	tip.add_child(tiph)
+	var ii := TextureRect.new()
+	ii.texture = UiKit.pictogram("info", UiKit.px(30), UiKit.TEAL)
+	ii.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tiph.add_child(ii)
+	var tl := _note("Совет: перед вылетом в дикий космос положите деньги на счёт, на покупки снимайте сколько нужно." if ru else
+		"Tip: bank your cash before flying into wild space, draw what you need for shopping.", 16, UiKit.TEXT)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tiph.add_child(tl)
+	content.add_child(tip)
 
 
-func _money_panel(title: String, have: int, dir: int, ru: bool) -> Control:
+## The header of a station service (0.2.44): the person behind the counter, the title in capitals, one line of what
+## the place does and a large emblem.
+func _npc_header(portrait: String, title: String, sub: String, emblem: String, col: Color) -> Control:
+	var hp := PanelContainer.new()
+	hp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.07, 0.11, 0.9), Color(col, 0.7), 2, 9, 0.22))
+	var head := UiKit.hbox(16)
+	hp.add_child(head)
+	var tp := TextureRect.new()
+	tp.texture = load(portrait)
+	tp.custom_minimum_size = Vector2(UiKit.px(112), UiKit.px(112))
+	tp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	head.add_child(tp)
+	var tv := UiKit.vbox(4)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	var tl := UiKit.label(title.to_upper(), 34, UiKit.TEXT)
+	tl.add_theme_font_override("font", UiKit.bold())
+	tv.add_child(tl)
+	tv.add_child(_note(sub, 16, UiKit.DIM))
+	head.add_child(tv)
+	var em := TextureRect.new()
+	em.texture = UiKit.pictogram(emblem, UiKit.px(84), col)
+	em.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(em)
+	return hp
+
+
+## A balance card: a big pictogram, a divider, the caption in capitals, the amount and a coloured line under it.
+func _balance_card(icon: String, caption: String, value: String, col: Color, sub: String, sub_col: Color) -> Control:
 	var pc := PanelContainer.new()
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(UiKit.GREEN if dir > 0 else UiKit.TEAL, 0.45), 1))
-	var v := UiKit.vbox(8)
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.07, 0.11, 0.9), Color(col, 0.75), 2, 9, 0.2))
+	var h := UiKit.hbox(14)
+	pc.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = UiKit.pictogram(icon, UiKit.px(64), col)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	h.add_child(_vline(col))
+	var v := UiKit.vbox(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cl := UiKit.label(caption.to_upper(), 17, UiKit.TEXT)
+	cl.add_theme_font_override("font", UiKit.bold())
+	v.add_child(cl)
+	v.add_child(UiKit.label(value, 36, col))
+	var sl := UiKit.label(sub, 15, sub_col)
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(sl)
+	h.add_child(v)
+	return pc
+
+
+## A thin vertical divider in a card.
+func _vline(col: Color) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(2, UiKit.px(56))
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.draw.connect(func(): c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(col, 0.45)))
+	return c
+
+
+## Deposit (dir 1) or Withdraw (dir -1): amount chips (1 000 / 10 000 / 100 000 / all) and one big button that moves it.
+func _money_panel(title: String, have: int, dir: int, ru: bool) -> Control:
+	var col := UiKit.GREEN if dir > 0 else UiKit.TEAL
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.88), Color(col, 0.55), 2, 9))
+	var v := UiKit.vbox(10)
 	pc.add_child(v)
-	v.add_child(UiKit.label(title, 20, UiKit.GREEN if dir > 0 else UiKit.TEAL))
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", UiKit.px(8))
-	g.add_theme_constant_override("v_separation", UiKit.px(8))
-	v.add_child(g)
-	for amt in [1000, 10000, 100000]:
-		var b := _small(UiKit.money(amt), func(): _move(amt * dir), have >= amt)
+	var hh := UiKit.hbox(10)
+	var ic := TextureRect.new()
+	ic.texture = UiKit.pictogram("safe" if dir > 0 else "wallet", UiKit.px(34), GOLD)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hh.add_child(ic)
+	var tl := UiKit.label(title.to_upper(), 22, UiKit.TEXT)
+	tl.add_theme_font_override("font", UiKit.bold())
+	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(tl)
+	v.add_child(hh)
+	var pick := int(_bank_amt[dir])
+	if pick > have:
+		pick = -1
+	var chips := UiKit.hbox(8)
+	for amt in BANK_CHIPS:
+		var a := int(amt)
+		var b := _small(("Всё" if ru else "All") if a < 0 else ("%dK" % (a / 1000)), func():
+			_bank_amt[dir] = a, a < 0 or have >= a)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		g.add_child(b)
-	var all := _small(("Всё (%s)" if ru else "All (%s)") % UiKit.money(have), func(): _move(have * dir), have > 0)
-	all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	g.add_child(all)
+		if a == pick:
+			b.add_theme_stylebox_override("normal", UiKit.glow_style(Color(col.r * 0.25, col.g * 0.25, col.b * 0.25, 0.95), col, 2, 6, 0.4))
+			b.add_theme_color_override("font_color", Color.WHITE)
+		chips.add_child(b)
+	v.add_child(chips)
+	var amount := have if pick < 0 else pick
+	var go := UiKit.big_button(("%s · %s" % ["Положить" if ru else "Deposit", UiKit.money(amount)]) if dir > 0 else
+		("%s · %s" % ["Снять" if ru else "Withdraw", UiKit.money(amount)]), func():
+		_move(amount * dir)
+		show_tab(tab), UiKit.ORANGE, "", 22)
+	go.disabled = amount <= 0
+	v.add_child(go)
 	return pc
 
 
@@ -1917,20 +2198,6 @@ func _tab_title(title: String, sub: String) -> Control:
 	if sub != "":
 		v.add_child(_note(sub, 16, UiKit.DIM))
 	return v
-
-
-## A card with a caption, one big value and a small line under it.
-func _big_card(caption: String, value: String, col: Color, sub := "") -> Control:
-	var pc := PanelContainer.new()
-	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(col, 0.45), 1))
-	var v := UiKit.vbox(0)
-	pc.add_child(v)
-	v.add_child(UiKit.label(caption, 15, UiKit.DIM))
-	v.add_child(UiKit.label(value, 30, col))
-	if sub != "":
-		v.add_child(UiKit.label(sub, 14, UiKit.DIM))
-	return pc
 
 
 ## A stat tile (0.2.43): a pictogram, the value and a two-line caption in capitals.
