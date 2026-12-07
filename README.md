@@ -347,6 +347,11 @@ station kind, `assets/ui/stations/{ring,mining,spaceport}.jpg` cut from `concept
 and kind over a fade, then cash / bank / hold with pictograms), tab buttons with pictograms in bold capitals (the open
 tab lit orange) and a big orange LAUNCH with a rocket. On short screens the picture gives up height first, then the
 buttons shrink.
+The Jobs and News tabs (0.2.46) follow `concept/ui/jobs.png` and `concept/ui/news.png`: the dispatcher / news anchor
+header (`assets/ui/portraits/dispatcher.jpg`, `anchor.jpg`, cut from `concept/ui/jobs_news_portraits.png`) with the
+active-jobs counter or the time to the next board, Marta's errand as an orange strip, contract cards (picture, type
+chips, target, distance, reward, Take / Drop), story cards with the good or pirate ship, price change, distance, time
+left and Course, and the pirate bases list. Check with `--autotest --fresh --jobshots` (renders/game/at_59_jobs*, at_60_news*).
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

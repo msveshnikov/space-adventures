@@ -1042,7 +1042,7 @@ func _features_034() -> void:
 	await shot("19a_news")
 	var cards := 0
 	for c in su.content.get_children():
-		if c is PanelContainer:
+		if c.has_meta("news"):
 			cards += 1
 	check(cards == 3, "the News tab shows the three stories (%d cards)" % cards)
 	# ---- the black market: weapons are banned in Helios, still sell there at x1.4
@@ -1746,6 +1746,10 @@ func _run() -> void:
 		await _bounty_shots()
 		get_tree().quit()
 		return
+	if Game.has_arg("--jobshots"):
+		await _job_shots()
+		get_tree().quit()
+		return
 	if Game.has_arg("--bankshots"):
 		await _bank_shots()
 		get_tree().quit()
@@ -2198,6 +2202,49 @@ func _run() -> void:
 ## --bountyshots (0.2.43): the Bounties tab after its concept - a payout on docking, then bounties still to collect,
 ## with a made-up leaderboard (the player in it below the top five) - and the trade chip.
 ## The bank and the dock services tabs in a few states (0.2.44).
+## 0.2.46: the Jobs and News tabs after concept/ui/jobs.png and news.png.
+func _job_shots() -> void:
+	await wait(1.5)
+	w().load_system(1, "docked")
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	var ui = main.station_ui
+	if ui.marta_dlg:
+		ui._marta_close()
+	Game.state["tutorial_done"] = true
+	ui.tut_box.visible = false
+	ui.show_tab("jobs")
+	await wait(0.4)
+	await shot("59_jobs_empty")
+	check(_fits_width(ui.content), "jobs tab, nothing taken: no sideways scrolling")
+	var offs := Contracts.offers(1, int(Game.state.get("station", 0)))
+	check(offs.size() >= 2, "job offers to take (%d)" % offs.size())
+	for c in offs.slice(0, 2):
+		Contracts.take(c)
+	Game.state["cargo"] = {str(offs[0].get("good", "iron")): 3}
+	Game.state["errand"] = {"sys": 1, "from_st": 0, "to_st": 1, "good": "medicine", "qty": 4, "reward": 7400, "scen": 0,
+		"km": 2400.0, "time": 300.0, "deadline": Game.play_time + 200.0, "undock_t": -1.0, "ambush": false}
+	ui.show_tab("jobs")
+	await wait(0.4)
+	await shot("59b_jobs_taken")
+	check(_fits_width(ui.content), "jobs tab with jobs and an errand: no sideways scrolling")
+	ui._sc.scroll_vertical = 10000
+	await wait(0.3)
+	await shot("59c_jobs_bottom")
+	Game.state["errand"] = {}
+	Game.news_override = [{"kind": "shortage", "sys": 1, "good": "medicine", "ends": Game.news_now() + 4000, "id": "t0"},
+		{"kind": "glut", "sys": 0, "good": "iron", "ends": Game.news_now() + 1500, "id": "t1"},
+		{"kind": "pirates", "sys": 20, "ends": Game.news_now() + 600, "id": "t2"}]
+	ui.show_tab("news")
+	await wait(0.4)
+	await shot("60_news")
+	check(_fits_width(ui.content), "news tab: no sideways scrolling")
+	ui._sc.scroll_vertical = 10000
+	await wait(0.3)
+	await shot("60b_news_bottom")
+	Game.news_override = []
+
+
 func _bank_shots() -> void:
 	await wait(1.5)
 	w().load_system(1, "docked")

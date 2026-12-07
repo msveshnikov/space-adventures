@@ -2207,25 +2207,13 @@ func _bank() -> void:
 	acts.add_child(_money_panel("Положить на счёт" if ru else "Deposit", cash, 1, ru))
 	acts.add_child(_money_panel("Снять со счёта" if ru else "Withdraw", bank, -1, ru))
 	content.add_child(acts)
-	# --- the tip
-	var tip := PanelContainer.new()
-	tip.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.8), Color(UiKit.TEAL, 0.35), 1, 7))
-	var tiph := UiKit.hbox(12)
-	tip.add_child(tiph)
-	var ii := TextureRect.new()
-	ii.texture = UiKit.pictogram("info", UiKit.px(30), UiKit.TEAL)
-	ii.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tiph.add_child(ii)
-	var tl := _note("Совет: перед вылетом в дикий космос положите деньги на счёт, на покупки снимайте сколько нужно." if ru else
-		"Tip: bank your cash before flying into wild space, draw what you need for shopping.", 16, UiKit.TEXT)
-	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tiph.add_child(tl)
-	content.add_child(tip)
+	content.add_child(_tip("Совет: перед вылетом в дикий космос положите деньги на счёт, на покупки снимайте сколько нужно." if ru else
+		"Tip: bank your cash before flying into wild space, draw what you need for shopping."))
 
 
 ## The header of a station service (0.2.44): the person behind the counter, the title in capitals, one line of what
 ## the place does and a large emblem.
-func _npc_header(portrait: String, title: String, sub: String, emblem: String, col: Color) -> Control:
+func _npc_header(portrait: String, title: String, sub: String, emblem: String, col: Color, extra: Control = null) -> Control:
 	var hp := PanelContainer.new()
 	hp.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.07, 0.11, 0.9), Color(col, 0.7), 2, 9, 0.22))
 	var head := UiKit.hbox(16)
@@ -2244,6 +2232,8 @@ func _npc_header(portrait: String, title: String, sub: String, emblem: String, c
 	tv.add_child(tl)
 	tv.add_child(_note(sub, 16, UiKit.DIM))
 	head.add_child(tv)
+	if extra:
+		head.add_child(extra)
 	var em := TextureRect.new()
 	em.texture = UiKit.pictogram(emblem, UiKit.px(84), col)
 	em.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2420,31 +2410,156 @@ func _rank_card(kind: String, ru: bool) -> Control:
 
 
 # ------------------------------------------------------------------ jobs (Contracts)
+## 0.2.46, after concept/ui/jobs.png: the dispatcher's header with the active-jobs counter, Marta's urgent errand as an
+## orange strip, MY JOBS and OFFERS as contract cards (a picture of the job, type chips, the target, the distance, the
+## reward and a big button), the oddities log and a tip strip.
 func _jobs() -> void:
 	var ru := Game.lang() == "ru"
 	var act := Contracts.active()
-	content.add_child(UiKit.label(Game.t("jobs"), 26, UiKit.ORANGE))
+	content.add_child(_npc_header("res://assets/ui/portraits/dispatcher.jpg", Game.t("jobs"),
+		"Контракты станции: доставка, разведка и охота на пиратских асов. Одновременно — до трёх." if ru else
+		"Station contracts: deliveries, scouting and pirate-ace hunts. Up to three at a time.", "clipboard", UiKit.TEAL,
+		_header_chip("Активные" if ru else "Active", "%d / %d" % [act.size(), Contracts.MAX_ACTIVE], GOLD)))
 	var er := Contracts.errand()
 	if not er.is_empty():
-		content.add_child(UiKit.label("Поручение Марты" if ru else "Marta's errand", 20, UiKit.ORANGE))
-		content.add_child(_note(Contracts.errand_text(er).split("\n")[0], 18, UiKit.TEXT))
-		content.add_child(UiKit.label(("Осталось %s · награда %s" if ru else "%s left · reward %s") % [Contracts._clock(Contracts.errand_left()), UiKit.money(int(er["reward"]))], 18, UiKit.GREEN))
-	content.add_child(UiKit.label(("Взятые задания: %d из %d" if ru else "Your jobs: %d of %d") % [act.size(), Contracts.MAX_ACTIVE], 20, UiKit.TEAL))
+		content.add_child(_errand_strip(er, ru))
+	content.add_child(_section("Мои задания" if ru else "My jobs", "clipboard", UiKit.TEAL))
 	if act.is_empty():
-		content.add_child(_note("Пока нет. Возьмите задание ниже." if ru else "None yet. Take one below."))
+		content.add_child(_empty_strip("Пока нет. Возьмите задание из предложений ниже." if ru else "None yet. Take one of the offers below."))
 	for c in act:
 		content.add_child(_job_card(c, true))
 	_odd_journal(ru)
-	content.add_child(UiKit.label("Предложения станции" if ru else "Offers here", 20, UiKit.TEAL))
+	content.add_child(_section("Предложения" if ru else "Offers", "box", UiKit.TEAL))
 	var offs := Contracts.offers(int(Game.state["system"]), int(Game.state.get("station", 0)))
 	if offs.is_empty():
-		content.add_child(_note("Новых заданий нет — загляните позже." if ru else "Nothing new - check back later."))
+		content.add_child(_empty_strip("Новых заданий нет — загляните позже." if ru else "Nothing new - check back later."))
 	for c in offs:
 		content.add_child(_job_card(c, false))
-	content.add_child(_note(("Доставку засчитывают при стыковке на нужной станции, если товар в трюме. Разведку — при стыковке в той системе. " +
-		"Охота: ас появится в полёте по системе; награда — при стыковке. Дальние системы платят в полтора раза больше. Предложения меняются каждые 15 минут.") if ru else
-		("A delivery counts when you dock at the right station with the goods aboard; scouting - when you dock in that system. " +
-		"Hunt: the ace shows up while you fly in that system; paid when you dock. Far systems pay half as much again. Offers change every 15 minutes.")))
+	content.add_child(_tip(("Доставку засчитывают при стыковке на нужной станции, если товар в трюме; разведку — при стыковке в той системе; " +
+		"аса ищите в полёте по его системе, награда — при стыковке. Дальние системы платят в полтора раза больше, предложения меняются каждые 15 минут.") if ru else
+		("A delivery counts when you dock at the right station with the goods aboard; scouting - when you dock in that system; " +
+		"the ace shows up while you fly in their system, paid when you dock. Far systems pay half as much again; offers change every 15 minutes.")))
+
+
+## Marta's urgent errand (0.2.46): her portrait, URGENT ERRAND, what goes where, the clock and the fee.
+func _errand_strip(er: Dictionary, ru: bool) -> Control:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.14, 0.06, 0.01, 0.92), UiKit.ORANGE, 2, 9, 0.4))
+	var h := UiKit.hbox(14)
+	pc.add_child(h)
+	var tp := TextureRect.new()
+	tp.texture = load("res://assets/ui/portraits/instructor.jpg")
+	tp.custom_minimum_size = Vector2(UiKit.px(72), UiKit.px(72))
+	tp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(tp)
+	var v1 := UiKit.vbox(0)
+	v1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var th := UiKit.hbox(8)
+	th.add_child(_icon("warn", 26, UiKit.ORANGE))
+	var tl := UiKit.label("Срочное поручение" if ru else "Urgent errand", 22, UiKit.ORANGE)
+	tl.text = tl.text.to_upper()
+	tl.add_theme_font_override("font", UiKit.bold())
+	th.add_child(tl)
+	v1.add_child(th)
+	v1.add_child(UiKit.label(Game.name_of(Game.tutorial_data.get("instructor", {})), 15, UiKit.TEXT))
+	h.add_child(v1)
+	h.add_child(_vline(UiKit.ORANGE))
+	var v2 := UiKit.vbox(4)
+	v2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var what := _note(("%d т «%s» → «%s»" if ru else "%d t of %s → %s") % [int(er["qty"]), Contracts.good_name(str(er["good"])),
+		Contracts.station_name(int(er["sys"]), int(er["to_st"]))], 18, UiKit.TEXT)
+	what.add_theme_font_override("font", UiKit.bold())
+	v2.add_child(what)
+	v2.add_child(_meta("clock", ("Осталось %s" if ru else "%s left") % Contracts._clock(Contracts.errand_left()), UiKit.ORANGE))
+	h.add_child(v2)
+	h.add_child(_vline(UiKit.ORANGE))
+	h.add_child(_reward_box(int(er["reward"]), GOLD, ru))
+	return pc
+
+
+## A contract (0.2.46): the job's picture, type chips (and FAR SYSTEM), the target, where and how far, the reward and
+## TAKE (an offer) or DROP (one of yours).
+func _job_card(c: Dictionary, mine: bool) -> Control:
+	var ru := Game.lang() == "ru"
+	var kind := str(c["type"])
+	var sid := int(c["sys"])
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.08, 0.12, 0.9), Color(UiKit.TEAL, 0.85), 2, 8, 0.25) if mine else
+		UiKit.panel_style(Color(0.02, 0.07, 0.1, 0.86), Color(UiKit.TEAL, 0.4), 2, 8))
+	var h := UiKit.hbox(14)
+	pc.add_child(h)
+	var art := _icon({"delivery": "box", "scout": "radar", "hunt": "target"}.get(kind, "box"), 54, UiKit.TEAL)
+	h.add_child(art)
+	h.add_child(_vline(UiKit.TEAL))
+	var v := UiKit.vbox(3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(v)
+	var chips := UiKit.hbox(8)
+	chips.add_child(_chip({"delivery": "Доставка" if ru else "Delivery", "scout": "Разведка" if ru else "Scouting",
+		"hunt": "Охота" if ru else "Hunt"}.get(kind, kind), UiKit.TEAL))
+	if bool(Game.system_brief(sid).get("deep", false)):
+		chips.add_child(_chip("Дальняя система" if ru else "Far system", GOLD))
+	v.add_child(chips)
+	var title := ""
+	match kind:
+		"delivery":
+			title = ("%d т «%s» → %s" if ru else "%d t of %s → %s") % [int(c["qty"]), Contracts.good_name(str(c["good"])),
+				Contracts.station_name(sid, int(c["station"]))]
+		"scout":
+			title = ("Разведать %s и пристыковаться" if ru else "Scout %s and dock there") % Game.sys_name(sid)
+		"hunt":
+			var a := Contracts.ace_name(int(c["ace"]))
+			title = ("Уничтожить пиратского аса «%s»" if ru else "Destroy the pirate ace \"%s\"") % (a[0] if ru else a[1])
+	var tl := _note(title, 19, UiKit.TEXT)
+	tl.add_theme_font_override("font", UiKit.bold())
+	v.add_child(tl)
+	var here := int(Game.state["system"]) == sid
+	var where := "%s · %s" % [Game.sys_name(sid), ("здесь" if ru else "here") if here else
+		"%.0f %s" % [Game.distance_ly(int(Game.state["system"]), sid), Game.t("ly")]]
+	var mh := UiKit.hbox(UiKit.px(18))
+	mh.add_child(_meta("pin", where, UiKit.DIM))
+	if mine and kind == "delivery":
+		var have := int(Game.state["cargo"].get(str(c["good"]), 0))
+		var need := int(c["qty"])
+		mh.add_child(_meta("box", ("В трюме %d / %d т" if ru else "In the hold %d / %d t") % [mini(have, need), need],
+			UiKit.GREEN if have >= need else UiKit.ORANGE))
+	v.add_child(mh)
+	if kind == "hunt":
+		v.add_child(_meta("check", "Награда — при стыковке после победы" if ru else "Paid when you dock after the kill", UiKit.DIM))
+	h.add_child(_vline(UiKit.TEAL))
+	h.add_child(_reward_box(int(c["reward"]), UiKit.GREEN if mine else GOLD, ru))
+	var b: Button
+	if mine:
+		b = UiKit.big_button("Отказаться" if ru else "Drop", func():
+			Contracts.abandon(str(c["id"]))
+			show_tab(tab), UiKit.RED, "", 18)
+	else:
+		b = UiKit.big_button("Взять" if ru else "Take", func():
+			Contracts.take(c)
+			show_tab(tab), UiKit.ORANGE, "", 20)
+		b.disabled = Contracts.active().size() >= Contracts.MAX_ACTIVE
+	b.custom_minimum_size = Vector2(UiKit.px(124), UiKit.px(50))
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(b)
+	return pc
+
+
+## REWARD over the amount, in a column of its own.
+func _reward_box(amount: int, col: Color, ru: bool) -> Control:
+	var v := UiKit.vbox(0)
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.custom_minimum_size.x = UiKit.px(118)
+	var cl := UiKit.label("НАГРАДА" if ru else "REWARD", 13, col)
+	cl.add_theme_font_override("font", UiKit.bold())
+	v.add_child(cl)
+	var vl := UiKit.label(UiKit.money(amount), 22, col)
+	vl.add_theme_font_override("font", UiKit.bold())
+	v.add_child(vl)
+	return v
 
 
 ## Strange finds far from home (Oddities): the Echo investigation and the latest entries of the journal.
@@ -2478,31 +2593,6 @@ func _odd_journal(ru: bool) -> void:
 		content.add_child(_note(("Институт заплатит %s при следующей стыковке." if ru else "The institute pays %s at your next docking.") % UiKit.money(pay), 16, UiKit.GREEN))
 
 
-func _job_card(c: Dictionary, mine: bool) -> Control:
-	var ru := Game.lang() == "ru"
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.08, 0.1, 0.8), UiKit.TEAL if mine else UiKit.TEAL_DIM, 1))
-	var h := UiKit.hbox(10)
-	var v := UiKit.vbox(2)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var kind: String = {"delivery": "ДОСТАВКА" if ru else "DELIVERY", "scout": "РАЗВЕДКА" if ru else "SCOUTING", "hunt": "ОХОТА" if ru else "HUNT"}.get(str(c["type"]), "")
-	if bool(Game.system_brief(int(c["sys"])).get("deep", false)):
-		kind += "  ·  " + ("дальняя система" if ru else "far system")
-	v.add_child(UiKit.label(kind, 16, UiKit.ORANGE))
-	v.add_child(_note(Contracts.describe(c), 18, UiKit.TEXT))
-	v.add_child(UiKit.label(("Награда: %s" if ru else "Reward: %s") % UiKit.money(int(c["reward"])), 18, UiKit.GREEN))
-	h.add_child(v)
-	var b: Button
-	if mine:
-		b = _small("Отказаться" if ru else "Drop", func(): Contracts.abandon(str(c["id"])))
-	else:
-		b = _small("Взять" if ru else "Take", func(): Contracts.take(c), Contracts.active().size() < Contracts.MAX_ACTIVE)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(b)
-	pc.add_child(h)
-	return pc
-
-
 ## A paragraph that wraps to the panel width (a plain label made the whole tab scroll sideways).
 func _note(text: String, size: int = 16, col: Color = UiKit.DIM) -> Label:
 	var l := UiKit.label(text, size, col)
@@ -2511,63 +2601,217 @@ func _note(text: String, size: int = 16, col: Color = UiKit.DIM) -> Label:
 	return l
 
 
-# ------------------------------------------------------------------ galaxy news (0.2.34)
-## The three stories of the moment (the same for every pilot), each with where, what it means, how long it lasts,
-## how far it is and a button that sets the course; then the pirate bases and whether they stand.
+# ------------------------------------------------------------------ galaxy news (0.2.34; 0.2.46 after concept/ui/news.png)
+## The anchor's header with the time to the next board, the three stories of the moment as cards (a picture of the good
+## or the pirate ship, the tag, the headline, the price change, where, how long and a COURSE button), then the pirate
+## bases, each with its state, distance and a course.
 func _news() -> void:
 	var ru := Game.lang() == "ru"
 	var cur := int(Game.state["system"])
-	content.add_child(_tab_title("Новости галактики" if ru else "Galaxy news",
-		"Сводка меняется каждые 40 минут, у всех пилотов одна и та же." if ru else "The board changes every 40 minutes; every pilot sees the same."))
-	for e in Game.news():
+	var stories := Game.news()
+	var next := 0
+	for e in stories:
+		var s := maxi(int(e["ends"]) - Game.news_now(), 0)
+		next = s if next == 0 else mini(next, s)
+	content.add_child(_npc_header("res://assets/ui/portraits/anchor.jpg", "Новости галактики" if ru else "Galaxy news",
+		"Сводка меняется каждые 40 минут, у всех пилотов одна и та же." if ru else "The board changes every 40 minutes - every pilot sees the same.",
+		"antenna", UiKit.TEAL, _header_chip("Обновление" if ru else "Next update", _span(next, ru), GOLD)))
+	for e in stories:
 		content.add_child(_news_card(e, cur, ru))
-	content.add_child(UiKit.label("Пиратские базы" if ru else "Pirate bases", 22, UiKit.ORANGE))
-	content.add_child(_note(("Цитадель в дальней системе: 4 турели держат её щит, потом вылетает главарь. Награда %s + трофеи; база отстраивается за 3 часа. Можно штурмовать вместе с другими пилотами." if ru else
-		"A citadel in a far system: 4 turrets hold its shield, then the chief flies out. Bounty %s plus spoils; the base is rebuilt in 3 hours. Storm it together with other pilots.") % UiKit.money(PirateBase.CORE_BOUNTY), 16, UiKit.DIM))
+	# --- the pirate bases
+	var bp := PanelContainer.new()
+	bp.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.07, 0.11, 0.88), Color(UiKit.TEAL, 0.5), 2, 9))
+	var bv := UiKit.vbox(8)
+	bp.add_child(bv)
+	var bh := UiKit.hbox(14)
+	bh.add_child(_icon("fortress", 52, UiKit.TEAL))
+	var btv := UiKit.vbox(2)
+	btv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bt := UiKit.label(("Пиратские базы" if ru else "Pirate bases").to_upper(), 24, UiKit.TEXT)
+	bt.add_theme_font_override("font", UiKit.bold())
+	btv.add_child(bt)
+	btv.add_child(_note(("Цитадель в дальней системе: 4 турели держат её щит, потом вылетает главарь. Награда %s + трофеи, база отстраивается за 3 часа. Штурмовать можно вместе с другими пилотами." if ru else
+		"A citadel in a far system: 4 turrets hold its shield, then the chief flies out. Bounty %s plus spoils; rebuilt in 3 hours. Storm it together with other pilots.") % UiKit.money(PirateBase.CORE_BOUNTY), 16, UiKit.DIM))
+	bh.add_child(btv)
+	bv.add_child(bh)
 	for sid in PirateBase.SYSTEMS:
-		var left := PirateBase.down_for(sid)
-		var d := Game.distance_ly(cur, sid)
-		var st := (("стоит" if ru else "standing") if left == 0 else
-			(("разрушена, отстроят через %d ч %02d мин" if ru else "destroyed, rebuilt in %dh %02dm") % [left / 3600, (left % 3600) / 60]))
-		var h := UiKit.hbox(10)
-		var l := UiKit.label("%s — %s · %.1f %s" % [Game.sys_name(sid), st, d, Game.t("ly")], 18, UiKit.RED if left == 0 else UiKit.DIM)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(l)
-		if sid != cur:
-			h.add_child(_small("Курс" if ru else "Course", func(): _course(sid)))
-		content.add_child(h)
+		bv.add_child(_base_row(int(sid), cur, ru))
+	content.add_child(bp)
 
 
 func _news_card(e: Dictionary, cur: int, ru: bool) -> Control:
 	var tx := Game.news_text(e)
 	var kind := str(e["kind"])
 	var col: Color = {"shortage": UiKit.GREEN, "glut": UiKit.TEAL, "pirates": UiKit.RED}.get(kind, UiKit.TEXT)
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.03, 0.08, 0.11, 0.85), Color(col, 0.5), 1))
-	var h := UiKit.hbox(12)
-	pc.add_child(h)
-	var v := UiKit.vbox(2)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(v)
-	var tag: String = {"shortage": "ДЕФИЦИТ" if ru else "SHORTAGE", "glut": "ЗАТОВАРИВАНИЕ" if ru else "GLUT", "pirates": "ПИРАТЫ" if ru else "PIRATES"}.get(kind, "")
-	v.add_child(UiKit.label(tag + "  ·  " + Game.news_left(e), 15, col))
-	v.add_child(_note(str(tx[0]), 20, UiKit.TEXT))
 	var sid := int(e["sys"])
-	var line := str(tx[1])
+	var pc := PanelContainer.new()
+	pc.set_meta("news", true)
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(col.r * 0.08, col.g * 0.08 + 0.03, col.b * 0.08 + 0.06, 0.9), Color(col, 0.85), 2, 9, 0.25))
+	var h := UiKit.hbox(14)
+	pc.add_child(h)
+	# the picture: the good itself, or a pirate ship
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/ui/ships/pirate_raider.png" if kind == "pirates" else "res://assets/ui/goods/%s.png" % str(e.get("good", "")))
+	pic.custom_minimum_size = Vector2(UiKit.px(108), UiKit.px(72))
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pic)
+	var v := UiKit.vbox(4)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(v)
+	var th := UiKit.hbox(12)
+	th.add_child(_chip({"shortage": "Дефицит" if ru else "Shortage", "glut": "Затоваривание" if ru else "Glut",
+		"pirates": "Пираты" if ru else "Pirate outbreak"}.get(kind, ""), col))
+	var hl := _note(str(tx[0]).to_upper(), 19, UiKit.TEXT)
+	hl.add_theme_font_override("font", UiKit.bold())
+	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	th.add_child(hl)
+	v.add_child(th)
+	var mh := HFlowContainer.new()
+	mh.add_theme_constant_override("h_separation", UiKit.px(22))
+	match kind:
+		"shortage": mh.add_child(_meta("trend_up", "Цена ×1,6" if ru else "Price x1.6", col))
+		"glut": mh.add_child(_meta("trend_down", "Цена ×0,6" if ru else "Price x0.6", col))
+		_: mh.add_child(_meta("skull", "Награды ×1,5" if ru else "Bounties x1.5", col))
 	if e.has("good"):
-		line += "  ·  " + (("цена сейчас ~%d кр" if ru else "price now ~%d cr") % Game.sell_price(sid, str(e["good"])))
-	v.add_child(_note(line + "  ·  " + ("здесь" if sid == cur and ru else ("here" if sid == cur else "%.1f %s" % [Game.distance_ly(cur, sid), Game.t("ly")])), 16, UiKit.DIM))
+		mh.add_child(_meta("coins", ("Сейчас ~%d кр" if ru else "Now ~%d cr") % Game.sell_price(sid, str(e["good"])), UiKit.TEXT))
+	mh.add_child(_meta("pin", (("Здесь" if ru else "Here") if sid == cur else "%.1f %s" % [Game.distance_ly(cur, sid), Game.t("ly")]), UiKit.TEXT))
+	mh.add_child(_meta("clock", Game.news_left(e), col))
+	v.add_child(mh)
 	if sid != cur:
-		var b := _small("Курс" if ru else "Course", func(): _course(sid))
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(b)
+		h.add_child(_course_button(sid, ru))
 	return pc
+
+
+## A pirate base: the system, STANDING or DESTROYED (and when it is back), the distance and a course.
+func _base_row(sid: int, cur: int, ru: bool) -> Control:
+	var left := PirateBase.down_for(sid)
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.09, 0.85), Color(UiKit.TEAL, 0.3), 1, 7))
+	var h := UiKit.hbox(14)
+	pc.add_child(h)
+	h.add_child(_icon("target", 30, UiKit.RED if left == 0 else UiKit.DIM))
+	var nv := HFlowContainer.new()
+	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nv.add_theme_constant_override("h_separation", UiKit.px(16))
+	var nl := UiKit.label(Game.sys_name(sid).to_upper(), 20, UiKit.TEXT)
+	nl.add_theme_font_override("font", UiKit.bold())
+	nl.custom_minimum_size.x = UiKit.px(200)
+	nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nv.add_child(nl)
+	nv.add_child(_chip("Стоит" if ru else "Standing", UiKit.RED) if left == 0 else
+		_chip(("Разрушена — отстроят через %s" if ru else "Destroyed - rebuilt in %s") % _span(left, ru), UiKit.DIM))
+	h.add_child(nv)
+	var dl := _meta("pin", ("Здесь" if ru else "Here") if sid == cur else "%.1f %s" % [Game.distance_ly(cur, sid), Game.t("ly")], UiKit.TEXT)
+	dl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(dl)
+	if sid != cur:
+		h.add_child(_course_button(sid, ru))
+	return pc
+
+
+func _course_button(sid: int, ru: bool) -> Button:
+	var b := UiKit.big_button("Курс" if ru else "Course", func(): _course(sid), UiKit.ORANGE, "", 19)
+	b.custom_minimum_size = Vector2(UiKit.px(112), UiKit.px(46))
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return b
+
+
+## "1 Ч 06 МИН" / "25 МИН" for the header chip and the base row.
+func _span(s: int, ru: bool) -> String:
+	if s >= 3600:
+		return ("%d ч %02d мин" if ru else "%dh %02dm") % [s / 3600, (s % 3600) / 60]
+	return ("%d мин" if ru else "%d min") % maxi(s / 60, 1)
 
 
 ## Sets the course to a system and opens the galaxy map on it.
 func _course(sid: int) -> void:
 	Game.state["jump_target"] = sid
 	open_map.emit()
+
+
+# ------------------------------------------------------------------ shared bits of the 0.2.43+ tabs
+## A small capital tag in a coloured frame (DELIVERY, FAR SYSTEM, SHORTAGE, STANDING).
+func _chip(text: String, col: Color) -> Control:
+	var pc := PanelContainer.new()
+	var sb := UiKit.panel_style(Color(col.r * 0.12, col.g * 0.12, col.b * 0.12, 0.9), Color(col, 0.85), 2, 5)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var l := UiKit.label(text.to_upper(), 14, col.lightened(0.25))
+	l.add_theme_font_override("font", UiKit.bold())
+	pc.add_child(l)
+	return pc
+
+
+## A pictogram with a few words after it (the meta line of a card).
+func _meta(icon: String, text: String, col: Color) -> Control:
+	var h := UiKit.hbox(6)
+	h.add_child(_icon(icon, 20, col))
+	h.add_child(UiKit.label(text, 16, col))
+	return h
+
+
+func _icon(kind: String, sz: int, col: Color) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = UiKit.pictogram(kind, UiKit.px(sz), col)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return t
+
+
+## A section title: pictogram and bold capitals.
+func _section(title: String, icon: String, col: Color) -> Control:
+	var h := UiKit.hbox(10)
+	h.add_child(_icon(icon, 28, col))
+	var l := UiKit.label(title.to_upper(), 22, UiKit.TEXT)
+	l.add_theme_font_override("font", UiKit.bold())
+	h.add_child(l)
+	return h
+
+
+## A muted strip with one line ("none yet").
+func _empty_strip(text: String) -> Control:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.09, 0.7), Color(UiKit.TEAL, 0.2), 1, 7))
+	pc.add_child(_note(text, 17, UiKit.DIM))
+	return pc
+
+
+## The caption-over-value box in a header (ACTIVE 1 / 3, NEXT UPDATE 25 MIN).
+func _header_chip(caption: String, value: String, col: Color) -> Control:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.02, 0.08, 0.12, 0.9), Color(UiKit.TEAL, 0.7), 2, 7, 0.2))
+	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var v := UiKit.vbox(0)
+	pc.add_child(v)
+	var cl := UiKit.label(caption.to_upper(), 14, UiKit.TEXT)
+	cl.add_theme_font_override("font", UiKit.bold())
+	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(cl)
+	var vl := UiKit.label(value.to_upper(), 26, col)
+	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(vl)
+	return pc
+
+
+## The tip strip at the foot of a tab: an info pictogram and one paragraph.
+func _tip(text: String) -> Control:
+	var tip := PanelContainer.new()
+	tip.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.8), Color(UiKit.TEAL, 0.35), 1, 7))
+	var tiph := UiKit.hbox(12)
+	tip.add_child(tiph)
+	tiph.add_child(_icon("info", 30, UiKit.TEAL))
+	var tl := _note(text, 16, UiKit.TEXT)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tiph.add_child(tl)
+	return tip
 
 
 # ------------------------------------------------------------------ bounties & ranks
