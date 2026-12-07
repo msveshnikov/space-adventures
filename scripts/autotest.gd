@@ -360,6 +360,10 @@ func _jobs_and_deep() -> void:
 	check(_fits_width(main.station_ui.content), "jobs tab: no sideways scrolling")
 	var su: StationUi = main.station_ui
 	check(su._tab_btns[-1].get_global_rect().end.y <= su.launch_btn.get_global_rect().position.y + 1.0, "all tab buttons fit above LAUNCH")
+	# 0.2.45 sidebar: the station picture shows above its name, and the name is not cut short
+	check(su._hero.size.y >= (su._hero.get_child(2) as Control).get_combined_minimum_size().y + UiKit.px(12), "station picture visible above the name")
+	check(su._hero_img.texture != null, "station picture loaded")
+	check(su.header.get_line_count() == 1 and su.header.get_visible_line_count() == 1, "station name on one line")
 	var far: int = deep[0]
 	Contracts.active().clear()
 	Contracts.take({"id": "t_scout", "type": "scout", "sys": far, "reward": 3000, "from": 1})

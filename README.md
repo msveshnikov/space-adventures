@@ -342,6 +342,11 @@ the clerk / dock chief (`assets/ui/portraits/banker.jpg`, `mechanic.jpg`, cut fr
 balance cards, the ransom risk and Deposit / Withdraw panels with amount chips; the launch checklist with "service
 all", hull / fuel / missile cards with drawings and the price digest strip. Check with `--autotest --fresh --bankshots`
 (renders/game/at_57_bank*, at_58_services*).
+The station sidebar (0.2.45) follows the same concepts, so every tab shares one frame: the station card (a picture by
+station kind, `assets/ui/stations/{ring,mining,spaceport}.jpg` cut from `concept/locations/`, with the name, system
+and kind over a fade, then cash / bank / hold with pictograms), tab buttons with pictograms in bold capitals (the open
+tab lit orange) and a big orange LAUNCH with a rocket. On short screens the picture gives up height first, then the
+buttons shrink.
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

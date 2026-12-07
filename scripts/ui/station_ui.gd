@@ -14,7 +14,16 @@ var content: VBoxContainer
 var header: Label
 var header_sys: Label
 var launch_btn: Button
-var money_label: Label
+var _st_kind: Label       # "Orbital ring" / "Mining station" / "Spaceport" under the name
+var _hero: Control        # the station picture behind the name
+var _hero_img: TextureRect
+var _cash_l: Label
+var _bank_l: Label
+var _cargo_l: Label
+const LEFT_W := 250
+const SIDE_TABS := [["market", "cart"], ["shipyard", "hangar"], ["services", "pump"], ["bank", "bank"], ["jobs", "clipboard"],
+	["news", "news"], ["bounties", "skull"]]
+const HERO_H := 128
 var _tabs: Dictionary = {}
 var _margin: MarginContainer
 var tut_box: PanelContainer
@@ -59,29 +68,13 @@ func _ready() -> void:
 	add_child(margin)
 	var root := UiKit.hbox(16)
 	margin.add_child(root)
-	# left column: station header + tab buttons + launch
+	# left column (0.2.45, after concept/ui/bank.png - one sidebar for every tab): the station card with its picture,
+	# tab buttons with pictograms, the big orange LAUNCH
 	var left := UiKit.vbox(8)
-	left.custom_minimum_size = Vector2(UiKit.px(250), 0)
+	left.custom_minimum_size = Vector2(UiKit.px(LEFT_W), 0)
 	root.add_child(left)
-	var hp := UiKit.panel()
-	var hv := UiKit.vbox(2)
-	# at most two lines for the station, one for the rest; longer names end in "…" (full text in the tooltip) - a wrapped name used to push LAUNCH off the screen
-	header = UiKit.label("", 22, UiKit.ORANGE)
-	header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	header.max_lines_visible = 2
-	header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	hv.add_child(header)
-	header_sys = UiKit.label("", 18, UiKit.ORANGE)
-	header_sys.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	header_sys.clip_text = true
-	hv.add_child(header_sys)
-	money_label = UiKit.label("", 18, UiKit.TEAL)
-	money_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	money_label.clip_text = true
-	hv.add_child(money_label)
-	hp.add_child(hv)
-	left.add_child(hp)
-	_hp = hp
+	_hp = _station_card()
+	left.add_child(_hp)
 	# tab buttons scroll if the screen is too short for all of them; LAUNCH stays pinned at the bottom
 	var tsc := ScrollContainer.new()
 	tsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -92,15 +85,20 @@ func _ready() -> void:
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tsc.add_child(tv)
 	_tv = tv
-	for t in [["market", "market"], ["shipyard", "shipyard"], ["services", "services"], ["bank", "bank"], ["jobs", "jobs"], ["news", "news"], ["bounties", "bounties"]]:
-		var b := UiKit.button(Game.t(t[1]), func(): show_tab(t[0]), 22)
+	for t in SIDE_TABS:
+		var b := _side_button(Game.t(t[0]), t[1], func(): show_tab(t[0]))
 		_tabs[t[0]] = b
 		tv.add_child(b)
 		_tab_btns.append(b)
-	var gb := UiKit.button(Game.t("galaxy"), func(): open_map.emit(), 22)
+	var gb := _side_button(Game.t("galaxy"), "galaxy", func(): open_map.emit())
 	tv.add_child(gb)
 	_tab_btns.append(gb)
-	var lb := UiKit.accent_button(Game.t("launch"), func(): launch.emit(), 28)
+	var lb := UiKit.big_button(Game.t("launch"), func(): launch.emit(), UiKit.ORANGE, "rocket", 30)
+	lb.add_theme_stylebox_override("normal", UiKit.glow_style(Color(0.55, 0.22, 0.03, 0.97), Color(1.0, 0.62, 0.25), 3, 10, 0.5))
+	lb.add_theme_stylebox_override("hover", UiKit.glow_style(Color(0.7, 0.3, 0.05, 1.0), Color(1.0, 0.8, 0.5), 3, 10, 0.7))
+	lb.add_theme_stylebox_override("focus", UiKit.glow_style(Color(0, 0, 0, 0), Color(1.0, 0.95, 0.8), 3, 10, 0.7))
+	lb.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88))
+	lb.icon = UiKit.pictogram("rocket", UiKit.px(34), Color(1.0, 0.92, 0.8))
 	launch_btn = lb
 	lb.custom_minimum_size = Vector2(0, UiKit.px(60))
 	left.add_child(lb)
@@ -328,17 +326,29 @@ func _fit_left() -> void:
 	await get_tree().process_frame   # let the wrapped station name settle into its one or two lines
 	var avail := _left_h
 	var n := _tab_btns.size()
-	var room := avail - maxf(_hp.size.y, _hp.get_combined_minimum_size().y) - launch_btn.get_combined_minimum_size().y - 16.0
-	var full_h := float(UiKit.px(46))
+	var launch_h := launch_btn.get_combined_minimum_size().y
+	# the card without its picture; on short screens the picture gives up height first (down to a strip), then the buttons
+	var card_rest := maxf(_hp.size.y, _hp.get_combined_minimum_size().y) - _hero.custom_minimum_size.y
+	var hero_full := float(UiKit.px(HERO_H))
+	var hero_min: float = (_hero.get_child(2) as Control).get_combined_minimum_size().y + UiKit.px(18)   # the text, and a strip of picture above it
+	var need := n * float(UiKit.px(34)) + (n - 1) * 4.0
+	var room := avail - card_rest - hero_full - launch_h - 16.0
+	var hero_h := hero_full if room >= need else maxf(minf(hero_min, hero_full), hero_full - (need - room))
+	_hero.custom_minimum_size.y = hero_h
+	room = avail - card_rest - hero_h - launch_h - 16.0
+	var full_h := float(UiKit.px(48))
 	var full := n * full_h + (n - 1) * 8.0
 	var sep := 8 if room >= full else 4
 	_tv.add_theme_constant_override("separation", sep)
 	var per := minf(full_h, floorf((room - (n - 1) * sep) / n))
+	var wmax := float(UiKit.px(LEFT_W))
 	for b in _tab_btns:
-		var fs := UiKit.px(22)
+		var fs := UiKit.px(19)
+		b.set_meta("isz", int(clampf(per - 22.0, 14.0, UiKit.px(26))))   # (the button keeps 8 px of margin above and below)
+		_side_icon(b, b == _tabs.get(tab))
 		b.custom_minimum_size.y = per
 		b.add_theme_font_size_override("font_size", fs)
-		while fs > 12 and b.get_combined_minimum_size().y > per:
+		while fs > 11 and (b.get_combined_minimum_size().y > per or b.get_combined_minimum_size().x > wmax):
 			fs -= 1
 			b.add_theme_font_size_override("font_size", fs)
 
@@ -409,12 +419,145 @@ func _marta_take() -> void:
 func _refresh_header() -> void:
 	if station == null:
 		return
-	header.text = Game.name_of(station.data)
-	header.tooltip_text = header.text
-	header_sys.text = Game.sys_name(int(Game.state["system"]))
+	var ru := Game.lang() == "ru"
+	header.text = Game.name_of(station.data).to_upper()
+	header.tooltip_text = Game.name_of(station.data)
+	# one line: a long name gets a smaller font (down to 14), past that an ellipsis
+	var name_w := float(UiKit.px(LEFT_W)) - 16.0 - 2.0 * UiKit.px(10)
+	var fs := UiKit.px(21)
+	while fs > UiKit.px(14) and UiKit.bold().get_string_size(header.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > name_w:
+		fs -= 1
+	header.add_theme_font_size_override("font_size", fs)
+	var kind := str(station.data.get("kind", "ring"))
+	_st_kind.text = {"mining": "Горнорудная станция" if ru else "Mining station",
+		"spaceport": "Космопорт" if ru else "Spaceport"}.get(kind, "Орбитальная станция" if ru else "Orbital station")
+	header_sys.text = Game.sys_name(int(Game.state["system"])).to_upper()
 	header_sys.tooltip_text = header_sys.text
-	money_label.text = "%s: %s\n%s: %s\n%s: %d/%d %s" % [Game.t("cash"), UiKit.money(int(Game.state["cash"])),
-		Game.t("bank"), UiKit.money(int(Game.state["bank"])), Game.t("cargo"), Game.cargo_used(), int(Game.stat("cargo")), "т" if Game.lang() == "ru" else "t"]
+	var pic := "res://assets/ui/stations/%s.jpg" % (kind if kind in ["mining", "spaceport"] else "ring")
+	if _hero_img.get_meta("pic", "") != pic:
+		_hero_img.texture = load(pic)
+		_hero_img.set_meta("pic", pic)
+	_cash_l.text = "%s: %s" % [Game.t("cash"), UiKit.money(int(Game.state["cash"]))]
+	_bank_l.text = "%s: %s" % [Game.t("bank"), UiKit.money(int(Game.state["bank"]))]
+	_cargo_l.text = "%s: %d/%d %s" % [Game.t("cargo"), Game.cargo_used(), int(Game.stat("cargo")), "т" if ru else "t"]
+
+
+## The station card at the top of the sidebar (0.2.45, after the concepts): the station's picture with its name, kind
+## and system over a dark fade, then cash, bank and hold with pictograms.
+func _station_card() -> Control:
+	var card := PanelContainer.new()
+	var sb := UiKit.glow_style(Color(0.02, 0.08, 0.12, 0.92), UiKit.TEAL, 2, 9, 0.3)
+	sb.set_content_margin_all(3)
+	card.add_theme_stylebox_override("panel", sb)
+	var v := UiKit.vbox(0)
+	card.add_child(v)
+	# the picture: a PanelContainer stacks the image, the fade and the text over each other
+	var hero := PanelContainer.new()
+	hero.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	hero.custom_minimum_size.y = UiKit.px(HERO_H)
+	hero.clip_contents = true
+	_hero = hero
+	var img := TextureRect.new()
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_hero_img = img
+	hero.add_child(img)
+	var fade := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	g.colors = PackedColorArray([Color(0.01, 0.04, 0.07, 0.0), Color(0.01, 0.04, 0.07, 0.15), Color(0.01, 0.04, 0.07, 0.95)])
+	gt.gradient = g
+	fade.texture = gt
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade.stretch_mode = TextureRect.STRETCH_SCALE
+	hero.add_child(fade)
+	var tm := MarginContainer.new()
+	for side in ["left", "right"]:
+		tm.add_theme_constant_override("margin_" + side, UiKit.px(10))
+	tm.add_theme_constant_override("margin_bottom", UiKit.px(4))
+	hero.add_child(tm)
+	var tv := UiKit.vbox(0)
+	tv.size_flags_vertical = Control.SIZE_SHRINK_END
+	tm.add_child(tv)
+	# at most two lines for the name; longer names end in "…" (full text in the tooltip) - a wrapped name used to push
+	# LAUNCH off the screen
+	header = UiKit.label("", 21, Color.WHITE)
+	header.add_theme_font_override("font", UiKit.bold())
+	header.clip_text = true
+	header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	header.add_theme_constant_override("outline_size", UiKit.px(4))
+	header.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	tv.add_child(header)
+	header_sys = UiKit.label("", 16, UiKit.ORANGE)
+	header_sys.add_theme_font_override("font", UiKit.bold())
+	header_sys.clip_text = true
+	header_sys.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	header_sys.add_theme_constant_override("outline_size", UiKit.px(3))
+	header_sys.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	tv.add_child(header_sys)
+	_st_kind = UiKit.label("", 15, UiKit.TEXT)
+	_st_kind.clip_text = true
+	_st_kind.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tv.add_child(_st_kind)
+	v.add_child(hero)
+	# cash / bank / hold under a thin teal line
+	var line := ColorRect.new()
+	line.color = UiKit.TEAL_DIM
+	line.custom_minimum_size.y = 2
+	v.add_child(line)
+	var rm := MarginContainer.new()
+	for side in ["left", "right"]:
+		rm.add_theme_constant_override("margin_" + side, UiKit.px(10))
+	rm.add_theme_constant_override("margin_top", UiKit.px(5))
+	rm.add_theme_constant_override("margin_bottom", UiKit.px(5))
+	v.add_child(rm)
+	var rows := UiKit.vbox(UiKit.px(1))
+	rm.add_child(rows)
+	_cash_l = _card_row(rows, "coins", GOLD)
+	_bank_l = _card_row(rows, "bank", GOLD)
+	_cargo_l = _card_row(rows, "box", UiKit.TEAL)
+	return card
+
+
+func _card_row(parent: Control, icon: String, col: Color) -> Label:
+	var h := UiKit.hbox(UiKit.px(8))
+	var ic := TextureRect.new()
+	ic.texture = UiKit.pictogram(icon, UiKit.px(20), col)
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	h.add_child(ic)
+	var l := UiKit.label("", 16, UiKit.TEXT)
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	parent.add_child(h)
+	return l
+
+
+## A sidebar button: pictogram, then the name in bold capitals, left-aligned (the concept's look for every tab).
+func _side_button(text: String, icon: String, cb: Callable) -> Button:
+	var b := UiKit.button(text.to_upper(), cb, 19)
+	b.add_theme_font_override("font", UiKit.bold())
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_constant_override("h_separation", UiKit.px(12))
+	b.add_theme_stylebox_override("normal", _side_style())
+	b.set_meta("picto", icon)
+	b.set_meta("isz", UiKit.px(28))
+	_side_icon(b, false)
+	return b
+
+
+func _side_style() -> StyleBoxFlat:
+	return UiKit.panel_style(Color(0.02, 0.1, 0.15, 0.9), Color(0.24, 0.9, 1.0, 0.45), 2)
+
+
+## The button's pictogram: teal, or light orange on the open tab.
+func _side_icon(b: Button, on: bool) -> void:
+	b.icon = UiKit.pictogram(str(b.get_meta("picto", "info")), int(b.get_meta("isz", UiKit.px(28))),
+		Color(1.0, 0.82, 0.55) if on else UiKit.TEAL)
 
 
 ## Gamepad / TV remote: the focus starts on the open tab's button.
@@ -451,12 +594,13 @@ func show_tab(t: String) -> void:
 	var tt := _tutor_tab() if not bool(Game.state.get("tutorial_done", false)) else ""
 	for k in _tabs:
 		var tb := _tabs[k] as Button
-		tb.add_theme_color_override("font_color", Color(1, 0.9, 0.75) if k == t else (UiKit.GREEN if k == tt else UiKit.TEXT))
+		tb.add_theme_color_override("font_color", Color(1, 0.93, 0.8) if k == t else (UiKit.GREEN if k == tt else UiKit.TEXT))
 		# the open tab is lit orange, as in the concept
 		if k == t:
-			tb.add_theme_stylebox_override("normal", UiKit.glow_style(Color(0.35, 0.15, 0.02, 0.95), UiKit.ORANGE, 2, 6, 0.4))
+			tb.add_theme_stylebox_override("normal", UiKit.glow_style(Color(0.42, 0.17, 0.02, 0.96), UiKit.ORANGE, 2, 6, 0.45))
 		else:
-			tb.remove_theme_stylebox_override("normal")
+			tb.add_theme_stylebox_override("normal", _side_style())
+		_side_icon(tb, k == t)
 	for c in content.get_children():
 		c.queue_free()
 	for c in footer.get_children():
