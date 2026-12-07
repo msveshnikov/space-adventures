@@ -352,6 +352,15 @@ header (`assets/ui/portraits/dispatcher.jpg`, `anchor.jpg`, cut from `concept/ui
 active-jobs counter or the time to the next board, Marta's errand as an orange strip, contract cards (picture, type
 chips, target, distance, reward, Take / Drop), story cards with the good or pirate ship, price change, distance, time
 left and Course, and the pirate bases list. Check with `--autotest --fresh --jobshots` (renders/game/at_59_jobs*, at_60_news*).
+Landing without freezes (0.2.47): the land of a spaceport is built a few ms per frame while the ship closes in
+(`PlanetSurface.budget_us`), and after the entry its materials are drawn one per frame on tiny quads behind the plasma
+so their shaders compile under the glow, with the land's light and fog; compiled shaders, scenes and textures are kept
+for the session. The web build draws the terrain and water unshaded with the light worked out in the shader
+(`CHEAP_LIGHT`) and lights props and the spaceport per vertex, because Chrome on Windows (ANGLE / Direct3D 11) takes
+seconds to compile each lit Godot shader. The web build takes test switches from the address:
+`index.html#args=--autotest,--fresh,--landtest,--hitches` (frames over 150 ms are logged to the console); in headless
+Chrome: `chrome --headless=new --enable-gpu --enable-logging=stderr <url>`. Other probes: `--matwarm`, `--surfwarm`,
+`--vertexlit` (the web lighting on a PC).
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

@@ -41,6 +41,11 @@ curl -sI https://maxims.top/space/index.pck
 "/c/Program Files/GitHub CLI/gh.exe" release create vX.Y.Z build/windows/SpaceAdventures.exe build/android/SpaceAdventures.apk --notes-file notes.md
 ```
 
+Веб-сборка принимает ключи из адреса: `index.html#args=--autotest,--fresh,--landtest,--hitches`. Замер фризов в Chrome
+без окна: `chrome --headless=new --user-data-dir=<новая папка> --enable-gpu --ignore-gpu-blocklist --enable-logging=stderr
+<url> 2> log.txt` (локально `python -m http.server` в build/web), строки `AUTOTEST HITCH` / `warm-up:` в логе.
+Встроенный браузер для этого не годится: при свёрнутом окне Claude страница не рисуется.
+
 Перед релизом поднимать `config/version` (project.godot) и `version/code`, `version/name` (Android в export_presets.cfg).
 **После каждого релиза — карточка на портале:** строка `<span class="size">vX.Y.Z · ≈ N MB …</span>` у Space Adventures
 в `C:\My-progs\Godot\maxims\index.html` должна показывать последнюю версию и размер APK. Ту же правку — в живом

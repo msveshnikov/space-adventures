@@ -126,6 +126,11 @@ var _back_ms := -1000
 
 func _init() -> void:
 	cmdline = OS.get_cmdline_user_args()
+	# 0.2.47: the web build takes test switches from the address, e.g. index.html#args=--autotest,--surfperf
+	if OS.has_feature("web"):
+		var h := str(JavaScriptBridge.eval("location.hash", true))
+		if h.begins_with("#args="):
+			cmdline.append_array(h.substr(6).uri_decode().split(",", false))
 
 
 func _ready() -> void:

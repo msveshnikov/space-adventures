@@ -106,6 +106,29 @@ var _sky: ProceduralSkyMaterial   # 0.2.41: darkens to space with height (and li
 var _sky_base := {}
 var _env: Environment
 var _td_t := 99.0              # seconds (game time) since the touchdown
+## 0.2.47: built a slice per frame on the way in (budget_us of work per frame, 0 = all at once), so the approach to a
+## planet does not stop for the second and a half the land takes to make.
+var budget_us := 0
+var _slice_t := 0
+## 0.2.47: the web build lights the land, trees and rocks per vertex: in Chrome on Windows (WebGL on Direct3D) a
+## per-pixel lit shader takes 4-7 s to compile, per-vertex about a quarter of that.
+var vertex_lit := OS.has_feature("web") or Game.has_arg("--vertexlit")
+## 0.2.47: shaders, scenes, textures and prop meshes kept for the whole session: freeing them with the land meant
+## every landing compiled the same shaders again (seconds each in a browser) and reloaded the same files.
+static var _res := {}
+
+
+static func _keep(path: String) -> Resource:
+	if not _res.has(path):
+		_res[path] = load(path)
+	return _res[path]
+
+
+## Let the frame go if this slice of the build has used its budget.
+func _slice() -> void:
+	if budget_us > 0 and Time.get_ticks_usec() - _slice_t > budget_us:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		_slice_t = Time.get_ticks_usec()
 
 
 # ------------------------------------------------------------------ build
@@ -123,21 +146,23 @@ func build(sp: Spaceport) -> void:
 	_n_forest = _noise(seed + 2, 1.0 / 1500.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
 	_n_mid = _noise(seed + 3, 1.0 / 700.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
 	_n_dry = _noise(seed + 4, 1.0 / 3800.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
-	_build_mask()
-	_build_terrain()
+	_slice_t = Time.get_ticks_usec()
+	await _build_mask()
+	await _build_terrain()
+	await _slice()
 	if int(B["water_kind"]) >= 0:
 		_build_water()
 	_build_port()
-	_build_props(seed)
+	await _slice()
+	await _build_props(seed)
 	_build_gates()
 	if atmosphere:
 		_build_clouds(seed)
 	_wind = AudioStreamPlayer.new()
 	_wind.stream = Sfx.stream("wind_loop")
 	_wind.volume_db = -80.0
+	_wind.autoplay = atmosphere   # starts when the land joins the scene (it may be built away from it)
 	add_child(_wind)
-	if atmosphere:
-		_wind.play()
 
 
 func _noise(seed: int, freq: float, oct: int, kind: int) -> FastNoiseLite:
@@ -212,6 +237,7 @@ func _build_mask() -> void:
 	mask_img = Image.create(S, S, false, Image.FORMAT_RGBA8)
 	var fz := float(B["forest"])
 	for j in S:
+		await _slice()
 		for i in S:
 			var x := CENTER.x - L + (i + 0.5) / S * 2.0 * L
 			var z := CENTER.z - L + (j + 0.5) / S * 2.0 * L
@@ -242,6 +268,7 @@ func _build_terrain() -> void:
 	var uvs := PackedVector2Array()
 	uvs.resize(n1 * n1)
 	for j in n1:
+		await _slice()
 		var z := CENTER.z + _warp(-1.0 + 2.0 * j / N)
 		for i in n1:
 			var x := CENTER.x + _warp(-1.0 + 2.0 * i / N)
@@ -282,20 +309,20 @@ func _build_terrain() -> void:
 	m.shader = _terrain_shader()
 	m.set_shader_parameter("one_scale", lite)
 	var G := "res://assets/textures/ground/%s_%s.png"
-	m.set_shader_parameter("t_low", load(G % [B["low"], "albedo"]))
-	m.set_shader_parameter("t_mid", load(G % [B["mid"], "albedo"]))
-	m.set_shader_parameter("t_rock", load(G % [B["rock"], "albedo"]))
-	m.set_shader_parameter("t_top", load(G % [B["top"], "albedo"]))
-	m.set_shader_parameter("t_beach", load(G % [B["beach"], "albedo"]))
-	m.set_shader_parameter("n_low", load(G % [B["low"], "normal"]))
-	m.set_shader_parameter("n_rock", load(G % [B["rock"], "normal"]))
+	m.set_shader_parameter("t_low", _keep(G % [B["low"], "albedo"]))
+	m.set_shader_parameter("t_mid", _keep(G % [B["mid"], "albedo"]))
+	m.set_shader_parameter("t_rock", _keep(G % [B["rock"], "albedo"]))
+	m.set_shader_parameter("t_top", _keep(G % [B["top"], "albedo"]))
+	m.set_shader_parameter("t_beach", _keep(G % [B["beach"], "albedo"]))
+	m.set_shader_parameter("n_low", _keep(G % [B["low"], "normal"]))
+	m.set_shader_parameter("n_rock", _keep(G % [B["rock"], "normal"]))
 	m.set_shader_parameter("mask", ImageTexture.create_from_image(mask_img))
 	m.set_shader_parameter("mask_rect", Vector4(CENTER.x - L, CENTER.z - L, 2.0 * L, 2.0 * L))
 	for c in ["c_low", "c_mid", "c_rock", "c_top", "c_beach", "c_forest"]:
 		m.set_shader_parameter(c, B[c])
 	m.set_shader_parameter("c_dry", B.get("c_dry", Color(1, 1, 1)))
 	if B.has("canopy"):
-		m.set_shader_parameter("t_canopy", load(G % ["canopy", "albedo"]))
+		m.set_shader_parameter("t_canopy", _keep(G % ["canopy", "albedo"]))
 		m.set_shader_parameter("c_canopy", B["canopy"])
 		m.set_shader_parameter("canopy_on", true)
 	m.set_shader_parameter("tile", float(B.get("tile", 9.0)))
@@ -303,8 +330,33 @@ func _build_terrain() -> void:
 	m.set_shader_parameter("water_h", water_h)
 	m.set_shader_parameter("detail_normals", not lite)
 	m.set_shader_parameter("lava_glow", B.get("lava", Color(0, 0, 0)))
+	_cheap_light(m)
 	mi.material_override = m
 	add_child(mi)
+
+
+## The shader at `path`, on the web with CHEAP_LIGHT defined (kept for the session like the rest).
+func _cheap(path: String) -> Shader:
+	if not vertex_lit:
+		return _keep(path)
+	var key := path + "#cheap"
+	if not _res.has(key):
+		var sh := Shader.new()
+		sh.code = (load(path) as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define CHEAP_LIGHT")
+		_res[key] = sh
+	return _res[key]
+
+
+## The light a CHEAP_LIGHT shader works out itself: the same sun and sky light apply_env() sets up.
+func _cheap_light(m: ShaderMaterial) -> void:
+	if not vertex_lit:
+		return
+	m.set_shader_parameter("cheap_sun_dir", SUN_DIR)
+	# matched by eye and by the mean colour of the ground in the same views lit both ways (the --vertexlit shots)
+	m.set_shader_parameter("cheap_sun", (B["sun"] as Color) * SUN_ENERGY * 1.05)
+	var amb: Color = (B["sky_hor"] as Color).lerp(Color.WHITE, 0.2) * AMB_ENERGY if atmosphere else AIRLESS_AMB * AIRLESS_AMB_E
+	m.set_shader_parameter("cheap_amb", amb * 1.75)
+	m.set_shader_parameter("cheap_sky", (B["sky_hor"] as Color) * 0.22 if atmosphere else Color(0, 0, 0))
 
 
 func _build_water() -> void:
@@ -316,16 +368,19 @@ func _build_water() -> void:
 	mi.position = Vector3(CENTER.x, water_h, CENTER.z)
 	mi.layers = LAND_LAYER
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/surface_water.gdshader")
+	m.shader = _cheap("res://shaders/surface_water.gdshader")
+	_cheap_light(m)
 	m.set_shader_parameter("kind", int(B["water_kind"]))
 	m.set_shader_parameter("deep", B["deep"])
 	m.set_shader_parameter("shallow", B["shallow"])
-	var nt := NoiseTexture2D.new()
-	nt.width = 256
-	nt.height = 256
-	nt.seamless = true
-	nt.noise = _noise(7, 1.0 / 24.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
-	m.set_shader_parameter("noise_tex", nt)
+	if not _res.has("water_noise"):
+		var nt := NoiseTexture2D.new()
+		nt.width = 256
+		nt.height = 256
+		nt.seamless = true
+		nt.noise = _noise(7, 1.0 / 24.0, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH)
+		_res["water_noise"] = nt
+	m.set_shader_parameter("noise_tex", _res["water_noise"])
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = LAND_LAYER
@@ -333,7 +388,7 @@ func _build_water() -> void:
 
 
 func _build_port() -> void:
-	model = (load("res://assets/architecture/spaceport.gltf") as PackedScene).instantiate()
+	model = (_keep("res://assets/architecture/spaceport.gltf") as PackedScene).instantiate()
 	add_child(model)
 	_prepare(model)
 	turntable = _find(model, "TURNTABLE")
@@ -368,6 +423,8 @@ func _prepare(n: Node) -> void:
 			if m == null or not m is BaseMaterial3D:
 				continue
 			var mn := m.resource_name
+			if vertex_lit:
+				(m as BaseMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 			if mn.begins_with("EMITANIM_"):
 				var c := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
 				mi.set_surface_override_material(s, c)
@@ -397,8 +454,10 @@ const LEAF_TINT := {"leaf_round": Color(0.95, 1.0, 0.8), "leaf_pine": Color(0.68
 
 
 func _prop_meshes() -> Dictionary:
+	if _res.has("props"):
+		return _res["props"]
 	var out := {}
-	var leaves: Texture2D = load("res://assets/textures/ground/canopy_albedo.png")
+	var leaves: Texture2D = _keep("res://assets/textures/ground/canopy_albedo.png")
 	var sc: Node = (load("res://assets/props/planet_props.gltf") as PackedScene).instantiate()
 	for mi in sc.find_children("*", "MeshInstance3D", true, false):
 		var m: Mesh = (mi as MeshInstance3D).mesh.duplicate()
@@ -407,6 +466,8 @@ func _prop_meshes() -> Dictionary:
 			if mt is BaseMaterial3D:
 				var d := (mt as BaseMaterial3D).duplicate() as BaseMaterial3D
 				d.vertex_color_use_as_albedo = true   # MultiMesh instance colours tint each copy
+				if vertex_lit:
+					d.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 				if LEAF_TINT.has(mt.resource_name) and leaves:
 					d.albedo_texture = leaves
 					d.albedo_color = LEAF_TINT[mt.resource_name]
@@ -415,18 +476,27 @@ func _prop_meshes() -> Dictionary:
 				m.surface_set_material(s, d)
 		out[String(mi.name)] = m
 	sc.free()
+	_res["props"] = out
 	return out
 
 
 ## Phones: the same terrain shader with plain trilinear filtering instead of anisotropic (8x anisotropic on ten
 ## textures per pixel is a lot for a mobile GPU), one texture scale instead of two.
 func _terrain_shader() -> Shader:
+	var key := "terrain_shader_%s_%s" % [lite, vertex_lit]
+	if _res.has(key):
+		return _res[key]
 	var sh: Shader = load("res://shaders/terrain.gdshader")
-	if not lite:
-		return sh
-	var lo := Shader.new()
-	lo.code = sh.code.replace("filter_linear_mipmap_anisotropic", "filter_linear_mipmap")
-	return lo
+	if lite or vertex_lit:
+		var code := sh.code
+		if lite:
+			code = code.replace("filter_linear_mipmap_anisotropic", "filter_linear_mipmap")
+		if vertex_lit:
+			code = code.replace("shader_type spatial;", "shader_type spatial;\n#define CHEAP_LIGHT")
+		sh = Shader.new()
+		sh.code = code
+	_res[key] = sh
+	return sh
 
 
 func _build_props(seed: int) -> void:
@@ -447,6 +517,8 @@ func _build_props(seed: int) -> void:
 		var placed := 0
 		while placed < count and tries < count * 14:
 			tries += 1
+			if tries % 32 == 0:
+				await _slice()
 			var a := rng.randf() * TAU
 			var r := sqrt(rng.randf()) * reach
 			var x := cos(a) * r
@@ -487,8 +559,14 @@ func _build_props(seed: int) -> void:
 			placed += 1
 		# 0.2.38: chunks beyond NEAR_LOD draw a simplified copy of the mesh (MultiMesh does not pick the imported LODs)
 		var range_end := float(spec[6]) * (0.55 if lite else 1.0)
-		var far_mesh: Mesh = _far_mesh(mesh) if kind != "small" and range_end > NEAR_LOD + 300.0 else null
+		var far_mesh: Mesh = null
+		if kind != "small" and range_end > NEAR_LOD + 300.0:
+			var fk := "far_" + str(spec[0])
+			if not _res.has(fk):
+				_res[fk] = _far_mesh(mesh)
+			far_mesh = _res[fk]
 		for key in cells:
+			await _slice()
 			var list: Array = cells[key]
 			var c := Vector3((key.x + 0.5) * CH, 0, (key.y + 0.5) * CH)
 			for lod in ([0, 1] if far_mesh else [0]):
@@ -544,7 +622,7 @@ func _far_mesh(m: Mesh) -> Mesh:
 func _build_clouds(seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed + 5
-	var tex: Texture2D = load("res://assets/textures/fx/smoke_puff.png")
+	var tex: Texture2D = _keep("res://assets/textures/fx/smoke_puff.png")
 	var col: Color = B["clouds"]
 	for i in 46:
 		if lite and i % 2 == 1:
@@ -562,6 +640,8 @@ func _build_clouds(seed: int) -> void:
 		m.distance_fade_min_distance = 40.0
 		m.distance_fade_max_distance = 380.0
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if not _res.has("cloud_mat"):
+			_res["cloud_mat"] = m   # keeps this material kind's compiled shader for the next landing
 		var mi := MeshInstance3D.new()
 		mi.mesh = q
 		mi.material_override = m
@@ -584,6 +664,8 @@ func _build_gates() -> void:
 	_gate_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_gate_mat.albedo_color = Color(0.25, 0.95, 1.0, 0.9)
 	_gate_mat.no_depth_test = false
+	if not _res.has("gate_mat"):
+		_res["gate_mat"] = _gate_mat
 	var mesh := _gate_mesh()
 	var s := GATE_FIRST
 	while s >= 300.0:
@@ -629,14 +711,20 @@ func path_y(s: float) -> float:
 
 
 # ------------------------------------------------------------------ environment
+const SUN_DIR := Vector3(-0.6, 0.48, -0.55) / 0.94493386   # 0.2.38: lower sun, the hills get some shading (unit)
+const SUN_ENERGY := 1.25
+const AMB_ENERGY := 0.45
+const AIRLESS_AMB := Color(0.5, 0.55, 0.65)
+const AIRLESS_AMB_E := 0.4
+
+
 func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 	_saved_env = {"sky": env.sky.sky_material, "amb": env.ambient_light_color, "amb_e": env.ambient_light_energy,
 		"fog": env.fog_enabled, "sun_c": sun.light_color, "sun_e": sun.light_energy, "sun_b": sun.global_basis,
 		"shadow": sun.shadow_enabled, "glow": env.glow_intensity, "exp": env.tonemap_exposure}
-	var sun_pos := Vector3(-0.6, 0.48, -0.55).normalized()   # 0.2.38: lower sun, the hills get some shading
-	sun.global_basis = Basis.looking_at(-sun_pos, Vector3.UP)
+	sun.global_basis = Basis.looking_at(-SUN_DIR, Vector3.UP)
 	sun.light_color = B["sun"]
-	sun.light_energy = 1.25
+	sun.light_energy = SUN_ENERGY
 	var hi_q := not Game.low_quality() and OS.get_name() != "Android" and OS.get_name() != "Web"
 	sun.shadow_enabled = hi_q
 	sun.directional_shadow_max_distance = 1400.0
@@ -663,11 +751,11 @@ func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 		env.fog_depth_curve = 1.2
 		env.fog_sky_affect = 0.0
 		env.ambient_light_color = (B["sky_hor"] as Color).lerp(Color.WHITE, 0.2)
-		env.ambient_light_energy = 0.45
+		env.ambient_light_energy = AMB_ENERGY
 	else:
 		env.fog_enabled = false
-		env.ambient_light_color = Color(0.5, 0.55, 0.65)
-		env.ambient_light_energy = 0.4
+		env.ambient_light_color = AIRLESS_AMB
+		env.ambient_light_energy = AIRLESS_AMB_E
 	env.glow_intensity = 0.45
 	env.tonemap_exposure = 1.0
 

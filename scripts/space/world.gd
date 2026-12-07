@@ -76,6 +76,20 @@ var surface: PlanetSurface = null   # 0.2.36: the land round a spaceport while t
 var _uni_saved := Vector3.ZERO       # where the space part of the system was put aside from
 var entry_t := -1.0                  # atmospheric entry in progress (s), -1 = none
 var _entry_port: Spaceport = null
+## 0.2.47: the land below a planet with a spaceport is made a slice per frame while the ship closes in (PREP_RANGE
+## planet radii), and on the way down its shaders are compiled behind the plasma one material per frame on tiny
+## quads before the camera (_warm), so the landing no longer freezes the game (in a browser for many seconds).
+var _prep: PlanetSurface = null
+var _prep_port: Spaceport = null
+var _prep_done := false
+const PREP_RANGE := 2.2
+var _warm: Array = []                # materials still to draw once: [material, multimesh mesh or null, lamp-lit]
+var _warm_nodes: Array[Node] = []    # the quads (and the lamp) drawn this frame
+var _warm_t := 0
+var _warm_on := false
+var _warm_frame := -1
+const WARM_LAYER := 1 << 18          # render layers of the warm-up quads (a lamp lights only the second)
+const WARM_LAYER_LIT := 1 << 19
 var _plasma: ColorRect
 var _exit_fade: ColorRect             # 0.2.41: the climb out of the atmosphere dims into space, then clears in orbit
 var _plasma_k := 0.0
@@ -157,9 +171,14 @@ func _ready() -> void:
 			pbase.net_hit(i, dmg))
 
 
+func _exit_tree() -> void:
+	PlanetSurface._res.clear()   # the session cache of the land's shaders and textures goes with the world
+
+
 # ------------------------------------------------------------------ build / clear
 func clear_system() -> void:
 	_drop_surface()
+	_drop_prep()
 	entry_t = -1.0
 	_set_plasma(0.0)
 	for c in universe.get_children():
@@ -1278,6 +1297,11 @@ func _tick_planet_crash() -> void:
 		var d := p.true_pos.distance_to(pt)
 		# 0.2.36: a planet with a spaceport takes a ship coming down into its atmosphere: entry, then the surface
 		var sp := port_of(p)
+		if sp and d < p.radius * PREP_RANGE and _prep_port != sp:
+			_drop_prep()
+			_start_prep(sp)
+		elif sp and sp == _prep_port and d > p.radius * PREP_RANGE * 1.4:
+			_drop_prep()
 		if sp and d < p.radius * 1.07 and player.velocity.dot((pt - p.true_pos).normalized()) < -2.0:
 			start_entry(sp)
 			return
@@ -1298,9 +1322,40 @@ func port_of(p: Planet) -> Spaceport:
 	return null
 
 
+## Make the land of `sp` in the background, a few ms of work per frame.
+func _start_prep(sp: Spaceport) -> void:
+	var s := PlanetSurface.new()
+	s.hover = _ship_hover(player)
+	s.budget_us = 3000 if OS.get_name() == "Android" else 4000
+	_prep = s
+	_prep_port = sp
+	_prep_done = false
+	var t0 := Time.get_ticks_msec()
+	await s.build(sp)
+	if _prep != s:
+		s.free()   # given up on the way (another planet, a jump)
+		return
+	_prep_done = true
+	print("surface %s prepared in %d ms" % [sp.biome(), Time.get_ticks_msec() - t0])
+
+
+func _drop_prep() -> void:
+	if _prep and _prep_done:
+		_prep.free()
+	# one still being built frees itself when it finishes
+	_prep = null
+	_prep_port = null
+	_prep_done = false
+
+
 func start_entry(sp: Spaceport) -> void:
 	entry_t = 0.0
 	_entry_port = sp
+	if _prep_port != sp:
+		_drop_prep()
+		_start_prep(sp)
+	if _prep and not _prep_done:
+		_prep.budget_us = 12000   # the plasma is up: finish it faster
 	player.drop_cruise(false)
 	if sp.atmosphere_on():
 		Sfx.play("atmo_entry", -2.0)
@@ -1324,10 +1379,21 @@ func _tick_entry(dt: float) -> void:
 		_set_plasma(k * k if atmo else k * 0.35)
 		player._shake = maxf(player._shake, k * 0.8)
 		if entry_t >= ENTRY_TIME and _entry_port:
+			if _prep and _prep_port == _entry_port and not _prep_done:
+				_prep.budget_us = 40000   # still building: hold in the glow and give it most of the frame
+				entry_t = ENTRY_TIME
+				return
 			var land := player.autopilot == "port"
 			enter_surface(_entry_port, false)
 			if land:
 				player.autopilot = "land"
+			_start_warm(atmo)
+		return
+	if _warm_on:
+		entry_t = ENTRY_TIME   # the glow (or the dark veil) holds while the shaders compile
+		_set_plasma(1.0 if atmo else 0.0)
+		player._shake = maxf(player._shake, 0.6)
+		_tick_warm(atmo)
 		return
 	# down below: it fades as the ship slows in the thick air
 	var f := clampf(1.0 - (entry_t - ENTRY_TIME) / 2.6, 0.0, 1.0)
@@ -1356,6 +1422,14 @@ func _ship_hover(p: PlayerShip) -> float:
 func enter_surface(sp: Spaceport, docked: bool) -> void:
 	if surface:
 		return
+	var pre := _prep != null and _prep_port == sp and _prep_done
+	var built: PlanetSurface = _prep if pre else null
+	if pre:
+		_prep = null
+		_prep_port = null
+		_prep_done = false
+	else:
+		_drop_prep()
 	_uni_saved = universe.position
 	player.reparent(self, true)
 	universe.position = _uni_saved + UNI_ASIDE
@@ -1364,12 +1438,17 @@ func enter_surface(sp: Spaceport, docked: bool) -> void:
 	far.visible = false
 	if star_sprite:
 		star_sprite.visible = false
-	surface = PlanetSurface.new()
-	add_child(surface)
-	surface.hover = _ship_hover(player)
-	var t0 := Time.get_ticks_msec()
-	surface.build(sp)
-	print("surface %s built in %d ms" % [sp.biome(), Time.get_ticks_msec() - t0])
+	if built:
+		surface = built
+		add_child(surface)
+	else:
+		surface = PlanetSurface.new()
+		add_child(surface)
+		surface.hover = _ship_hover(player)
+		var t0 := Time.get_ticks_msec()
+		surface.build(sp)   # budget 0: all of it now
+		print("surface %s built in %d ms" % [sp.biome(), Time.get_ticks_msec() - t0])
+	_log_frames("surface " + sp.biome())
 	surface.apply_env(env, sun)
 	nav_target = null
 	if docked:
@@ -1379,6 +1458,131 @@ func enter_surface(sp: Spaceport, docked: bool) -> void:
 		surface.spawn(player)
 		player.autopilot = ""
 		Game.notify(_t("approach") % [Game.name_of(sp.data), dock_key()], "info")
+
+
+## The land is in the scene but hidden; its materials are drawn on tiny quads before the camera, behind the plasma
+## (or a dark veil on an airless world), a few a frame, so their shaders compile with the land's light and fog.
+func _start_warm(atmo: bool) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if surface == null or cam == null:
+		return
+	_warm.clear()
+	var seen := {}
+	for n in surface.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		var mm := n is MultiMeshInstance3D
+		var mesh: Mesh = (n as MultiMeshInstance3D).multimesh.mesh if mm else ((n as MeshInstance3D).mesh if n is MeshInstance3D else null)
+		if mesh == null:
+			continue
+		var in_port := surface.model != null and surface.model.is_ancestor_of(n)
+		for si in mesh.get_surface_count():
+			var mat: Material = gi.material_override
+			if mat == null and n is MeshInstance3D:
+				mat = (n as MeshInstance3D).get_active_material(si)
+			if mat == null:
+				mat = mesh.surface_get_material(si)
+			if mat == null:
+				continue
+			for lit in ([false, true] if in_port else [false]):
+				# copies of one material (the approach lights, the dock lamps) share a shader: once is enough
+				var mk := str(mat.get_rid().get_id())
+				if mat is BaseMaterial3D:
+					var bm := mat as BaseMaterial3D
+					mk = bm.resource_name if bm.resource_name != "" else "%d/%d/%d/%d/%s" % [bm.transparency, bm.shading_mode, bm.billboard_mode, bm.blend_mode, bm.albedo_texture != null]
+				elif mat is ShaderMaterial:
+					mk = str((mat as ShaderMaterial).shader.get_rid().get_id()) if (mat as ShaderMaterial).shader else mk
+				var key := "%s|%s|%s" % [mk, mm, lit]
+				if seen.has(key):
+					continue
+				seen[key] = true
+				_warm.append([mat, mesh if mm else null, lit])
+	surface.visible = false
+	_warm_on = true
+	_warm_t = Time.get_ticks_usec()
+	if not atmo:
+		set_exit_fade(1.0)
+	var lamp := OmniLight3D.new()
+	lamp.omni_range = 6.0
+	lamp.light_cull_mask = WARM_LAYER_LIT
+	lamp.shadow_enabled = false
+	cam.add_child(lamp)
+	lamp.position = Vector3(0, 0, -1.0)
+	_warm_nodes.append(lamp)
+
+
+func _tick_warm(atmo: bool) -> void:
+	# once per drawn frame: two physics steps in one frame would take the quads away before they are drawn
+	if Engine.get_process_frames() == _warm_frame:
+		return
+	_warm_frame = Engine.get_process_frames()
+	var cam := get_viewport().get_camera_3d()
+	var now := Time.get_ticks_usec()
+	var slow := now - _warm_t > 40000 or _warm_nodes.size() <= 1   # one at a time until a frame comes back fast
+	if now - _warm_t > 300000 and _warm_nodes.size() > 1:
+		var names: Array[String] = []
+		for i in range(1, _warm_nodes.size()):
+			var mt := (_warm_nodes[i] as GeometryInstance3D).material_override
+			names.append("%s%s" % [mt.resource_name if mt.resource_name != "" else mt.get_class(), "(mm)" if _warm_nodes[i] is MultiMeshInstance3D else ""])
+		print("warm-up: %d ms for %s" % [(now - _warm_t) / 1000, ", ".join(names)])
+	_warm_t = now
+	for i in range(_warm_nodes.size() - 1, 0, -1):   # [0] is the lamp
+		_warm_nodes[i].queue_free()
+		_warm_nodes.remove_at(i)
+	if _warm.is_empty() or cam == null:
+		_end_warm()
+		if not atmo:
+			set_exit_fade(0.0)
+		return
+	for k in (1 if slow else 3):
+		if _warm.is_empty():
+			break
+		var it: Array = _warm.pop_front()
+		var node: GeometryInstance3D
+		if it[1] != null:
+			var m := MultiMesh.new()
+			m.transform_format = MultiMesh.TRANSFORM_3D
+			m.use_colors = true
+			m.mesh = it[1]
+			m.instance_count = 1
+			m.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * 0.002), Vector3.ZERO))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = m
+			node = mmi
+		else:
+			var q := QuadMesh.new()
+			q.size = Vector2(0.03, 0.03)
+			var mi := MeshInstance3D.new()
+			mi.mesh = q
+			node = mi
+		node.material_override = it[0]
+		node.layers = WARM_LAYER_LIT if it[2] else WARM_LAYER
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cam.add_child(node)
+		node.position = Vector3((k - 2.5) * 0.04, 0.0, -1.0)
+		_warm_nodes.append(node)
+
+
+func _end_warm() -> void:
+	for n in _warm_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_warm_nodes.clear()
+	_warm.clear()
+	if _warm_on and surface:
+		surface.visible = true
+	_warm_on = false
+
+
+## The first frames after a big change, in ms (shader compiles and uploads show up here).
+func _log_frames(tag: String) -> void:
+	var out: Array[String] = []
+	var t := Time.get_ticks_usec()
+	for i in 6:
+		await get_tree().process_frame
+		var n := Time.get_ticks_usec()
+		out.append(str((n - t) / 1000))
+		t = n
+	print("%s: first frames %s ms" % [tag, ", ".join(out)])
 
 
 ## Climb out: back to space above the spaceport, nose up, moving away from the planet.
@@ -1417,6 +1621,7 @@ func dock_key() -> String:
 
 
 func _drop_surface() -> void:
+	_end_warm()
 	if surface == null:
 		return
 	surface.restore_env(env, sun)

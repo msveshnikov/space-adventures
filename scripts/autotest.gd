@@ -10,6 +10,8 @@ var out := ""
 
 func _ready() -> void:
 	main = get_parent()
+	if Game.has_arg("--hitches"):
+		_watch_hitches()
 	out = ProjectSettings.globalize_path("res://renders/game/")
 	DirAccess.make_dir_recursive_absolute(out)
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -1561,6 +1563,157 @@ func _biome_tour(biomes: Array) -> void:
 
 
 ## --surfperf: fps on the final approach of each biome with parts of the land hidden in turn (finding what costs).
+## 0.2.47: report every frame longer than 150 ms (what the player feels as a freeze), with what was going on.
+func _watch_hitches() -> void:
+	var t := Time.get_ticks_usec()
+	while true:
+		await get_tree().process_frame
+		var n := Time.get_ticks_usec()
+		var ms := (n - t) / 1000
+		t = n
+		if ms > 150 and is_instance_valid(main) and main.get("world") != null:
+			var wd: Node = main.get("world")
+			print("AUTOTEST HITCH %d ms surface=%s entry=%.1f prep=%s" % [ms, wd.get("surface") != null, wd.get("entry_t"), wd.get("_prep") != null])
+
+
+## 0.2.47: the cost of the first draw of every material of a surface, one at a time on a small quad before the camera.
+func _matwarm() -> void:
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	var biome := Game.arg_value("--biome", "volcanic")
+	var sp: Spaceport = null
+	for sid in Game.galaxy["systems"].size():
+		for pl in Game.system_data(sid).get("planets", []):
+			if bool(pl.get("spaceport", false)) and str(pl["type"]) == biome and sp == null:
+				w().load_system(sid, "jump")
+				await wait(0.8)
+				for st in w().stations:
+					if st is Spaceport and (st as Spaceport).biome() == biome:
+						sp = st
+	var sf := PlanetSurface.new()
+	sf.build(sp)
+	var items := []   # [label, material, mesh, multimesh?]
+	var seen := {}
+	for n in sf.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = null
+		var mm := false
+		if n is MeshInstance3D:
+			mesh = (n as MeshInstance3D).mesh
+		elif n is MultiMeshInstance3D:
+			mesh = (n as MultiMeshInstance3D).multimesh.mesh
+			mm = true
+		if mesh == null:
+			continue
+		var gi := n as GeometryInstance3D
+		for si in mesh.get_surface_count():
+			var mat: Material = gi.material_override
+			if mat == null and n is MeshInstance3D:
+				mat = (n as MeshInstance3D).get_active_material(si)
+			if mat == null:
+				mat = mesh.surface_get_material(si)
+			if mat == null:
+				continue
+			var key := str(mat.get_rid().get_id()) if mat is ShaderMaterial else (mat as Material).get_class()
+			if mat is BaseMaterial3D:
+				key = "%s|%d" % [mm, (mat as BaseMaterial3D).get_rid().get_id()]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			items.append(["%s %s %s" % [n.name, mat.resource_name, "MM" if mm else ""], mat, mesh, mm])
+	var cam := get_viewport().get_camera_3d()
+	print("AUTOTEST MAT %d materials" % items.size())
+	for it in items:
+		var node: GeometryInstance3D
+		if it[3]:
+			var m := MultiMesh.new()
+			m.transform_format = MultiMesh.TRANSFORM_3D
+			m.use_colors = true
+			m.mesh = it[2]
+			m.instance_count = 1
+			m.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * 0.01), Vector3.ZERO))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = m
+			node = mmi
+		else:
+			var q := QuadMesh.new()
+			q.size = Vector2(0.2, 0.2)
+			var mi := MeshInstance3D.new()
+			mi.mesh = q
+			node = mi
+		node.material_override = it[1]
+		add_child(node)
+		node.global_transform = cam.global_transform.translated_local(Vector3(0, 0, -2.0))
+		var worst := 0
+		var t := Time.get_ticks_usec()
+		for i in 3:
+			await get_tree().process_frame
+			var nn := Time.get_ticks_usec()
+			worst = maxi(worst, (nn - t) / 1000)
+			t = nn
+		print("AUTOTEST MAT %5d ms  %s" % [worst, it[0]])
+		node.queue_free()
+	sf.free()
+
+
+## 0.2.47: which part of a fresh surface costs the long first frame (shader compiles): reveal them one by one.
+func _surfwarm() -> void:
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	var biome := Game.arg_value("--biome", "volcanic")
+	var sid := -1
+	for sy in Game.galaxy["systems"]:
+		for pl in Game.system_data(int(sy["id"])).get("planets", []):
+			if bool(pl.get("spaceport", false)) and str(pl["type"]) == biome and sid < 0:
+				sid = int(sy["id"])
+	w().load_system(sid, "jump")
+	await wait(0.8)
+	for pass_i in 2:
+		await _surfwarm_pass(biome, pass_i)
+		w().leave_surface()
+		await wait(1.5)
+
+
+func _surfwarm_pass(biome: String, pass_i: int) -> void:
+	for st in w().stations:
+		if st is Spaceport and (st as Spaceport).biome() == biome:
+			w().enter_surface(st, false)
+	var sf := w().surface
+	p().auto_input = true
+	var groups := {"terrain": [], "water": [], "port": [], "props": [], "clouds": [], "other": []}
+	for c in sf.get_children():
+		if not c is Node3D:
+			continue
+		var g := "other"
+		if c.name == "Terrain":
+			g = "terrain"
+		elif c.name == "Water":
+			g = "water"
+		elif c == sf.model:
+			g = "port"
+		elif c is MultiMeshInstance3D:
+			g = "props"
+		elif c is MeshInstance3D and (c as MeshInstance3D).mesh is QuadMesh:
+			g = "clouds"
+		groups[g].append(c)
+		(c as Node3D).visible = false
+	p().global_position = Vector3(0, sf.path_y(1400.0), 1400.0)
+	p().global_basis = Basis.looking_at(Vector3(0, -0.1, -1).normalized(), Vector3.UP)
+	p().velocity = Vector3.ZERO
+	for g in ["env", "terrain", "water", "port", "props", "clouds", "other"]:
+		for c in groups.get(g, []):
+			(c as Node3D).visible = true
+		var worst := 0
+		var t := Time.get_ticks_usec()
+		for i in 4:
+			await get_tree().process_frame
+			var n := Time.get_ticks_usec()
+			worst = maxi(worst, (n - t) / 1000)
+			t = n
+		print("AUTOTEST WARM pass %d %s %s: worst frame %d ms" % [pass_i, biome, g, worst])
+
+
 func _surfperf() -> void:
 	if w().docked_at:
 		main.launch()
@@ -1631,6 +1784,16 @@ func _run() -> void:
 		return
 	if Game.has_arg("--flickertest"):
 		await _flickertest()
+		return
+	if Game.has_arg("--matwarm"):
+		await wait(1.5)
+		await _matwarm()
+		get_tree().quit()
+		return
+	if Game.has_arg("--surfwarm"):
+		await wait(1.5)
+		await _surfwarm()
+		get_tree().quit()
 		return
 	if Game.has_arg("--surfperf"):
 		await wait(1.5)

@@ -4,6 +4,16 @@ shader_type spatial;
 // scattered by) darkens the ground under woods, so forests read from far beyond the range the trees are drawn at.
 // A beach band near the water level. Detail normal maps only near the camera (they cost on phones).
 
+// 0.2.47: CHEAP_LIGHT (the web build) draws it unshaded with the sun and the sky light worked out here: Godot's lit
+// shader takes seconds to compile in Chrome on Direct3D, this one a fraction of a second.
+#ifdef CHEAP_LIGHT
+render_mode unshaded;
+uniform vec3 cheap_sun_dir = vec3(0.0, 1.0, 0.0);
+uniform vec3 cheap_sun : source_color = vec3(1.0);
+uniform vec3 cheap_amb : source_color = vec3(0.3);
+uniform vec3 cheap_sky : source_color = vec3(0.0);   // the sky's sheen (Godot's lit path reflects the sky a little)
+#endif
+
 uniform sampler2D t_low : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_mid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -90,4 +100,10 @@ void fragment() {
 		NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), mix(nl, nr, wr), 1.0 - smoothstep(500.0, 900.0, dist));
 	}
 	EMISSION = lava_glow * (1.0 - smoothstep(0.0, 18.0, wpos.y - water_h));
+#ifdef CHEAP_LIGHT
+	vec3 cn = normalize(wnrm);
+	float ndl = max(dot(cn, cheap_sun_dir), 0.0);
+	float fr = pow(1.0 - max(dot(cn, normalize(CAMERA_POSITION_WORLD - wpos)), 0.0), 5.0);
+	ALBEDO = col * (cheap_amb + cheap_sun * ndl) + cheap_sky * (0.3 + 0.7 * fr) + EMISSION;
+#endif
 }

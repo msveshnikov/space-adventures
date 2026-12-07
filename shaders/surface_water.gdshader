@@ -1,6 +1,15 @@
 shader_type spatial;
 // 0.2.36: the sea / lava / frozen lake plane of a planet surface. kind 0 = water, 1 = lava, 2 = ice.
+// 0.2.47: CHEAP_LIGHT (the web build): unshaded, the light worked out here (see terrain.gdshader)
+#ifdef CHEAP_LIGHT
+render_mode cull_disabled, unshaded;
+uniform vec3 cheap_sun_dir = vec3(0.0, 1.0, 0.0);
+uniform vec3 cheap_sun : source_color = vec3(1.0);
+uniform vec3 cheap_amb : source_color = vec3(0.3);
+uniform vec3 cheap_sky : source_color = vec3(0.0);
+#else
 render_mode cull_disabled;
+#endif
 
 uniform int kind = 0;
 uniform vec3 deep : source_color = vec3(0.03, 0.18, 0.32);
@@ -35,4 +44,12 @@ void fragment() {
 		SPECULAR = 0.8;
 		NORMAL_MAP = normalize(vec3(n1 - 0.5, n2 - 0.5, 2.5)) * 0.5 + 0.5;
 	}
+#ifdef CHEAP_LIGHT
+	// flat water facing up: the sun's share, the sky light, and a sun glint off the ripples at low roughness
+	vec3 wn = normalize(vec3(n1 - 0.5, 4.0, n2 - 0.5));
+	vec3 vdir = normalize(CAMERA_POSITION_WORLD - wpos);
+	float spec = pow(max(dot(reflect(-cheap_sun_dir, wn), vdir), 0.0), 80.0) * (kind == 1 ? 0.0 : 1.5);
+	float wfr = pow(1.0 - max(dot(wn, vdir), 0.0), 5.0);
+	ALBEDO = ALBEDO * (cheap_amb + cheap_sun * max(cheap_sun_dir.y, 0.0)) * (kind == 2 ? 1.4 : 1.0) + cheap_sky * (0.5 + 2.0 * wfr) + cheap_sun * spec + EMISSION;
+#endif
 }
