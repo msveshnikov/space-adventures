@@ -25,8 +25,8 @@ def ship_mats(p, hull_tex="hull_panels", hull="#ffffff", livery="#e8762a", dark=
     S.pbr(f"{p}_dark", "hull_dark", dark, tile=tile)
     S.pbr("ship_hazard", "hazard", "#ffffff", tile=1.5)
     G.mat("canopy", "#0a1219", rough=0.08, metal=0.85, emit="#1d4a5c", emit_strength=0.06)
-    G.mat("gun_metal", "#2a2c30", rough=0.35, metal=0.85)
-    G.mat("nozzle", "#1c1d20", rough=0.5, metal=0.8)
+    S.pbr("gun_metal", "ship_dark", "#4a4d53", tile=2.5)   # 0.2.48: worn steel, not flat black plastic
+    S.pbr("nozzle", "ship_dark", "#34363a", tile=2.5)
     S.glow("EMIT_engine_cyan", "#38f0ff", 5)
     S.glow("EMIT_engine_red", "#ff4a1a", 5)
     S.glow("EMIT_engine_violet", "#c04aff", 5)

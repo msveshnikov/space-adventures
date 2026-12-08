@@ -277,7 +277,71 @@ def worn(name, paint, seed, chip=0.5, grid=4, base_metal="#6e7176"):
     save_set(name, alb, height=height, rough=rough, metal=metal, ao=ao, nstrength=7)
 
 
+def ship_worn(name, base, seed, grid=8, chip=0.5, paint_metal=0.3, base_metal="#8d9096"):
+    """Ship plating (0.2.48): painted steel that has flown for years, not clean plastic. Chipped paint on panel
+    edges and corners shows bare steel, fine scratches through the paint, soot and grime running along the hull
+    from seams and rivets, faded and re-painted panels, slightly dented plates. Albedo stays near-neutral (the
+    paint colour is the material's baseColorFactor and Godot's paint schemes), so the bare steel takes a hint
+    of the tint as well."""
+    rng = np.random.default_rng(seed)
+    pid, dist, vals, rects, cell = panel_layout(S, grid, rng)
+    pv = vals[pid]
+    pv2 = rng.random(len(rects)).astype(np.float32)[pid]
+    groove = 1 - smoothstep(0.0, 2.4, dist)
+    edge = 1 - smoothstep(0.0, 14.0, dist)
+    yy, xx = np.mgrid[0:S, 0:S]
+    # rivet rows along the panel borders
+    rivet = np.zeros((S, S), np.float32)
+    on_edge = (dist > 5) & (dist < 9)
+    rv = ((xx % 16) < 4) & ((yy % 16) < 4) & on_edge & (pv > 0.35)
+    rivet[rv] = 1
+    rivet = np.clip(ndimage.gaussian_filter(rivet, 1.2, mode="wrap") * 2.2, 0, 1)
+    # scratches: thin straight strokes, more of them near the edges
+    scratch = np.zeros((S, S), np.float32)
+    for _ in range(240):
+        x0, y0 = rng.integers(0, S, 2)
+        ang = rng.normal(0.15, 0.5) * np.pi if rng.random() < 0.6 else rng.random() * np.pi
+        L = int(rng.integers(8, 110))
+        t = np.arange(L)
+        xs = (x0 + t * np.cos(ang)).astype(int) % S
+        ys = (y0 + t * np.sin(ang)).astype(int) % S
+        scratch[ys, xs] = np.maximum(scratch[ys, xs], rng.random() * 0.7 + 0.3)
+    scratch = np.clip(ndimage.gaussian_filter(scratch, 0.55, mode="wrap") * 1.6, 0, 1)
+    # chipped paint: edges, corners and random knocks
+    big = fbm(S, 8, 6, rng)
+    fine = fbm(S, 40, 3, rng)
+    knock = smoothstep(0.88, 0.93, value_noise(S, 90, rng)) * smoothstep(0.55, 0.75, big)
+    chips = smoothstep(0.80 - chip * 0.12, 0.84 - chip * 0.12, 0.75 * edge * smoothstep(0.35, 0.7, big) + 0.55 * big + 0.35 * fine)
+    chips = np.clip(chips + knock + 0.7 * scratch, 0, 1)
+    # grime and soot: low fbm, seams, streaks dragged along the hull (U axis) from seams and rivets
+    src = np.clip(groove * 0.8 + rivet * 0.6 + smoothstep(0.6, 0.9, value_noise(S, 48, rng)) * 0.5, 0, 1)
+    streak = ndimage.gaussian_filter(src, (0.9, 28), mode="wrap") * 2.2
+    streak = np.clip(ndimage.shift(streak, (0, 22), mode="wrap") * (0.5 + fbm(S, 6, 4, rng)), 0, 1)
+    grime = np.clip(0.45 * fbm(S, 4, 6, rng) + 0.4 * groove + 0.5 * streak + 0.08 * edge - 0.18, 0, 1)
+    # paint: faded / re-painted panels (tone and slight warm-cool shift), mottled sun fade
+    tone = 0.80 + 0.22 * pv + 0.08 * (fbm(S, 10, 5, rng) - 0.5)
+    warm = (pv2 - 0.5) * 0.06
+    paint = np.ones((S, S, 3), np.float32) * hexc(base) * tone[..., None]
+    paint[..., 0] *= 1 + warm
+    paint[..., 2] *= 1 - warm
+    steel = ramp(fbm(S, 24, 4, rng), [(0, "#4a4d52"), (0.5, base_metal), (1, "#b4b7bb")])
+    alb = paint * (1 - chips[..., None]) + steel * chips[..., None]
+    alb *= (1 - 0.55 * grime[..., None] ** 1.4)
+    alb *= (1 - 0.55 * groove[..., None])
+    alb = alb * (1 - 0.3 * ndimage.shift(rivet, (2, 2), mode="wrap")[..., None]) + 0.18 * rivet[..., None]
+    # height: dented plates, bevel, seams, rivets, the paint step at the chips
+    dent = fbm(S, 6, 4, rng) - 0.5
+    height = (0.5 + 0.18 * smoothstep(0, 7, dist) - 0.45 * groove + 0.35 * rivet + 0.10 * dent * (pv + 0.5)
+              + 0.05 * (1 - chips) - 0.04 * scratch)
+    rough = np.clip(0.52 + 0.14 * (pv2 - 0.5) + 0.3 * grime - 0.3 * chips - 0.12 * scratch, 0.18, 1)
+    metal = np.clip(paint_metal + 0.1 * (pv2 - 0.5) + (0.92 - paint_metal) * chips - 0.35 * grime, 0, 1)
+    ao = np.clip(1 - 0.6 * groove - 0.15 * grime, 0, 1)
+    save_set(name, alb, height=height, rough=rough, metal=metal.astype(np.float32), ao=ao, nstrength=7)
+
+
 JOBS = {
+    "ship": lambda: (ship_worn("ship_hull", "#d8d5ce", 81, 8, chip=0.5, paint_metal=0.3),
+                     ship_worn("ship_dark", "#a2a7ae", 82, 4, chip=0.7, paint_metal=0.22, base_metal="#8a8e94")),
     "cockpit": lambda: (worn("ck_metal_tex", None, 61), worn("ck_orange_tex", "#d8661e", 62, chip=0.55),
                         worn("ck_grey_tex", "#8a8d91", 63, chip=0.4)),
     "damage": damage,

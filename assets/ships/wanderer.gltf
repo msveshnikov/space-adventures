@@ -164,28 +164,14 @@
 		{
 			"doubleSided":true,
 			"name":"gun_metal",
-			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					0.023153366521000862,
-					0.02518685907125473,
-					0.02955683507025242,
-					1
-				],
-				"metallicFactor":0.8500000238418579,
-				"roughnessFactor":0.3499999940395355
-			}
-		},
-		{
-			"doubleSided":true,
-			"name":"wanderer_hull",
 			"normalTexture":{
 				"index":0
 			},
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
-					0.8549926280975342,
-					0.8796223998069763,
-					0.838798999786377,
+					0.06847816705703735,
+					0.07421357184648514,
+					0.08650045841932297,
 					1
 				],
 				"baseColorTexture":{
@@ -198,15 +184,15 @@
 		},
 		{
 			"doubleSided":true,
-			"name":"wanderer_livery",
+			"name":"wanderer_hull",
 			"normalTexture":{
 				"index":3
 			},
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
-					0.045186202973127365,
-					0.4019777774810791,
-					0.1441284716129303,
+					0.8549926280975342,
+					0.8796223998069763,
+					0.838798999786377,
 					1
 				],
 				"baseColorTexture":{
@@ -219,15 +205,15 @@
 		},
 		{
 			"doubleSided":true,
-			"name":"wanderer_dark",
+			"name":"wanderer_livery",
 			"normalTexture":{
 				"index":6
 			},
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
-					0.04373503103852272,
-					0.05780543014407158,
-					0.05448027700185776,
+					0.045186202973127365,
+					0.4019777774810791,
+					0.1441284716129303,
 					1
 				],
 				"baseColorTexture":{
@@ -240,16 +226,44 @@
 		},
 		{
 			"doubleSided":true,
-			"name":"nozzle",
+			"name":"wanderer_dark",
+			"normalTexture":{
+				"index":9
+			},
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
-					0.011612244881689548,
-					0.012286487966775894,
-					0.014443843625485897,
+					0.04373503103852272,
+					0.05780543014407158,
+					0.05448027700185776,
 					1
 				],
-				"metallicFactor":0.800000011920929,
-				"roughnessFactor":0.5
+				"baseColorTexture":{
+					"index":10
+				},
+				"metallicRoughnessTexture":{
+					"index":11
+				}
+			}
+		},
+		{
+			"doubleSided":true,
+			"name":"nozzle",
+			"normalTexture":{
+				"index":12
+			},
+			"pbrMetallicRoughness":{
+				"baseColorFactor":[
+					0.03433980792760849,
+					0.03688944876194,
+					0.0423114113509655,
+					1
+				],
+				"baseColorTexture":{
+					"index":13
+				},
+				"metallicRoughnessTexture":{
+					"index":14
+				}
 			}
 		},
 		{
@@ -796,15 +810,15 @@
 		},
 		{
 			"sampler":0,
-			"source":0
+			"source":3
 		},
 		{
 			"sampler":0,
-			"source":1
+			"source":4
 		},
 		{
 			"sampler":0,
-			"source":2
+			"source":5
 		},
 		{
 			"sampler":0,
@@ -817,23 +831,62 @@
 		{
 			"sampler":0,
 			"source":5
+		},
+		{
+			"sampler":0,
+			"source":6
+		},
+		{
+			"sampler":0,
+			"source":7
+		},
+		{
+			"sampler":0,
+			"source":8
+		},
+		{
+			"sampler":0,
+			"source":0
+		},
+		{
+			"sampler":0,
+			"source":1
+		},
+		{
+			"sampler":0,
+			"source":2
 		}
 	],
 	"images":[
 		{
 			"mimeType":"image/png",
-			"name":"hull_panels_normal",
-			"uri":"../textures/hull_panels_normal.png"
+			"name":"ship_dark_normal",
+			"uri":"../textures/ship_dark_normal.png"
 		},
 		{
 			"mimeType":"image/png",
-			"name":"hull_panels_albedo",
-			"uri":"../textures/hull_panels_albedo.png"
+			"name":"ship_dark_albedo",
+			"uri":"../textures/ship_dark_albedo.png"
 		},
 		{
 			"mimeType":"image/png",
-			"name":"hull_panels_orm",
-			"uri":"../textures/hull_panels_orm.png"
+			"name":"ship_dark_orm",
+			"uri":"../textures/ship_dark_orm.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"ship_hull_normal",
+			"uri":"../textures/ship_hull_normal.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"ship_hull_albedo",
+			"uri":"../textures/ship_hull_albedo.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"ship_hull_orm",
+			"uri":"../textures/ship_hull_orm.png"
 		},
 		{
 			"mimeType":"image/png",

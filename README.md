@@ -265,6 +265,7 @@ Ships and cockpit (task2):
 ```
 python blender/scripts/make_textures.py --only damage   # damage mask + scorch marks
 python blender/scripts/make_textures.py --only cockpit  # worn cockpit metal, orange and grey paint
+python blender/scripts/make_textures.py --only ship     # weathered ship plating ship_hull / ship_dark (0.2.48)
 blender -b --factory-startup -P blender/scripts/build_ships.py -- [--only sparrow,police,pirate_hulk,pirate_raider,pirate_interceptor,trader,mule,wanderer,cobra,falcon,barracuda,corvette,titan] [--no-render]
 blender -b --factory-startup -P blender/scripts/ship_shop_images.py   # assets/ui/ships/<id>.png, the shipyard pictures
 blender -b --factory-startup -P blender/scripts/build_cockpit.py -- [--no-render]
@@ -361,6 +362,11 @@ seconds to compile each lit Godot shader. The web build takes test switches from
 `index.html#args=--autotest,--fresh,--landtest,--hitches` (frames over 150 ms are logged to the console); in headless
 Chrome: `chrome --headless=new --enable-gpu --enable-logging=stderr <url>`. Other probes: `--matwarm`, `--surfwarm`,
 `--vertexlit` (the web lighting on a PC).
+Weathered ships (0.2.48): the ships' plating (`ship_hull`, `ship_dark` from `make_textures.py --only ship`) is painted
+steel that has flown for years: paint chipped off on panel edges and in knocks shows bare steel, fine scratches, soot
+streaks from the seams and rivets, faded and re-painted panels, dented plates. The albedo stays near-neutral, so the
+livery tint and the paint schemes still colour it. Guns and nozzles are worn steel too. The preview studio
+(`build_ships.studio()`) gives the reflections a softbox and a horizon band, so the metal reads as metal.
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

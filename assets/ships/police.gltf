@@ -271,19 +271,19 @@
 			"name":"gear_down",
 			"samplers":[
 				{
-					"input":181,
+					"input":182,
 					"interpolation":"LINEAR",
-					"output":182
+					"output":183
 				},
 				{
-					"input":181,
+					"input":182,
 					"interpolation":"LINEAR",
-					"output":182
+					"output":183
 				},
 				{
-					"input":181,
+					"input":182,
 					"interpolation":"LINEAR",
-					"output":182
+					"output":183
 				}
 			]
 		}
@@ -316,15 +316,25 @@
 		{
 			"doubleSided":true,
 			"name":"gun_metal",
+			"normalTexture":{
+				"index":3,
+				"texCoord":-1
+			},
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
-					0.023153366521000862,
-					0.02518685907125473,
-					0.02955683507025242,
+					0.06847816705703735,
+					0.07421357184648514,
+					0.08650045841932297,
 					1
 				],
-				"metallicFactor":0.8500000238418579,
-				"roughnessFactor":0.3499999940395355
+				"baseColorTexture":{
+					"index":4,
+					"texCoord":-1
+				},
+				"metallicRoughnessTexture":{
+					"index":5,
+					"texCoord":-1
+				}
 			}
 		},
 		{
@@ -351,15 +361,22 @@
 		{
 			"doubleSided":true,
 			"name":"nozzle",
+			"normalTexture":{
+				"index":6
+			},
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
-					0.011612244881689548,
-					0.012286487966775894,
-					0.014443843625485897,
+					0.03433980792760849,
+					0.03688944876194,
+					0.0423114113509655,
 					1
 				],
-				"metallicFactor":0.800000011920929,
-				"roughnessFactor":0.5
+				"baseColorTexture":{
+					"index":7
+				},
+				"metallicRoughnessTexture":{
+					"index":8
+				}
 			}
 		},
 		{
@@ -388,15 +405,15 @@
 		},
 		{
 			"doubleSided":true,
-			"name":"police_hull",
+			"name":"gun_metal",
 			"normalTexture":{
 				"index":3
 			},
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
-					0.8549926280975342,
-					0.8879231214523315,
-					0.9386857151985168,
+					0.06847816705703735,
+					0.07421357184648514,
+					0.08650045841932297,
 					1
 				],
 				"baseColorTexture":{
@@ -409,9 +426,30 @@
 		},
 		{
 			"doubleSided":true,
+			"name":"police_hull",
+			"normalTexture":{
+				"index":9
+			},
+			"pbrMetallicRoughness":{
+				"baseColorFactor":[
+					0.8549926280975342,
+					0.8879231214523315,
+					0.9386857151985168,
+					1
+				],
+				"baseColorTexture":{
+					"index":10
+				},
+				"metallicRoughnessTexture":{
+					"index":11
+				}
+			}
+		},
+		{
+			"doubleSided":true,
 			"name":"police_livery",
 			"normalTexture":{
-				"index":6
+				"index":12
 			},
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
@@ -421,10 +459,10 @@
 					1
 				],
 				"baseColorTexture":{
-					"index":7
+					"index":13
 				},
 				"metallicRoughnessTexture":{
-					"index":8
+					"index":14
 				}
 			}
 		},
@@ -672,7 +710,7 @@
 						"TEXCOORD_0":29
 					},
 					"indices":30,
-					"material":1
+					"material":5
 				}
 			]
 		},
@@ -713,7 +751,7 @@
 						"TEXCOORD_0":44
 					},
 					"indices":45,
-					"material":1
+					"material":5
 				}
 			]
 		},
@@ -727,7 +765,7 @@
 						"TEXCOORD_0":48
 					},
 					"indices":49,
-					"material":5
+					"material":6
 				},
 				{
 					"attributes":{
@@ -736,7 +774,7 @@
 						"TEXCOORD_0":52
 					},
 					"indices":53,
-					"material":6
+					"material":7
 				}
 			]
 		},
@@ -750,7 +788,7 @@
 						"TEXCOORD_0":56
 					},
 					"indices":57,
-					"material":5
+					"material":6
 				},
 				{
 					"attributes":{
@@ -759,7 +797,7 @@
 						"TEXCOORD_0":60
 					},
 					"indices":61,
-					"material":6
+					"material":7
 				}
 			]
 		},
@@ -782,7 +820,7 @@
 						"TEXCOORD_0":68
 					},
 					"indices":69,
-					"material":5
+					"material":6
 				},
 				{
 					"attributes":{
@@ -791,7 +829,7 @@
 						"TEXCOORD_0":72
 					},
 					"indices":73,
-					"material":6
+					"material":7
 				},
 				{
 					"attributes":{
@@ -800,7 +838,7 @@
 						"TEXCOORD_0":76
 					},
 					"indices":77,
-					"material":7
+					"material":8
 				},
 				{
 					"attributes":{
@@ -809,7 +847,7 @@
 						"TEXCOORD_0":80
 					},
 					"indices":81,
-					"material":1
+					"material":5
 				},
 				{
 					"attributes":{
@@ -818,7 +856,7 @@
 						"TEXCOORD_0":84
 					},
 					"indices":2,
-					"material":8
+					"material":9
 				},
 				{
 					"attributes":{
@@ -827,7 +865,7 @@
 						"TEXCOORD_0":87
 					},
 					"indices":2,
-					"material":9
+					"material":10
 				},
 				{
 					"attributes":{
@@ -836,7 +874,7 @@
 						"TEXCOORD_0":90
 					},
 					"indices":91,
-					"material":10
+					"material":11
 				},
 				{
 					"attributes":{
@@ -845,7 +883,7 @@
 						"TEXCOORD_0":94
 					},
 					"indices":95,
-					"material":11
+					"material":12
 				}
 			]
 		},
@@ -868,7 +906,7 @@
 						"TEXCOORD_0":102
 					},
 					"indices":103,
-					"material":5
+					"material":6
 				},
 				{
 					"attributes":{
@@ -877,7 +915,7 @@
 						"TEXCOORD_0":106
 					},
 					"indices":107,
-					"material":6
+					"material":7
 				},
 				{
 					"attributes":{
@@ -886,7 +924,7 @@
 						"TEXCOORD_0":110
 					},
 					"indices":111,
-					"material":7
+					"material":8
 				},
 				{
 					"attributes":{
@@ -895,7 +933,7 @@
 						"TEXCOORD_0":114
 					},
 					"indices":115,
-					"material":1
+					"material":5
 				},
 				{
 					"attributes":{
@@ -904,7 +942,7 @@
 						"TEXCOORD_0":118
 					},
 					"indices":119,
-					"material":8
+					"material":9
 				},
 				{
 					"attributes":{
@@ -913,7 +951,7 @@
 						"TEXCOORD_0":122
 					},
 					"indices":119,
-					"material":9
+					"material":10
 				},
 				{
 					"attributes":{
@@ -922,7 +960,7 @@
 						"TEXCOORD_0":125
 					},
 					"indices":126,
-					"material":10
+					"material":11
 				},
 				{
 					"attributes":{
@@ -931,7 +969,7 @@
 						"TEXCOORD_0":129
 					},
 					"indices":130,
-					"material":11
+					"material":12
 				},
 				{
 					"attributes":{
@@ -972,7 +1010,7 @@
 						"TEXCOORD_0":145
 					},
 					"indices":146,
-					"material":5
+					"material":6
 				},
 				{
 					"attributes":{
@@ -981,7 +1019,7 @@
 						"TEXCOORD_0":149
 					},
 					"indices":150,
-					"material":6
+					"material":7
 				},
 				{
 					"attributes":{
@@ -990,7 +1028,7 @@
 						"TEXCOORD_0":153
 					},
 					"indices":154,
-					"material":7
+					"material":8
 				},
 				{
 					"attributes":{
@@ -999,7 +1037,7 @@
 						"TEXCOORD_0":157
 					},
 					"indices":158,
-					"material":1
+					"material":5
 				},
 				{
 					"attributes":{
@@ -1008,7 +1046,7 @@
 						"TEXCOORD_0":161
 					},
 					"indices":162,
-					"material":8
+					"material":9
 				},
 				{
 					"attributes":{
@@ -1017,7 +1055,7 @@
 						"TEXCOORD_0":165
 					},
 					"indices":162,
-					"material":9
+					"material":10
 				},
 				{
 					"attributes":{
@@ -1026,7 +1064,7 @@
 						"TEXCOORD_0":168
 					},
 					"indices":169,
-					"material":10
+					"material":11
 				},
 				{
 					"attributes":{
@@ -1034,25 +1072,25 @@
 						"NORMAL":171,
 						"TEXCOORD_0":172
 					},
-					"indices":169,
-					"material":11
+					"indices":173,
+					"material":12
 				},
 				{
 					"attributes":{
-						"POSITION":173,
-						"NORMAL":174,
-						"TEXCOORD_0":175
+						"POSITION":174,
+						"NORMAL":175,
+						"TEXCOORD_0":176
 					},
-					"indices":176,
+					"indices":177,
 					"material":3
 				},
 				{
 					"attributes":{
-						"POSITION":177,
-						"NORMAL":178,
-						"TEXCOORD_0":179
+						"POSITION":178,
+						"NORMAL":179,
+						"TEXCOORD_0":180
 					},
-					"indices":180,
+					"indices":181,
 					"material":4
 				}
 			]
@@ -1094,6 +1132,30 @@
 		{
 			"sampler":0,
 			"source":5
+		},
+		{
+			"sampler":0,
+			"source":6
+		},
+		{
+			"sampler":0,
+			"source":7
+		},
+		{
+			"sampler":0,
+			"source":8
+		},
+		{
+			"sampler":0,
+			"source":6
+		},
+		{
+			"sampler":0,
+			"source":7
+		},
+		{
+			"sampler":0,
+			"source":8
 		}
 	],
 	"images":[
@@ -1114,18 +1176,33 @@
 		},
 		{
 			"mimeType":"image/png",
-			"name":"hull_panels_normal",
-			"uri":"../textures/hull_panels_normal.png"
+			"name":"ship_dark_normal",
+			"uri":"../textures/ship_dark_normal.png"
 		},
 		{
 			"mimeType":"image/png",
-			"name":"hull_panels_albedo",
-			"uri":"../textures/hull_panels_albedo.png"
+			"name":"ship_dark_albedo",
+			"uri":"../textures/ship_dark_albedo.png"
 		},
 		{
 			"mimeType":"image/png",
-			"name":"hull_panels_orm",
-			"uri":"../textures/hull_panels_orm.png"
+			"name":"ship_dark_orm",
+			"uri":"../textures/ship_dark_orm.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"ship_hull_normal",
+			"uri":"../textures/ship_hull_normal.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"ship_hull_albedo",
+			"uri":"../textures/ship_hull_albedo.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"ship_hull_orm",
+			"uri":"../textures/ship_hull_orm.png"
 		}
 	],
 	"accessors":[
@@ -2364,7 +2441,7 @@
 			],
 			"min":[
 				-3.1594982147216797,
-				-1.1052706241607666,
+				-1.101174235343933,
 				-10.196920394897461
 			],
 			"type":"VEC3"
@@ -2649,6 +2726,12 @@
 		},
 		{
 			"bufferView":173,
+			"componentType":5123,
+			"count":3,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":174,
 			"componentType":5126,
 			"count":32,
 			"max":[
@@ -2664,25 +2747,25 @@
 			"type":"VEC3"
 		},
 		{
-			"bufferView":174,
+			"bufferView":175,
 			"componentType":5126,
 			"count":32,
 			"type":"VEC3"
 		},
 		{
-			"bufferView":175,
+			"bufferView":176,
 			"componentType":5126,
 			"count":32,
 			"type":"VEC2"
 		},
 		{
-			"bufferView":176,
+			"bufferView":177,
 			"componentType":5123,
 			"count":48,
 			"type":"SCALAR"
 		},
 		{
-			"bufferView":177,
+			"bufferView":178,
 			"componentType":5126,
 			"count":16,
 			"max":[
@@ -2698,25 +2781,25 @@
 			"type":"VEC3"
 		},
 		{
-			"bufferView":178,
+			"bufferView":179,
 			"componentType":5126,
 			"count":16,
 			"type":"VEC3"
 		},
 		{
-			"bufferView":179,
+			"bufferView":180,
 			"componentType":5126,
 			"count":16,
 			"type":"VEC2"
 		},
 		{
-			"bufferView":180,
+			"bufferView":181,
 			"componentType":5123,
 			"count":36,
 			"type":"SCALAR"
 		},
 		{
-			"bufferView":181,
+			"bufferView":182,
 			"componentType":5126,
 			"count":20,
 			"max":[
@@ -2728,7 +2811,7 @@
 			"type":"SCALAR"
 		},
 		{
-			"bufferView":182,
+			"bufferView":183,
 			"componentType":5126,
 			"count":20,
 			"type":"VEC4"
@@ -3775,61 +3858,67 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":384,
+			"byteLength":6,
 			"byteOffset":184188,
+			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteLength":384,
+			"byteOffset":184196,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":384,
-			"byteOffset":184572,
+			"byteOffset":184580,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":256,
-			"byteOffset":184956,
+			"byteOffset":184964,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":96,
-			"byteOffset":185212,
+			"byteOffset":185220,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":192,
-			"byteOffset":185308,
+			"byteOffset":185316,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":192,
-			"byteOffset":185500,
+			"byteOffset":185508,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":128,
-			"byteOffset":185692,
+			"byteOffset":185700,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":72,
-			"byteOffset":185820,
+			"byteOffset":185828,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":80,
-			"byteOffset":185892
+			"byteOffset":185900
 		},
 		{
 			"buffer":0,
 			"byteLength":320,
-			"byteOffset":185972
+			"byteOffset":185980
 		}
 	],
 	"samplers":[
@@ -3840,7 +3929,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":186292,
+			"byteLength":186300,
 			"uri":"police.bin"
 		}
 	]

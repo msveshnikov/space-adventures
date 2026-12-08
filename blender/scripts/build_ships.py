@@ -51,7 +51,7 @@ def gear(p, coll, pts, leg=1.1):
 # ------------------------------------------------------------------ Sparrow (player starter)
 def sparrow(coll):
     p = "sparrow"
-    K.ship_mats(p, "hull_panels", "#ece6dc", "#ee7a26", "#6a6e75")
+    K.ship_mats(p, "ship_hull", "#ece6dc", "#ee7a26", "#6a6e75")
     rng = G.rnd(11)
     secs = [(7.2, 0.3, 0.25, -0.15, 0.3, 0.8), (5.5, 2.4, 1.0, -0.05, 0.3, 0.7), (3.0, 4.4, 1.8, 0.1, 0.3, 0.6),
             (0.5, 5.6, 2.2, 0.15, 0.28, 0.62), (-2.5, 6.4, 2.3, 0.15, 0.25, 0.65), (-4.8, 6.6, 2.2, 0.1, 0.25, 0.7),
@@ -99,7 +99,7 @@ def sparrow(coll):
 # ------------------------------------------------------------------ Police patrol
 def police(coll):
     p = "police"
-    K.ship_mats(p, "hull_panels", "#eef2f8", "#2f6fd0", "#4a5a78")
+    K.ship_mats(p, "ship_hull", "#eef2f8", "#2f6fd0", "#4a5a78")
     rng = G.rnd(21)
     secs = [(10.0, 0.4, 0.3, -0.1, 0.3, 0.8), (7.5, 3.0, 1.3, 0.0, 0.3, 0.65), (4.0, 5.0, 2.2, 0.15, 0.3, 0.6),
             (0.0, 6.2, 2.6, 0.2, 0.28, 0.62), (-4.5, 6.6, 2.6, 0.2, 0.25, 0.66), (-7.5, 6.2, 2.3, 0.1, 0.25, 0.7),
@@ -195,7 +195,7 @@ def pirate_hulk(coll):
 # ------------------------------------------------------------------ Pirate class 4 "raider"
 def pirate_raider(coll):
     p = "raider"
-    K.ship_mats(p, "hull_dark", "#9aa0a8", "#b8262a", "#202124")
+    K.ship_mats(p, "ship_dark", "#9aa0a8", "#b8262a", "#202124")
     rng = G.rnd(41)
     secs = [(9.0, 0.3, 0.3, 0.0, 0.2, 0.6), (6.5, 2.0, 1.2, 0.0, 0.35, 0.5), (3.0, 3.6, 2.0, 0.1, 0.35, 0.45),
             (-1.0, 4.2, 2.4, 0.1, 0.3, 0.5), (-5.5, 4.4, 2.2, 0.1, 0.3, 0.6), (-7.2, 3.6, 1.8, 0.05, 0.3, 0.6)]
@@ -242,7 +242,7 @@ def pirate_raider(coll):
 # ------------------------------------------------------------------ Pirate class 5 "interceptor"
 def pirate_interceptor(coll):
     p = "intc"
-    K.ship_mats(p, "hull_dark", "#3a3b40", "#c0242c", "#18181b")
+    K.ship_mats(p, "ship_dark", "#3a3b40", "#c0242c", "#18181b")
     rng = G.rnd(51)
     secs = [(8.5, 0.2, 0.15, 0.0, 0.3, 0.5), (5.0, 1.8, 0.7, 0.0, 0.35, 0.5), (1.0, 3.0, 1.1, 0.05, 0.35, 0.45),
             (-3.0, 3.4, 1.3, 0.05, 0.35, 0.5), (-6.5, 3.0, 1.1, 0.05, 0.3, 0.6)]
@@ -277,7 +277,7 @@ def pirate_interceptor(coll):
 # ------------------------------------------------------------------ Trader freighter
 def trader(coll):
     p = "trader"
-    K.ship_mats(p, "hull_panels", "#ece8de", "#e8b52a", "#3a3d42", tile=6)
+    K.ship_mats(p, "ship_hull", "#ece8de", "#e8b52a", "#3a3d42", tile=6)
     rng = G.rnd(61)
     cab = [(30.0, 3.0, 2.5, 1.0, 0.3, 0.8), (27.5, 7.0, 6.0, 1.0, 0.25, 0.8), (23.0, 9.0, 7.0, 1.0, 0.2, 0.85),
            (18.5, 9.0, 7.0, 1.0, 0.2, 0.85), (17.5, 7.0, 5.0, 1.0, 0.2, 0.85)]
@@ -298,7 +298,7 @@ def trader(coll):
                 continue
             mn = f"tr_cont_{(k * 4 + int(x > 0) * 2 + int(z > 0)) % len(cols)}"
             if mn not in G.MATS:
-                S.pbr(mn, "hull_dark", cols[int(mn.split('_')[-1])], tile=4)
+                S.pbr(mn, "ship_dark", cols[int(mn.split('_')[-1])], tile=4)
             c = S.ybox(f"cont_{k}_{x}_{z}", (4.0, 6.0, 4.0), (x, y, z), mn, bevel=0.1, coll=coll)
             if k in (2, 3) and x > 0:
                 debris.setdefault(f"containers_{k}", []).append(c)
@@ -324,7 +324,7 @@ def trader(coll):
 # Mule: a stubby hauler - a fat boxy hull, two container pods on the flanks, three engines, yellow/steel.
 def mule(coll):
     p = "mule"
-    K.ship_mats(p, "hull_panels", "#d9dde2", "#efc23a", "#3a4048")
+    K.ship_mats(p, "ship_hull", "#d9dde2", "#efc23a", "#3a4048")
     rng = G.rnd(71)
     secs = [(10.0, 1.6, 1.2, 0.2, 0.3, 0.8), (8.6, 4.2, 2.6, 0.3, 0.25, 0.75), (6.0, 5.6, 3.4, 0.4, 0.2, 0.8),
             (-5.0, 5.8, 3.6, 0.4, 0.2, 0.85), (-8.2, 5.2, 3.2, 0.4, 0.22, 0.85), (-9.0, 4.4, 2.8, 0.4, 0.25, 0.85)]
@@ -340,7 +340,7 @@ def mule(coll):
         for k in range(3):
             mn = f"mule_box{(k + (2 if side > 0 else 0)) % 4}"
             if mn not in G.MATS:
-                S.pbr(mn, "hull_dark", cols[int(mn[-1])], tile=4)
+                S.pbr(mn, "ship_dark", cols[int(mn[-1])], tile=4)
             pod.append(S.ybox(f"cont_{nm}{k}", (2.2, 3.6, 2.2), (side * 4.7, 3.6 - k * 3.9, 0.2), mn, bevel=0.06, coll=coll))
         pod.append(S.ybox(f"rail_{nm}", (0.25, 11.6, 0.3), (side * 4.7, -0.3, 1.45), "gun_metal", coll=coll))
         debris[f"pod_{nm}"] = pod
@@ -376,7 +376,7 @@ def mule(coll):
 # Wanderer: a long-range explorer - a slim hull with a sensor boom, a drive ring around the engines, a dish, white/green.
 def wanderer(coll):
     p = "wanderer"
-    K.ship_mats(p, "hull_panels", "#eef1ec", "#3caa6a", "#3b4442")
+    K.ship_mats(p, "ship_hull", "#eef1ec", "#3caa6a", "#3b4442")
     rng = G.rnd(81)
     secs = [(8.0, 0.3, 0.3, 0.0, 0.3, 0.8), (6.0, 2.2, 1.4, 0.1, 0.3, 0.65), (2.5, 3.4, 2.0, 0.2, 0.3, 0.62),
             (-2.0, 3.6, 2.1, 0.2, 0.28, 0.65), (-6.5, 3.0, 1.9, 0.15, 0.28, 0.7), (-7.6, 2.4, 1.6, 0.1, 0.28, 0.72)]
@@ -496,7 +496,7 @@ def mast(name, base, h, coll, dish=None):
 # under the wings, three engines, a belly cargo pod.
 def cobra(coll):
     p = "cobra"
-    K.ship_mats(p, "hull_panels", "#e9e1d0", "#1f9e95", "#55595f")
+    K.ship_mats(p, "ship_hull", "#e9e1d0", "#1f9e95", "#55595f")
     rng = G.rnd(121)
     secs = [(9.2, 0.5, 0.3, -0.1, 0.3, 0.7), (7.0, 3.2, 1.2, 0.0, 0.3, 0.6), (3.5, 5.8, 2.0, 0.1, 0.3, 0.55),
             (-0.5, 7.0, 2.5, 0.15, 0.28, 0.55), (-4.5, 7.2, 2.6, 0.15, 0.26, 0.6), (-6.2, 6.6, 2.4, 0.1, 0.26, 0.65)]
@@ -551,7 +551,7 @@ def cobra(coll):
 # wingtip cannons and two nose cannons (four guns), two 6-missile pods, four engines.
 def falcon(coll):
     p = "falcon"
-    K.ship_mats(p, "hull_panels", "#e3dccd", "#2c3e63", "#3e434b")
+    K.ship_mats(p, "ship_hull", "#e3dccd", "#2c3e63", "#3e434b")
     rng = G.rnd(131)
     secs = [(12.5, 0.2, 0.2, 0.0, 0.3, 0.6), (9.0, 1.6, 0.9, 0.0, 0.35, 0.5), (4.5, 3.2, 1.6, 0.1, 0.32, 0.5),
             (0.0, 4.4, 2.1, 0.15, 0.3, 0.55), (-4.5, 5.0, 2.4, 0.15, 0.28, 0.6), (-6.6, 4.6, 2.3, 0.1, 0.28, 0.62)]
@@ -606,8 +606,8 @@ def falcon(coll):
 # five engines.
 def barracuda(coll):
     p = "barracuda"
-    K.ship_mats(p, "hull_dark", "#8f8f86", "#d2502a", "#2e302c")
-    S.pbr("barracuda_olive", "hull_panels", "#7c8650", tile=4.5)
+    K.ship_mats(p, "ship_dark", "#8f8f86", "#d2502a", "#2e302c")
+    S.pbr("barracuda_olive", "ship_hull", "#7c8650", tile=4.5)
     rng = G.rnd(141)
     secs = [(16.5, 0.6, 0.5, -0.4, 0.3, 0.6), (12.5, 4.2, 2.0, -0.15, 0.3, 0.55), (6.0, 7.2, 3.2, 0.1, 0.3, 0.55),
             (-2.0, 8.8, 3.8, 0.2, 0.28, 0.6), (-8.5, 9.4, 4.0, 0.2, 0.26, 0.66), (-10.5, 9.0, 3.8, 0.2, 0.26, 0.7)]
@@ -670,8 +670,8 @@ def barracuda(coll):
 # and two twin turrets fore, a grid of twelve missile cells aft, a sensor dome, a bridge tower, seven engines.
 def corvette(coll):
     p = "corvette"
-    K.ship_mats(p, "hull_panels", "#e4ddcf", "#e0702a", "#262c3c")
-    S.pbr("corvette_navy", "hull_dark", "#34426a", tile=4.5)
+    K.ship_mats(p, "ship_hull", "#e4ddcf", "#e0702a", "#262c3c")
+    S.pbr("corvette_navy", "ship_dark", "#34426a", tile=4.5)
     rng = G.rnd(151)
     secs = [(20.0, 0.8, 0.6, 0.0, 0.3, 0.6), (15.0, 4.0, 2.6, 0.0, 0.3, 0.55), (6.0, 8.0, 4.4, 0.2, 0.3, 0.6),
             (-4.0, 10.0, 5.2, 0.3, 0.28, 0.62), (-12.0, 10.4, 5.4, 0.3, 0.26, 0.66), (-14.0, 10.0, 5.2, 0.3, 0.26, 0.7)]
@@ -751,8 +751,8 @@ def corvette(coll):
 # the spine, a stepped bridge, gold-edged wing blades, eight engines in two rows.
 def titan(coll):
     p = "titan"
-    K.ship_mats(p, "hull_panels", "#e6dfcf", "#c99a2e", "#24262a")
-    S.pbr("titan_char", "hull_dark", "#3a3c40", tile=4.5)
+    K.ship_mats(p, "ship_hull", "#e6dfcf", "#c99a2e", "#24262a")
+    S.pbr("titan_char", "ship_dark", "#3a3c40", tile=4.5)
     rng = G.rnd(161)
     secs = [(24.0, 0.8, 0.6, -0.2, 0.3, 0.6), (18.0, 5.0, 2.8, 0.0, 0.3, 0.55), (8.0, 10.0, 4.8, 0.2, 0.3, 0.55),
             (-4.0, 12.6, 5.8, 0.3, 0.28, 0.6), (-14.0, 13.0, 6.0, 0.3, 0.26, 0.65), (-17.0, 12.4, 5.8, 0.3, 0.26, 0.68)]
@@ -858,6 +858,30 @@ def studio():
     bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
     bg.inputs["Color"].default_value = G.hexrgb("#2b2d31") + (1,)
     bg.inputs["Strength"].default_value = 1.0
+    # 0.2.48: reflections see a studio (bright softbox above, a light band at the horizon, dark floor) so the
+    # steel reads as steel; the camera still sees the flat grey backdrop
+    nt = w.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_WORLD")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    nt.links.new(sep.outputs["Z"], cr.inputs["Fac"])
+    els = cr.color_ramp.elements
+    els[0].position, els[0].color = 0.0, G.hexrgb("#15171a") + (1,)
+    els[1].position, els[1].color = 1.0, G.hexrgb("#e8eef6") + (1,)
+    for pos, col in ((0.42, "#2a2d32"), (0.5, "#8d949e"), (0.56, "#3a3e45"), (0.8, "#59606a"), (0.92, "#d6dde6")):
+        e = els.new(pos)
+        e.color = G.hexrgb(col) + (1,)
+    studio_bg = nt.nodes.new("ShaderNodeBackground")
+    studio_bg.inputs["Strength"].default_value = 1.6
+    nt.links.new(cr.outputs["Color"], studio_bg.inputs["Color"])
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
+    nt.links.new(studio_bg.outputs["Background"], mix.inputs[1])
+    nt.links.new(bg.outputs["Background"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
     S.star_light_dir((0.5, -0.6, -0.65), energy=4.0, color="#fff4e6")
     rim = bpy.data.lights.new("RIM", "SUN")
     rim.energy = 2.0
