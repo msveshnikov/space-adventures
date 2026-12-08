@@ -367,6 +367,8 @@ steel that has flown for years: paint chipped off on panel edges and in knocks s
 streaks from the seams and rivets, faded and re-painted panels, dented plates. The albedo stays near-neutral, so the
 livery tint and the paint schemes still colour it. Guns and nozzles are worn steel too. The preview studio
 (`build_ships.studio()`) gives the reflections a softbox and a horizon band, so the metal reads as metal.
+0.2.49: the galaxy leaderboard opens on Trade (more pilots trade than hunt pirates), and the boot splash is the
+MaxSoft logo (`assets/ui/maxsoft_logo.png` on black) instead of Godot's, on every platform and in the web loader.
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

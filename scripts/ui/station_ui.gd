@@ -3007,11 +3007,11 @@ func _wanted_card(id: String, base: float, mult: Dictionary, ru: bool) -> Contro
 	return pc
 
 
-var _lb_key := "kills"
+var _lb_key := "profit"   # 0.2.49: trade first - more pilots trade than hunt pirates
 const MEDALS := [Color(1.0, 0.8, 0.25), Color(0.8, 0.85, 0.9), Color(0.85, 0.55, 0.3)]
 
 
-## The galaxy leaderboard: pirates destroyed or trade profit (two chips), the top five, and the player's own place in
+## The galaxy leaderboard: trade profit or pirates destroyed (two chips, trade by default), the top five, and the player's own place in
 ## orange (under a gap if lower down).
 func _leaderboard(ru: bool) -> Control:
 	var pc := PanelContainer.new()
@@ -3038,7 +3038,7 @@ func _leaderboard(ru: bool) -> Control:
 		_top_asked = now
 		Net.request_top()
 	var chips := UiKit.hbox(6)
-	for k in [["kills", "Пираты" if ru else "Pirates"], ["profit", "Торговля" if ru else "Trade"]]:
+	for k in [["profit", "Торговля" if ru else "Trade"], ["kills", "Пираты" if ru else "Pirates"]]:
 		var key: String = k[0]
 		var b := UiKit.button(str(k[1]), func():
 			_lb_key = key

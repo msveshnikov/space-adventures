@@ -2493,7 +2493,7 @@ func _bounty_shots() -> void:
 	check(_fits_width(main.station_ui.content), "bounties tab: no sideways scrolling")
 	Game.state["bounty_paid_here"] = 0
 	Game.state["pending_bounty"] = 12400
-	main.station_ui._lb_key = "profit"
+	main.station_ui._lb_key = "kills"
 	main.station_ui.show_tab("bounties")
 	main.station_ui.tut_box.visible = false
 	await wait(0.4)
@@ -2501,7 +2501,7 @@ func _bounty_shots() -> void:
 	main.station_ui._sc.scroll_vertical = 10000
 	await wait(0.3)
 	await shot("56c_bounties_bottom")
-	main.station_ui._lb_key = "kills"
+	main.station_ui._lb_key = "profit"
 	Game.state["pending_bounty"] = 0
 	Net.online = was_online
 	Net.pilot = was_pilot
