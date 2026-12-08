@@ -12,3 +12,4 @@ renders/trailer/
 override.cfg
 android/
 renders/flicker/
+blender/scripts/__pycache__/build_ships.cpython-313.pyc
