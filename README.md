@@ -408,6 +408,10 @@ chats about the build when you come close. `galaxy_gen.RENAMES` renames a few ne
 MaxSoft 53 with the MaxSoft Studio, Sonnet 54, Haiku 56, the Anthropic Yards at Aurora), so no random draw moves.
 Oddities gained a context-compacting derelict log, MaxSoft and Claude hails and a misjump that reboots the drive with
 the MaxSoft logo. `--autotest --eastertest` runs only that part.
+AI ships pass through each other (0.2.54, `World._pass_through_ai`): their hulls are many-sided convex shapes, and two
+ships stuck inside each other cost ~100 ms of collision solving per physics step each (Haiku, whose two traders started
+at the same point of a lane, ran at 1 fps). `--autotest --sysperf=56,50 [--arriveonly]` logs frame, process and physics
+times after arriving in each system and after taking off from each of its spaceports.
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

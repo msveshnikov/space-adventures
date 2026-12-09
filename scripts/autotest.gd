@@ -1630,6 +1630,14 @@ func _easter_eggs() -> void:
 		await wait(1.0)
 		await shot("62c_maxsoft_courier")
 	check(Game.name_of(w().stations[0].data) in ["Студия MaxSoft", "MaxSoft Studio"], "the MaxSoft Studio station")
+	# 0.2.54: Haiku had two traders built inside each other: 1 fps from collision solving
+	w().load_system(56, "jump")
+	await wait(3.0)
+	var phys := 0.0
+	for i in 5:
+		await wait(0.3)
+		phys = maxf(phys, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+	check(phys < 50.0, "Haiku: AI ships pass through each other, physics %.1f ms a step" % phys)
 
 
 ## The approach to a spaceport on each biome: screenshots (49_*) and fps. --landshots adds low and high views.
@@ -1848,6 +1856,76 @@ func _surfwarm_pass(biome: String, pass_i: int) -> void:
 		print("AUTOTEST WARM pass %d %s %s: worst frame %d ms" % [pass_i, biome, g, worst])
 
 
+func _perf_log(tag: String, secs: int) -> void:
+	for i in secs:
+		await wait(1.0)
+		say("SYSPERF %s t=%d fps=%d proc=%.1fms phys=%.1fms nodes=%d draws=%d prims=%d ships=%d" % [tag, i,
+			Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), w().ships.size()])
+		say("SYSPERF   active=%d pairs=%d islands=%d" % [Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS),
+			Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)])
+
+
+func _sysperf(sid: int) -> void:
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	if w().surface:
+		w().leave_surface()
+	w().load_system(sid, "jump")
+	await _perf_log("%d arrive" % sid, 3)
+	if Game.has_arg("--arriveonly"):
+		return
+	if Game.has_arg("--pership"):
+		var all: Array = w().ships.duplicate()
+		for s in all:
+			if is_instance_valid(s):
+				s.set_physics_process(false)
+		for s in all:
+			if not is_instance_valid(s):
+				continue
+			s.set_physics_process(true)
+			await wait(0.6)
+			var a := s as AiShip
+			say("SYSPERF ship %s %s %s mode=%s phys=%.1fms pos=%s v=%.0f path=%d/%d" % [a.name, a.faction, a.ship_type if "ship_type" in a else "", a.mode,
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, str(w().true_pos(a).round()), a.velocity.length(), a.path_i, a.path.size()])
+			s.set_physics_process(false)
+		return
+	if Game.has_arg("--bisect"):
+		for s in w().ships:
+			if is_instance_valid(s):
+				s.set_physics_process(false)
+		await _perf_log("%d no-ai" % sid, 2)
+		w().set_physics_process(false)
+		await _perf_log("%d no-ai no-world" % sid, 2)
+		p().set_physics_process(false)
+		await _perf_log("%d nothing" % sid, 2)
+		for s in w().ships:
+			if is_instance_valid(s):
+				s.set_physics_process(true)
+		w().set_physics_process(true)
+		p().set_physics_process(true)
+		return
+	var ports: Array = []
+	for st in w().stations:
+		if st is Spaceport:
+			ports.append(st.id)
+	for pid in ports:
+		w().load_system(sid, "docked", pid)
+		var st: Station = w().stations[pid]
+		main._on_docked(w().docked_at)
+		await wait(1.5)
+		main.launch()
+		Engine.time_scale = 3.0
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 90000 and w().surface != null:
+			await wait(0.5)
+		Engine.time_scale = 1.0
+		await _perf_log("%d port%d %s" % [sid, st.id, (st as Spaceport).biome()], 10)
+
+
 func _surfperf() -> void:
 	if w().docked_at:
 		main.launch()
@@ -2038,6 +2116,12 @@ func _run() -> void:
 		var far_st: Node3D = w().stations[w().stations.size() - 1]
 		await _aim(w().true_pos(far_st))
 		await shot("55b_station_markers_aim")
+		get_tree().quit()
+		return
+	if Game.arg_value("--sysperf") != "":   # e.g. --sysperf=56,50: frame times on arrival and after a spaceport take-off
+		await wait(1.5)
+		for s in Game.arg_value("--sysperf").split(","):
+			await _sysperf(int(s))
 		get_tree().quit()
 		return
 	if Game.has_arg("--eastertest"):   # 0.2.53: the easter eggs alone

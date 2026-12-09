@@ -511,12 +511,18 @@ func mass_lock(for_jump := false) -> String:
 func _spawn_traffic() -> void:
 	_trader_respawn.clear()
 	var pop: Dictionary = sys.get("population", {})
+	var used := {}
 	for t in pop.get("traffic", []):
 		var lane := _lane(str(t["lane"]))
 		if lane.is_empty():
 			continue
+		# 0.2.54: two traders of Haiku (56) had the same lane and start and were built inside each other
+		var st := float(t["start_t"])
+		while used.has("%s@%.3f" % [t["lane"], st]):
+			st = fmod(st + 0.037, 1.0)
+		used["%s@%.3f" % [t["lane"], st]] = true
 		var ai := _new_ai("trader", "trader")
-		ai.set_lane(lane, float(t["start_t"]), stations[clampi(int(t["station"]), 0, stations.size() - 1)])
+		ai.set_lane(lane, st, stations[clampi(int(t["station"]), 0, stations.size() - 1)])
 		ai.ai_speed = float(t.get("speed", 100))
 
 
@@ -549,8 +555,19 @@ func _new_ai(id: String, fac: String) -> AiShip:
 	ai.setup_ship(id, fac)
 	ai.died.connect(_on_ai_died)
 	ai.hit.connect(_on_ai_hit)
+	_pass_through_ai(ai)
 	ships.append(ai)
 	return ai
+
+
+## 0.2.54: AI ships pass through each other. Their hulls are many-sided convex shapes: two ships stuck inside each
+## other cost ~100 ms of collision solving per frame each (Haiku ran at 1 fps). They still hit the player, stations,
+## rocks and the turrets of a pirate base.
+func _pass_through_ai(ai: AiShip) -> void:
+	for o in ships:
+		if o is AiShip and not o is BaseGun and is_instance_valid(o) and o != ai:
+			ai.add_collision_exception_with(o)
+			(o as AiShip).add_collision_exception_with(ai)
 
 
 func spawn_ai_near(id: String, fac: String, true_at: Vector3) -> AiShip:
@@ -1258,6 +1275,7 @@ func _on_npc_state(owner: int, l: Array) -> void:
 			universe.add_child(np)
 			np.setup_proxy(owner, int(a[0]), str(a[1]), str(a[2]))
 			npcs[key] = np
+			_pass_through_ai(np)
 			ships.append(np)
 		np.apply_net(a)
 	for k in npcs.keys():
