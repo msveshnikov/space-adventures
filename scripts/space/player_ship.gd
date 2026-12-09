@@ -27,6 +27,9 @@ var hand_input := 0.0                    # deliberate stick: keys, gamepad, touc
 var auto_input := false                  # autotest drives input directly
 var third_person := false               # the chase camera behind the ship (Game.settings "third_person")
 var _cam_eye := Transform3D()           # the cockpit camera's place
+var fov_add := 0.0                      # 0.2.50: wider (speed) or narrower view on top of the 75 degrees: climb out, jump
+var _cine_t := -1.0                     # 0.2.50: the fly-by shot from outside after the climb out (seconds in, -1 = off)
+var _cine_len := 0.0
 var _tp_swing := Vector2.ZERO           # the chase camera lags into turns (smoothed yaw, pitch)
 ## The cockpit (and the camera with it) is pitched down a little, so the ship's nose - the reticle, where the lasers
 ## go and where the ship flies - sits higher on the canopy glass instead of on the dashboard edge.
@@ -323,11 +326,17 @@ func toggle_cruise() -> void:
 		return
 	var ml := World.inst.mass_lock()
 	if ml != "":
-		Game.notify(World.inst._t("mass_" + ml), "warn")
+		Game.notify(World.inst._t(cruise_lock_key(ml)), "warn")
 		Sfx.play("warning")
 		return
 	_cruise_want = true
 	Sfx.play("cruise_on")
+	Game.rumble(0.3, 0.12)
+
+
+## The line for a cruise drive held back by `ml` (mass_lock): a planet holds the drive, not "the jump" (0.2.50).
+static func cruise_lock_key(ml: String) -> String:
+	return "mass_planet_cruise" if ml == "planet" else "mass_" + ml
 
 
 func drop_cruise(forced: bool) -> void:
@@ -335,6 +344,7 @@ func drop_cruise(forced: bool) -> void:
 	if forced and cruise > 0.2:
 		velocity = forward() * max_speed
 		_shake = 0.6
+		Game.rumble(0.6, 0.25)
 
 
 func _tick_cruise(dt: float) -> void:
@@ -342,7 +352,7 @@ func _tick_cruise(dt: float) -> void:
 		var ml := World.inst.mass_lock()
 		if ml != "":
 			drop_cruise(true)
-			Game.notify(World.inst._t("mass_" + ml), "warn")
+			Game.notify(World.inst._t(cruise_lock_key(ml)), "warn")
 		else:
 			cruise = minf(1.0, cruise + dt * 0.5)
 	else:
@@ -474,6 +484,11 @@ func launch_missile() -> void:
 func take_damage(amount: float, by: Node, at: Vector3, collision := false) -> void:
 	super.take_damage(amount, by, at, collision)
 	_shake = minf(1.0, _shake + amount * 0.03)
+	# 0.2.50: felt in the hands: a missile (60) or a ram gives a long hard jolt, laser bolts a short tick each
+	if amount >= 35.0:
+		Game.rumble(1.0, clampf(0.25 + amount / 200.0, 0.3, 0.6))
+	else:
+		Game.rumble_every("hit", 0.12, clampf(0.25 + amount / 40.0, 0.25, 0.8), 0.07)
 	if hull < max_hull * 0.35:
 		Sfx.play("alarm", -8.0)
 	Sfx.play("shield_hit" if shield > 0.0 else "hull_hit", -2.0)
@@ -501,6 +516,7 @@ func die(killer: Node) -> void:
 	else:
 		Net.send_died(-1)
 	World.inst.fx.explosion(global_position + forward() * 30.0, 50.0)
+	Game.rumble(1.0, 0.8)
 	Sfx.set_engine(0, false, false)
 	World.inst.player_died.emit()
 
@@ -510,6 +526,7 @@ func _tick_shake(dt: float) -> void:
 	var s := _shake * _shake * 0.06 + cruise * 0.004
 	cam.h_offset = randf_range(-s, s)
 	cam.v_offset = randf_range(-s, s)
+	cam.fov = clampf(75.0 + fov_add, 50.0, 125.0)
 	set_cockpit_alarm(World.inst.in_combat() or hull < max_hull * 0.3)
 
 
@@ -529,14 +546,48 @@ func _tick_view(dt: float) -> void:
 		model.visible = want
 		cockpit.visible = not want
 		_tp_swing = Vector2.ZERO
-	if not third_person:
-		cam.transform = _cam_eye
-		return
 	var L := float(Game.SHIPS.get(ship_id, {}).get("length", 14.0))
-	_tp_swing = _tp_swing.lerp(Vector2(input_vec.y, input_vec.x), 1.0 - exp(-3.0 * dt))
-	var pos := Vector3(-_tp_swing.x * L * 0.22, L * 0.38 - _tp_swing.y * L * 0.1, L * (1.35 + 0.35 * cruise))
-	var look := Vector3(0.0, L * 0.12, -L * 6.0)
-	cam.transform = Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
+	var normal := _cam_eye
+	if third_person:
+		_tp_swing = _tp_swing.lerp(Vector2(input_vec.y, input_vec.x), 1.0 - exp(-3.0 * dt))
+		var pos := Vector3(-_tp_swing.x * L * 0.22, L * 0.38 - _tp_swing.y * L * 0.1, L * (1.35 + 0.35 * cruise))
+		var look := Vector3(0.0, L * 0.12, -L * 6.0)
+		normal = Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
+	if _cine_t < 0.0:
+		cam.transform = normal
+		return
+	_tick_cine(dt, L, normal)
+
+
+## 0.2.50: a fly-by after the climb out: the camera starts outside, ahead of the ship and above it, looking back past
+## it at the planet it has just left, then swings round behind it and settles into the pilot's own view (the cockpit
+## or the chase camera). A deliberate stick cuts it short.
+func cine_flyby(length := 4.2) -> void:
+	_cine_t = 0.0
+	_cine_len = length
+
+
+func _tick_cine(dt: float, L: float, normal: Transform3D) -> void:
+	_cine_t += dt
+	if hand_input > 0.5 and _cine_t < _cine_len - 0.7:
+		_cine_t = _cine_len - 0.7   # the pilot wants the stick: swing home now
+	var u := clampf(_cine_t / _cine_len, 0.0, 1.0)
+	var e := smoothstep(0.0, 1.0, u)
+	var ang := lerpf(deg_to_rad(28.0), PI, e)        # round the ship's up axis: from ahead to behind
+	var r := lerpf(L * 3.4, L * 1.5, e)
+	var pos := Vector3(sin(ang) * r, lerpf(L * 1.1, L * 0.45, e), -cos(ang) * r)
+	var look := Vector3(0.0, -L * 0.15, L * 0.6).lerp(Vector3(0.0, L * 0.12, -L * 6.0), smoothstep(0.35, 0.9, u))
+	var shot := Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
+	var b := smoothstep(0.7, 1.0, u)
+	cam.transform = shot.interpolate_with(normal, b)
+	var outside := third_person or b < 0.8
+	model.visible = outside
+	cockpit.visible = not outside
+	if u >= 1.0:
+		_cine_t = -1.0
+		cam.transform = normal
+		model.visible = third_person
+		cockpit.visible = not third_person
 
 
 # ------------------------------------------------------------------ docking computer, spin assist, launch

@@ -985,10 +985,22 @@ func rumble(strength: float, seconds: float) -> void:
 	if not bool(settings.get("vibration", true)) or has_arg("--autotest"):
 		return
 	strength = clampf(strength, 0.0, 1.0)
-	if OS.get_name() == "Android" or OS.get_name() == "iOS":
+	if OS.get_name() == "Android" or OS.get_name() == "iOS" or OS.has_feature("web_android"):
 		Input.vibrate_handheld(int(seconds * 1000.0), strength)
 	for d in Input.get_connected_joypads():
 		Input.start_joy_vibration(d, strength * 0.6, strength, seconds)
+
+
+var _rumble_last := {}
+
+## 0.2.50: a rumble repeated while something lasts (entry, the climb out, the jump charge): at most one per
+## `interval` seconds of real time for each `key`, so a per-frame call gives a steady pulse, not a solid buzz.
+func rumble_every(key: String, interval: float, strength: float, seconds: float) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_rumble_last.get(key, -100000)) < int(interval * 1000.0):
+		return
+	_rumble_last[key] = now
+	rumble(strength, seconds)
 
 
 func notify(text: String, kind: String = "info") -> void:

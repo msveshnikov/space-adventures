@@ -558,7 +558,7 @@ func _gamepad() -> void:
 		check(fo == plus, "the focus stays on + (%s)" % str(fo))
 		await _pad(JOY_BUTTON_DPAD_RIGHT)
 		fo = get_viewport().gui_get_focus_owner()
-		check(fo != null and su.is_ancestor_of(fo) and fo != plus, "D-pad right moves along the row")
+		check(fo == su._f_buy, "D-pad right goes from + to BUY (%s in %s)" % [str(fo.get_path()) if fo else "-", "su=%s idx=%d plus=%s" % [str(su.get_path()), fo.get_index() if fo else -1, str(plus.get_path()) if is_instance_valid(plus) else "freed"]])
 		var used := Game.cargo_used()
 		su._f_buy.grab_focus()
 		await _pad(JOY_BUTTON_A)
@@ -1447,14 +1447,16 @@ func _landing() -> void:
 	await shot("46_takeoff_roll")
 	Engine.time_scale = 3.0
 	# 0.2.41: the sky darkens on the way up, a veil comes up at the top, then clears in orbit
-	var climb_shots := [1300.0, 2450.0]
+	var climb_shots := [1300.0, 2050.0, 2450.0]
 	var t_up := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t_up < 60000 and w().surface != null:
 		await get_tree().process_frame
 		if not climb_shots.is_empty() and w().surface and p().global_position.y > float(climb_shots[0]):
 			Engine.time_scale = 1.0
 			await shot("46b_climb_%d" % int(climb_shots[0]))
-			if float(climb_shots[0]) > 2000.0:
+			if float(climb_shots[0]) > 2000.0 and float(climb_shots[0]) < 2300.0:
+				check(w()._plasma.visible and w()._plasma_k > 0.2 and p().fov_add > 5.0, "punching out: the blue shock glow and a wider view (%.2f, fov +%.0f)" % [w()._plasma_k, p().fov_add])
+			if float(climb_shots[0]) > 2400.0:
 				check(w()._exit_fade.visible and w()._exit_fade.color.a > 0.2, "the veil comes up at the top of the climb (%.2f)" % w()._exit_fade.color.a)
 			climb_shots.pop_front()
 			Engine.time_scale = 3.0
@@ -1464,8 +1466,13 @@ func _landing() -> void:
 	if ok:
 		await wait(0.3)
 		await shot("46c_orbit_veil")
-		await wait(2.0)
+		check(p()._cine_t >= 0.0 and p().model.visible, "the fly-by shot runs after the climb out")
+		await wait(1.0)
+		await shot("46d_flyby")
+		await wait(1.0)
 		check(not w()._exit_fade.visible, "the veil clears in orbit")
+		await wait(2.5)
+		check(p()._cine_t < 0.0 and p().model.visible == p().third_person and absf(p().fov_add) < 1.0, "the fly-by ends in the pilot's own view")
 	if ok:
 		var alt := w().true_pos(p()).distance_to(sp.planet.true_pos) - R
 		check(alt > R * 0.05 and p().autopilot == "", "in orbit above the spaceport (%.0f m up)" % alt)
@@ -1759,6 +1766,7 @@ func _ground_hit() -> void:
 	sf._ground_warn = 0.0
 	# a hard landing off the runway: damage, no crash through the ground
 	p().autopilot = ""
+	Main.mouse_flight = false   # a real cursor resting over the window must not steer the ship off the ground
 	p().global_position = Vector3(400, sf.ground_at(400, 3000) + sf.hover + 12.0, 3000)
 	p().global_basis = Basis.looking_at(Vector3(0, -0.6, -1).normalized(), Vector3.UP)
 	p().velocity = p().forward() * 70.0
@@ -1907,6 +1915,12 @@ func _run() -> void:
 		return
 	if Game.has_arg("--bountyshots"):
 		await _bounty_shots()
+		get_tree().quit()
+		return
+	if Game.has_arg("--padtest"):   # the gamepad / TV remote part alone (starts docked)
+		await wait(1.5)
+		await _gamepad()
+		say("DONE fails=%d" % fails)
 		get_tree().quit()
 		return
 	if Game.has_arg("--jobshots"):
@@ -2120,6 +2134,30 @@ func _run() -> void:
 	main.touch.visible = tv0
 	teleport_true(st0_true + out0 * 15000.0, st0_true + out0 * 30000.0)
 	await wait(0.3)
+	# taps on the galaxy map opened in flight must not reach the JUMP / CRUISE buttons under it (0.2.50)
+	main.open_map(true)
+	await get_tree().process_frame
+	var tc: TouchControls = main.touch
+	var tv := tc.visible
+	tc.visible = true
+	var taps: Array = []
+	for bn in [3, 4]:   # CRUISE, JUMP
+		var ev := InputEventScreenTouch.new()
+		ev.index = 7 + bn
+		ev.position = tc._rect(tc._buttons[bn][1]).get_center()
+		ev.pressed = true
+		tc._input(ev)
+		taps.append(ev)
+	check(tc._held.is_empty() and w().jump_charge < 0.0 and not p()._cruise_want, "taps on the open galaxy map do not press CRUISE / JUMP under it (%s)" % str(tc._held.values()))
+	for ev in taps:
+		var up := (ev as InputEventScreenTouch).duplicate() as InputEventScreenTouch
+		up.pressed = false
+		tc._input(up)
+	tc.visible = tv
+	main.close_map()
+	await get_tree().process_frame
+	var ck := w()._t(PlayerShip.cruise_lock_key("planet"))
+	check(ck != w()._t("mass_planet") and (ck.contains("маршев") or ck.contains("cruise")), "a planet holds back the cruise drive, not the jump: %s" % ck)
 	check(w().start_jump(1), "jump charge started")
 	await wait(2.5)
 	await shot("07_jump_charge")
@@ -2137,7 +2175,11 @@ func _run() -> void:
 	await until(func(): return w().sys_id == 1 and not w().in_tunnel, 10.0)
 	check(w().sys_id == 1, "arrived in Kordit")
 	check(str(Game.state["tutorial"]) == "sell", "tutorial: jump done")
-	await wait(1.5)
+	check(w()._hyper != null and p().fov_add > 6.0, "dropping out: the tunnel runs on and the view eases back (fov +%.0f)" % p().fov_add)
+	await wait(0.35)
+	await shot("08b_drop_out")
+	await wait(1.6)
+	check(w()._hyper == null and absf(p().fov_add) < 1.0, "the arrival tunnel is gone, the view is back to 75 degrees")
 	await shot("09_kordit_arrival")
 	# ---- 5. pirates
 	Game.state["tutorial_done"] = true   # allow pirates for the test (tutorial resumes below)

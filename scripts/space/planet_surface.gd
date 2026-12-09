@@ -94,6 +94,7 @@ var _n_dry: FastNoiseLite
 var _wind: AudioStreamPlayer
 var _ground_warn := 0.0
 var takeoff_phase := 0
+var _exit_roar := false   # the rush of the thin air on the climb out has played (0.2.50)
 var _saved_env: Dictionary = {}
 var lite := false              # phones and Graphics = Low: cheaper terrain shading, no light passes on the land
 const LAND_LAYER := 8          # render layer of the land, water, plants and clouds: the spaceport's lamps skip it
@@ -845,7 +846,7 @@ func tick(dt: float, p: PlayerShip) -> void:
 	var g := p.global_position
 	_tick_sky(g, p)
 	if g.y > EXIT_ALT or Vector2(g.x - CENTER.x, g.z - CENTER.z).length() > EXIT_R:
-		World.inst.leave_surface.call_deferred()
+		World.inst.leave_surface.call_deferred(true)
 		return
 	if p.autopilot == "taxi" or (p.autopilot == "takeoff" and takeoff_phase == 0):
 		return
@@ -934,8 +935,23 @@ func _tick_sky(g: Vector3, p: PlayerShip) -> void:
 	var climbing := p.velocity.y > 5.0
 	var v := _ss(EXIT_ALT * 0.82, EXIT_ALT, g.y) if climbing else 0.0
 	World.inst.set_exit_fade(v * 0.92)
+	# 0.2.50: punching out: a pale blue shock glow round the nose, the view widens with the speed, the ship shudders
+	# harder (and the hands feel it) up to the dark at the top, where the swap to orbit happens
+	var rise := _ss(EXIT_ALT * 0.35, EXIT_ALT * 0.9, g.y) if climbing else 0.0
+	p.fov_add = move_toward(p.fov_add, rise * 12.0, get_physics_process_delta_time() * 12.0)
 	if climbing and atmosphere:
-		p._shake = maxf(p._shake, _ss(EXIT_ALT * 0.6, EXIT_ALT * 0.9, g.y) * (1.0 - v) * 0.5)
+		var sh := _ss(EXIT_ALT * 0.5, EXIT_ALT * 0.88, g.y) * (1.0 - v)
+		p._shake = maxf(p._shake, sh * 0.75)
+		World.inst.set_exit_glow(sh * (1.0 - _ss(EXIT_ALT * 0.86, EXIT_ALT * 0.97, g.y)) * 0.6)
+		if sh > 0.05:
+			Game.rumble_every("climb", lerpf(0.45, 0.22, sh), 0.2 + 0.55 * sh, 0.14)
+		if sh > 0.1 and not _exit_roar:
+			_exit_roar = true
+			Sfx.play("atmo_entry", -7.0, 1.2)
+	else:
+		World.inst.set_exit_glow(0.0)
+	if not climbing and g.y < EXIT_ALT * 0.4:
+		_exit_roar = false
 
 
 func _tick_gates(p: PlayerShip, docked: bool) -> void:

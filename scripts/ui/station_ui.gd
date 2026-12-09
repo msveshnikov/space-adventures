@@ -913,7 +913,7 @@ func _market_row(g: Dictionary, sid: int, w: Array, ru: bool) -> Control:
 			_select_good(id))
 	for c in [minus, sl, plus]:
 		(c as Control).focus_entered.connect(func(): _select_good(id))
-	_m_rows[id] = [pc, sl, ql]
+	_m_rows[id] = [pc, sl, ql, plus]
 	return pc
 
 
@@ -1009,6 +1009,11 @@ func _market_footer(sid: int, ru: bool) -> void:
 		b.custom_minimum_size.x = UiKit.px(150)
 		footer.add_child(b)
 	footer.visible = true
+	# 0.2.50: nothing focusable lies right of a row's "+", so the D-pad's right went nowhere: it leads to the deal
+	for id in _m_rows:
+		var pl: Control = _m_rows[id][3]
+		if is_instance_valid(pl):
+			pl.focus_neighbor_right = pl.get_path_to(_f_buy)
 	_market_footer_refresh()
 
 

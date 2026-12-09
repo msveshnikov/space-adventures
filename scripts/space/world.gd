@@ -47,7 +47,7 @@ var _pirate_cd := 0.0
 var _police_due := -1.0
 var _trader_respawn: Array = []
 var _combat := 0.0
-var _hyper: MeshInstance3D
+var _hyper: Node3D
 var tutorial_drone: Ship = null
 var in_tunnel := false
 var remotes: Dictionary = {}    # net id -> RemoteShip
@@ -415,8 +415,11 @@ func _physics_process(dt: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	_tick_entry(dt)
+	if in_tunnel:   # 0.2.50: the tunnel rattles the ship and the hands all the way through
+		player._shake = maxf(player._shake, 0.35)
+		Game.rumble_every("tunnel", 0.4, 0.3, 0.18)
 	if surface == null and _exit_fade.visible:
-		set_exit_fade(_exit_fade.color.a - dt / maxf(Engine.time_scale, 0.01) / 1.4)
+		set_exit_fade(_exit_fade.color.a - dt / maxf(Engine.time_scale, 0.01) / 1.0)
 	if surface:
 		_physics_surface(dt)
 		return
@@ -913,9 +916,15 @@ func _tick_jump(dt: float) -> void:
 		jump_charge = -1.0
 		Game.notify(_t("mass_" + ml), "warn")
 		jump_state.emit("cancel", 0.0)
+		player.create_tween().tween_property(player, "fov_add", 0.0, 0.4)
 		return
 	jump_charge += dt
 	jump_state.emit("charging", jump_charge / 4.0)
+	# 0.2.50: the drive winds up: the view draws in a little, the ship trembles harder, a quickening pulse in the hands
+	var c := clampf(jump_charge / 4.0, 0.0, 1.0)
+	player.fov_add = -8.0 * c * c
+	player._shake = maxf(player._shake, c * c * 0.5)
+	Game.rumble_every("charge", lerpf(0.55, 0.14, c), 0.12 + 0.5 * c, 0.08)
 	if jump_charge >= 4.0:
 		jump_charge = -1.0
 		_hyperspace()
@@ -929,6 +938,12 @@ func _hyperspace() -> void:
 	Sfx.play("jump")
 	jump_state.emit("tunnel", 0.0)
 	_tunnel_fx(true)
+	# 0.2.50: the snap into the tunnel: a hard jolt, the view flung wide, a short pale-blue burst
+	Game.rumble(1.0, 0.5)
+	player._shake = 1.0
+	var ftw := player.create_tween()
+	ftw.tween_property(player, "fov_add", 22.0, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_EXPO)
+	ftw.tween_property(player, "fov_add", 15.0, 1.6).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	# the tunnel ends in a bright flash that hides the system swap: the first frames of a freshly built system
 	# (new cockpit before its screens are set up, sky and lights not applied yet) used to blink through
 	var flash := CanvasLayer.new()
@@ -937,9 +952,10 @@ func _hyperspace() -> void:
 	fr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 0.2.43: a deep blue veil that comes up gently, not a white flash (it startled young pilots on a dark screen)
-	fr.color = Color(0.2, 0.36, 0.62, 0.0)
+	fr.color = Color(0.62, 0.8, 1.0, 0.4)
 	flash.add_child(fr)
 	get_tree().root.add_child(flash)
+	fr.create_tween().tween_property(fr, "color", Color(0.2, 0.36, 0.62, 0.0), 0.45).set_ease(Tween.EASE_OUT)
 	await get_tree().create_timer(1.9).timeout
 	var tw := fr.create_tween()
 	tw.tween_property(fr, "color:a", 1.0, 0.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
@@ -952,6 +968,15 @@ func _hyperspace() -> void:
 	var tw2 := fr.create_tween()
 	tw2.tween_property(fr, "color:a", 0.0, 0.7).set_ease(Tween.EASE_OUT)
 	tw2.tween_callback(flash.queue_free)
+	# 0.2.50: dropping out: the streaks run on and slow to nothing round the new sky, the ship comes out fast and
+	# shaking, the view eases back from wide
+	_tunnel_fx(true, true)
+	player.fov_add = 18.0
+	player.create_tween().tween_property(player, "fov_add", 0.0, 1.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	player.velocity = player.forward() * player.max_speed * 1.5
+	player._shake = 0.8
+	Game.rumble(0.75, 0.35)
+	Sfx.play("jump", -9.0, 0.7)
 	jump_state.emit("arrived", 1.0)
 	Game.notify(_t("arrived") % Game.sys_name(target), "info")
 	if not _tutorial_active():
@@ -1027,25 +1052,19 @@ func _tick_hunt(dt: float) -> void:
 		spawn_pirates(false, Vector3.INF, job)
 
 
-func _tunnel_fx(on: bool) -> void:
+## The hyperspace tunnel round the camera. 0.2.50: two layers of streaks (a wide blue one and a tighter violet one)
+## turning opposite ways; going in they speed up, and on `arriving` a fresh tunnel round the new system's sky runs on,
+## slows down and fades out.
+func _tunnel_fx(on: bool, arriving := false) -> void:
 	var cam := player.cam if player and is_instance_valid(player) and player.cam else get_viewport().get_camera_3d()
 	if not on:
 		if _hyper:
 			_hyper.queue_free()
 			_hyper = null
 		return
-	_hyper = MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 60.0
-	cm.bottom_radius = 60.0
-	cm.height = 2000.0
-	cm.radial_segments = 24
-	cm.cap_top = false
-	cm.cap_bottom = false
-	_hyper.mesh = cm
-	var m := SpaceFx.additive(load("res://assets/textures/fx/hyper_streaks.png"), Color(0.6, 0.8, 1.6), false)
-	m.uv1_scale = Vector3(2, 6, 1)
-	_hyper.material_override = m
+	if _hyper:
+		_hyper.queue_free()
+	_hyper = Node3D.new()   # a pivot whose Y axis runs along the nose
 	cam.add_child(_hyper)
 	# the tunnel runs along the ship's nose, so its vanishing point is the reticle (the camera is pitched down
 	# by PlayerShip.AIM_PITCH_DEG, so the camera's own axis points below it)
@@ -1053,8 +1072,42 @@ func _tunnel_fx(on: bool) -> void:
 	if player and is_instance_valid(player):
 		fwd = (cam.global_basis.inverse() * player.forward()).normalized()
 	_hyper.basis = Basis(Quaternion(Vector3.UP, fwd))
-	var tw := _hyper.create_tween()
-	tw.tween_method(func(v: float): m.uv1_offset = Vector3(0, v, 0), 0.0, 12.0, 2.4)
+	var tex: Texture2D = load("res://assets/textures/fx/hyper_streaks.png")
+	var tw := _hyper.create_tween().set_parallel(true)
+	for layer in 2:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 60.0 if layer == 0 else 34.0
+		cm.bottom_radius = cm.top_radius
+		cm.height = 2000.0
+		cm.radial_segments = 24
+		cm.cap_top = false
+		cm.cap_bottom = false
+		mi.mesh = cm
+		var col := Color(0.6, 0.8, 1.6) if layer == 0 else Color(0.75, 0.5, 1.4)
+		var m := SpaceFx.additive(tex, col, false)
+		m.uv1_scale = Vector3(2, 6, 1) if layer == 0 else Vector3(3, 4, 1)
+		mi.material_override = m
+		_hyper.add_child(mi)
+		var spin := (0.7 if layer == 0 else -1.1) * (0.5 if arriving else 1.0)
+		var run := (12.0 if layer == 0 else 16.0) * (0.45 if arriving else 1.0)
+		var dur := 1.5 if arriving else 2.4
+		var t1 := tw.tween_method(func(v: float): m.uv1_offset = Vector3(0, v, 0), 0.0, run, dur)
+		var t2 := tw.tween_property(mi, "rotation:y", spin * dur, dur)
+		if arriving:
+			t1.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			t2.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			tw.tween_property(m, "albedo_color", Color(0, 0, 0), dur).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+		else:
+			t1.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			t2.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	if arriving:
+		var pivot := _hyper
+		tw.chain().tween_callback(func():
+			if is_instance_valid(pivot):
+				pivot.queue_free()
+			if _hyper == pivot:
+				_hyper = null)
 
 
 # ------------------------------------------------------------------ other pilots (Net)
@@ -1357,15 +1410,27 @@ func start_entry(sp: Spaceport) -> void:
 	if _prep and not _prep_done:
 		_prep.budget_us = 12000   # the plasma is up: finish it faster
 	player.drop_cruise(false)
+	Game.rumble(0.45, 0.2)
 	if sp.atmosphere_on():
 		Sfx.play("atmo_entry", -2.0)
 	Game.notify(_t("entry") % Game.name_of(sp.data), "warn")
 
 
-func _set_plasma(k: float) -> void:
+func _set_plasma(k: float, cold := false) -> void:
 	_plasma_k = k
 	_plasma.visible = k > 0.01
-	(_plasma.material as ShaderMaterial).set_shader_parameter("strength", k)
+	var m := _plasma.material as ShaderMaterial
+	m.set_shader_parameter("strength", k)
+	# the entry burns orange; the climb out (0.2.50) is a thin pale blue shock round the nose
+	m.set_shader_parameter("hot", Color(0.42, 0.66, 1.0) if cold else Color(1.0, 0.55, 0.18))
+	m.set_shader_parameter("core", Color(0.82, 0.92, 1.0) if cold else Color(1.0, 0.92, 0.75))
+
+
+## The climb out's shock glow (0..1); the entry's plasma has the screen while it runs.
+func set_exit_glow(k: float) -> void:
+	if entry_t >= 0.0 or (k <= 0.0 and not _plasma.visible):
+		return
+	_set_plasma(k, true)
 
 
 func _tick_entry(dt: float) -> void:
@@ -1378,6 +1443,7 @@ func _tick_entry(dt: float) -> void:
 		var k := clampf(entry_t / ENTRY_TIME, 0.0, 1.0)
 		_set_plasma(k * k if atmo else k * 0.35)
 		player._shake = maxf(player._shake, k * 0.8)
+		Game.rumble_every("entry", lerpf(0.4, 0.2, k), 0.3 + 0.6 * k, 0.16)   # 0.2.50: the burn in the hands
 		if entry_t >= ENTRY_TIME and _entry_port:
 			if _prep and _prep_port == _entry_port and not _prep_done:
 				_prep.budget_us = 40000   # still building: hold in the glow and give it most of the frame
@@ -1387,18 +1453,22 @@ func _tick_entry(dt: float) -> void:
 			enter_surface(_entry_port, false)
 			if land:
 				player.autopilot = "land"
+			Game.rumble(0.9, 0.4)
 			_start_warm(atmo)
 		return
 	if _warm_on:
 		entry_t = ENTRY_TIME   # the glow (or the dark veil) holds while the shaders compile
 		_set_plasma(1.0 if atmo else 0.0)
 		player._shake = maxf(player._shake, 0.6)
+		Game.rumble_every("entry", 0.3, 0.45, 0.14)
 		_tick_warm(atmo)
 		return
 	# down below: it fades as the ship slows in the thick air
 	var f := clampf(1.0 - (entry_t - ENTRY_TIME) / 2.6, 0.0, 1.0)
 	_set_plasma(f * f if atmo else 0.0)
 	player._shake = maxf(player._shake, f * 0.6)
+	if f > 0.15:
+		Game.rumble_every("entry", 0.35, 0.45 * f, 0.12)
 	if f <= 0.0:
 		entry_t = -1.0
 		_set_plasma(0.0)
@@ -1586,7 +1656,7 @@ func _log_frames(tag: String) -> void:
 
 
 ## Climb out: back to space above the spaceport, nose up, moving away from the planet.
-func leave_surface() -> void:
+func leave_surface(flyby := false) -> void:
 	if surface == null:
 		return
 	var sp := surface.port
@@ -1602,6 +1672,14 @@ func leave_surface() -> void:
 	recenter(true)
 	update_far(0.0)
 	nav_target = null
+	# 0.2.50: out into the black: a last jolt, the fly-by shot over the planet left below, the view eases back
+	_set_plasma(0.0)
+	Game.rumble(0.8, 0.35)
+	Sfx.play("undock", -6.0, 0.8)
+	if flyby:
+		player.cine_flyby()
+	var tw := player.create_tween()
+	tw.tween_property(player, "fov_add", 0.0, 2.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	Game.notify(_t("orbit"), "info")
 
 
@@ -1836,6 +1914,7 @@ const TXT := {
 	"mass_station": ["Слишком близко к станции — отлетите на 9 км", "Too close to the station - move 9 km away"],
 	"mass_station_jump": ["Слишком близко к станции для прыжка — отлетите на 5 км", "Too close to the station to jump - move 5 km away"],
 	"mass_planet": ["Гравитация планеты мешает прыжку", "Planet gravity blocks the jump"],
+	"mass_planet_cruise": ["Гравитация планеты мешает маршевому двигателю", "Planet gravity holds back the cruise drive"],
 	"mass_enemy": ["Рядом враги — сначала оторвитесь", "Enemies nearby - get clear first"],
 	"charging": ["Зарядка гипердвигателя: %s", "Charging hyperdrive: %s"], "arrived": ["Прибытие: %s", "Arrived: %s"],
 	"atmo": ["Слишком близко к планете!", "Too close to the planet!"],

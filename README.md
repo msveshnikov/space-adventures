@@ -369,6 +369,15 @@ livery tint and the paint schemes still colour it. Guns and nozzles are worn ste
 (`build_ships.studio()`) gives the reflections a softbox and a horizon band, so the metal reads as metal.
 0.2.49: the galaxy leaderboard opens on Trade (more pilots trade than hunt pirates), and the boot splash is the
 MaxSoft logo (`assets/ui/maxsoft_logo.png` on black) instead of Godot's, on every platform and in the web loader.
+Feel and drama (0.2.50): vibration (`Game.rumble`, `Game.rumble_every` for pulses; phones, Android browsers and
+gamepads) on the entry burn and the swap to the surface, the climb out, every hit (a missile or a ram is a long hard
+jolt, laser bolts a short tick), the jump charge, the tunnel and the drop-out, the cruise drive and death. The climb out
+punches through a pale blue shock glow (the entry plasma shader tinted cold) with a wider view, and in orbit a fly-by
+shot (`PlayerShip.cine_flyby`) starts outside ahead of the ship with the planet below and swings round into the
+pilot's own view (a deliberate stick cuts it short). The hyperjump draws the view in while it charges, flings it wide
+on the snap into a two-layer tunnel (blue and violet streaks turning opposite ways), and on arrival a fresh tunnel
+slows to nothing round the new sky while the view eases back. A planet now "holds back the cruise drive" (not "the
+jump"), and the phone's flight buttons ignore taps while the game is paused under the galaxy map or the pause menu.
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

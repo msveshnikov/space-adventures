@@ -45,6 +45,11 @@ func _rect(f: Rect2) -> Rect2:
 func _input(e: InputEvent) -> void:
 	if not visible or player == null:
 		return
+	# 0.2.50: the galaxy map and the pause menu pause the game but lie over this layer (which runs always, as part of
+	# the HUD): a tap on them must not press JUMP or CRUISE underneath. Fingers held when they opened are let go.
+	if get_tree().paused:
+		_release_all()
+		return
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
 		if t.pressed:
@@ -80,6 +85,18 @@ func _input(e: InputEvent) -> void:
 		elif d.index == _thr_id:
 			_set_throttle(d.position.y)
 		queue_redraw()
+
+
+func _release_all() -> void:
+	if _held.is_empty() and _stick_id < 0 and _thr_id < 0:
+		return
+	for i in _held.keys():
+		_press(_held[i], false)
+	_held.clear()
+	_stick_id = -1
+	_stick_v = Vector2.ZERO
+	_thr_id = -1
+	queue_redraw()
 
 
 func _set_throttle(y: float) -> void:
