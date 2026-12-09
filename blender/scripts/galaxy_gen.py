@@ -11,6 +11,10 @@ Determinism
   economy exactly as in the 20-system galaxy (saves and the server's history stay valid); the deep is frontier or
   wild space with richer belts, derelict wrecks to salvage and pirate aces.
 - Systems 0 (Helios) and 1 (Kordit) are hand-tuned on top of the generator (the vertical slice).
+- 0.2.51: systems 50-99 are a second civilisation far to the east and the wild space between: 50-84 the Azure Concord
+  (its capital Aurora = 50; its own core, frontier and wild rim, spindle stations, crystal / alien-jungle / acid
+  worlds, violet and teal gas giants, Concord spaceports), 85-94 two wild chains from the old deep to the Concord,
+  95-99 the Wild Heart between them (pirate havens). They grow from their own RNG, so systems 0-49 stay as they were.
 
 Coordinates inside a system = Godot world space: metres, +Y up, the star at the origin.
 Orientation of a node = "forward" (its -Z, where a docking slot opens) + "up" -> Basis.looking_at(forward, up).
@@ -81,7 +85,7 @@ STATION_WORDS = [("Port", "Порт"), ("Hub", "Узел"), ("Gate", "Врата
                  ("Haven", "Гавань"), ("Dock", "Док"), ("Works", "Завод")]
 
 
-def make_name(r, used):
+def make_name(r, used, ends=None):
     for _ in range(100):
         n = 2 if r.next() < 0.7 else 3
         parts = [r.pick(SYL) for _ in range(n)]
@@ -96,7 +100,7 @@ def make_name(r, used):
         ru = "".join(p[1] for p in parts)
         if len(en) < 4 or len(en) > 9 or en in used:
             continue
-        e = r.pick(END)
+        e = r.pick(ends or END)
         used.add(en)
         return en.capitalize() + e[0], ru.capitalize() + e[1]
     return f"System {len(used)}", f"Система {len(used)}"
@@ -118,12 +122,38 @@ ECON = {
 SECURITY = {0: dict(id="core", ru="Центр — мирная зона", pvp=False, police=1.0, pirates=0.15),
             1: dict(id="frontier", ru="Окраина", pvp=False, police=0.35, pirates=0.6),
             2: dict(id="wild", ru="Дикий космос", pvp=True, police=0.0, pirates=1.0)}
-GAS = ("gas_orange", "gas_blue")
+GAS = ("gas_orange", "gas_blue", "gas_violet", "gas_teal")
+# 0.2.51: the second region's worlds per economy (new kinds: crystal, jungle, gas_violet, gas_teal; toxic is landable)
+REGION_PLANETS = {
+    "concord": {
+        "mining": [("gas_violet", 3), ("gas_teal", 2), ("crystal", 3), ("volcanic", 1), ("ice", 1)],
+        "industrial": [("crystal", 2), ("desert", 1), ("jungle", 1), ("gas_violet", 1), ("toxic", 1), ("terran", 1)],
+        "agricultural": [("jungle", 4), ("ocean", 2), ("terran", 1), ("gas_teal", 1)],
+        "hightech": [("crystal", 3), ("jungle", 2), ("ocean", 1), ("gas_teal", 2), ("ice", 1)]},
+    "wilds": {e: [("toxic", 3), ("volcanic", 3), ("crystal", 2), ("gas_violet", 2), ("gas_orange", 1), ("desert", 1),
+                  ("ice", 1), ("jungle", 1)] for e in ("mining", "industrial", "agricultural", "hightech")},
+}
+REGION_LIVERIES = {
+    "concord": {0: [("#f2f4f2", "#1fb8a8"), ("#e8ecf2", "#c9a032"), ("#f4f2ee", "#7a5ad0")],
+                1: [("#dcdcd4", "#1f9c8f"), ("#e0d8c8", "#c9a032"), ("#d8dce4", "#6a7ad8")],
+                2: [("#a8a4a8", "#6a3a9a"), ("#8f8a84", "#2f8a7a")]},
+    "wilds": {2: [("#9a948c", "#7a8a2a"), ("#8f8a84", "#a8281f"), ("#a09486", "#5a5f66")]},
+}
+REGION_SECURITY_RU = {"concord": {0: "Содружество — мирная зона", 1: "Окраина Содружества", 2: "Дикий рубеж Содружества"},
+                      "wilds": {2: "Дикий перешеек"}}
+REGION_SECURITY_EN = {"concord": {0: "concord core", 1: "concord frontier", 2: "concord rim"}, "wilds": {2: "wild bridge"}}
 LIVERIES = {0: [("#ffffff", "#e8762a"), ("#c9d4e6", "#2f6fd0"), ("#ffffff", "#2fb0a8")],
             1: [("#c8b69a", "#8a5a2b"), ("#d8d2c8", "#c9a032"), ("#ffffff", "#e8762a")],
             2: [("#a89f94", "#a8281f"), ("#8f8a84", "#5a5f66")]}
 CORE_CENTER = (50.0, 31.0)
 ORIGINAL = 20   # the first galaxy: its systems never change
+FIRST_GALAXY = 50          # 0.2.51: systems 0-49 (the old galaxy) never change either
+CONCORD_CENTER = (182.0, 40.0)
+CONCORD_N = 35
+CONCORD_R = 30.0
+BRIDGE_ANCHORS = (36, 46)  # Torra (north) and Zelion (south): the old deep's east edge
+END_CONCORD = [("", ""), ("", ""), ("", ""), (" Nova", " Нова"), (" Alta", " Альта"), (" Serena", " Серена")]
+END_WILDS = [("", ""), ("", ""), (" Drift", " Дрейф"), (" Reach", " Предел"), (" Scar", " Шрам")]
 
 
 # ------------------------------------------------------------------ vector helpers
@@ -197,6 +227,95 @@ def grow_map(seed, count):
     return [(round(x, 2), round(y, 2)) for x, y in pts]
 
 
+def _ok(p, pts, lo=7.0):
+    return min(math.dist(p, q) for q in pts) >= lo
+
+
+def grow_second(seed, pts):
+    """0.2.51: the Azure Concord (35 systems round CONCORD_CENTER, the capital first), two wild chains from the old
+    deep's east edge to the nearest Concord systems, and the Wild Heart (5 systems) between the chains.
+    Returns (points, region per point) for ids 50.. in order."""
+    r = Rng(hash32(seed, 0xA2C0))
+    allp = list(pts)
+    conc = [CONCORD_CENTER]
+    allp.append(CONCORD_CENTER)
+    while len(conc) < CONCORD_N:
+        for _ in range(2000):
+            base = r.weighted([(q, 1.0 / (1 + sum(1 for o in conc if math.dist(o, q) < 10.5)) ** 2) for q in conc])
+            a = r.rng(0, 2 * math.pi)
+            d = r.rng(7.2, 9.4)
+            p = (base[0] + math.cos(a) * d, base[1] + math.sin(a) * d * 0.9)
+            if math.dist(p, CONCORD_CENTER) > CONCORD_R or not _ok(p, allp):
+                continue
+            conc.append(p)
+            allp.append(p)
+            break
+        else:
+            raise RuntimeError("concord growth stuck")
+    chains = []
+    for anchor in BRIDGE_ANCHORS:
+        a = pts[anchor]
+        b = min(conc, key=lambda q: math.dist(q, a))
+        D = math.dist(a, b)
+        n = max(2, math.ceil(D / 8.4))
+        ux, uy = (b[0] - a[0]) / D, (b[1] - a[1]) / D
+        for _ in range(4000):
+            ch, prev, good = [], a, True
+            for k in range(1, n):
+                t = k / n + r.rng(-0.04, 0.04)
+                j = r.rng(-3.0, 3.0)
+                p = (a[0] + (b[0] - a[0]) * t - uy * j, a[1] + (b[1] - a[1]) * t + ux * j)
+                if not (6.8 <= math.dist(prev, p) <= 9.6) or not _ok(p, allp + ch, 7.0):
+                    good = False
+                    break
+                ch.append(p)
+                prev = p
+            if good and math.dist(prev, b) <= 9.6:
+                break
+        else:
+            raise RuntimeError("bridge chain stuck")
+        chains.append(ch)
+        allp += ch
+    heart = []
+    mids = chains[0][len(chains[0]) // 2 - 1:len(chains[0]) // 2 + 1] + chains[1][len(chains[1]) // 2 - 1:len(chains[1]) // 2 + 1]
+    heart_n = 50 - len(conc) - len(chains[0]) - len(chains[1])   # 50 new systems in all
+    lo_y = max(q[1] for q in chains[0][:3]) + 2.5
+    hi_y = min(q[1] for q in chains[1][:3]) - 2.5
+    for _ in range(20000):
+        if len(heart) >= heart_n:
+            break
+        base = r.pick(mids + heart)
+        a = r.rng(0, 2 * math.pi)
+        d = r.rng(7.2, 9.4)
+        p = (base[0] + math.cos(a) * d, base[1] + math.sin(a) * d)
+        if lo_y <= p[1] <= hi_y and p[0] < 146.0 and _ok(p, allp + heart, 7.0):
+            heart.append(p)
+    if len(heart) < 3:
+        raise RuntimeError("wild heart growth stuck")
+    allp += heart
+    # whatever did not fit in the Heart goes to the Concord's rim
+    while len(conc) + len(chains[0]) + len(chains[1]) + len(heart) < 50:
+        for _ in range(4000):
+            base = r.pick(conc)
+            a = r.rng(0, 2 * math.pi)
+            d = r.rng(7.2, 9.4)
+            p = (base[0] + math.cos(a) * d, base[1] + math.sin(a) * d * 0.9)
+            if math.dist(p, CONCORD_CENTER) <= CONCORD_R + 8 and _ok(p, allp):
+                conc.append(p)
+                allp.append(p)
+                break
+        else:
+            raise RuntimeError("concord rim growth stuck")
+    out = conc + chains[0] + chains[1] + heart
+    regions = ["concord"] * len(conc) + ["wilds"] * (len(chains[0]) + len(chains[1]) + len(heart))
+    return [(round(x, 2), round(y, 2)) for x, y in out], regions
+
+
+def concord_security(p):
+    d = math.dist(p, CONCORD_CENTER)
+    return 0 if d < 15 else (1 if d < 25 else 2)
+
+
 def security_levels(pts):
     """Rank by distance from the core: nearest ~35% = core (peaceful), next ~35% = frontier, rest = wild.
     Helios is always core, Kordit always frontier."""
@@ -220,18 +339,32 @@ def deep_security(p):
 
 # ------------------------------------------------------------------ one system
 def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_override=None, name_override=None,
-                 hook_planets=None, hook_stations=None, deep=False):
+                 hook_planets=None, hook_stations=None, deep=False, region=None):
+    """region None = the old galaxy (0-49): every random draw stays exactly as it was. "concord" / "wilds" = 0.2.51."""
     r = Rng(hash32(seed, sid, 77))
-    name_en, name_ru = name_override or make_name(r, used_names)
-    star = star_override or r.weighted([(k, v["w"]) for k, v in STARS.items()])
-    econ = econ_override or r.weighted([("mining", 3), ("industrial", 3), ("agricultural", 3), ("hightech", 2)])
+    ends = END_CONCORD if region == "concord" else (END_WILDS if region == "wilds" else None)
+    name_en, name_ru = name_override or make_name(r, used_names, ends)
+    if region == "concord":
+        star = star_override or r.weighted([("yellow", 3), ("white", 3), ("blue", 3), ("red", 1)])
+        econ = econ_override or r.weighted([("mining", 2), ("industrial", 2), ("agricultural", 3), ("hightech", 4)])
+    elif region == "wilds":
+        star = star_override or r.weighted([("red", 4), ("yellow", 2), ("blue", 1), ("white", 1)])
+        econ = econ_override or r.weighted([("mining", 5), ("industrial", 2), ("agricultural", 1), ("hightech", 1)])
+    else:
+        star = star_override or r.weighted([(k, v["w"]) for k, v in STARS.items()])
+        econ = econ_override or r.weighted([("mining", 3), ("industrial", 3), ("agricultural", 3), ("hightech", 2)])
     st = STARS[star]
     sky = "nebula" if sec == 2 else st["sky"]
+    if region == "concord":
+        sky = "nebula" if sec == 2 else ("aurora" if r.next() < 0.7 else st["sky"])
+    elif region == "wilds":
+        sky = "emerald" if r.next() < 0.7 else "nebula"
+    ptable = REGION_PLANETS[region][econ] if region else ECON[econ]["planets"]
     npl = r.int(1, 4)
     planets = []
     orbit = r.rng(110e3, 160e3)
     for i in range(npl):
-        kind = r.weighted(ECON[econ]["planets"])
+        kind = r.weighted(ptable)
         gas = kind in GAS
         radius = r.rng(25e3, 40e3) if gas else r.rng(6e3, 15e3)
         d = rnd_dir(r, 0.05)
@@ -242,8 +375,10 @@ def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_overr
             clouds=(-1 if gas or kind == "toxic" else r.int(0, 3)), ring=(r.int(0, 1) if gas and r.next() < 0.55 else -1),
             radius=round(radius), position=r1(pos3), axial_tilt=round(r.rng(-25, 25), 1),
             rotation_period=round(r.rng(600, 2400)), atmosphere=(kind not in ("ice",)),
-            solid=not gas, spaceport=(not gas and kind != "toxic" and r.next() < 0.6),
+            solid=not gas, spaceport=(not gas and r.next() < 0.65) if region else (not gas and kind != "toxic" and r.next() < 0.6),
             spaceport_latlon=[round(r.rng(-50, 50), 1), round(r.rng(-180, 180), 1)]))
+        if region == "concord":
+            planets[-1]["port_style"] = "concord"   # domed hangar, needle tower (build_spaceport.py --style concord)
         orbit += r.rng(120e3, 220e3)
     if hook_planets:
         hook_planets(planets)
@@ -254,6 +389,8 @@ def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_overr
         n_st = 1 + (1 if p["id"] == 0 and r.next() < 0.35 else 0)
         for k in range(n_st):
             kind = "mining" if p["type"] in GAS or (econ == "mining" and r.next() < 0.5) else "ring"
+            if region == "concord" and kind == "ring" and r.next() < 0.8:
+                kind = "spindle"   # 0.2.51: the Concord's own station (concept/concord/concord_station.png)
             # outside the planet's ring if it has one
             alt = (p["radius"] * 2.5 + r.rng(3e3, 5e3)) if p["ring"] >= 0 else p["radius"] + r.rng(4e3, 7e3)
             d = rnd_dir(r, 0.25)
@@ -264,7 +401,7 @@ def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_overr
             if sum(fwd[i] * (spos[i] - p["position"][i]) for i in range(3)) < 0:
                 fwd = mul(fwd, -1)
             fwd = norm(add(fwd, [0, r.rng(-0.12, 0.12), 0]))
-            hull, liv = r.pick(LIVERIES[sec])
+            hull, liv = r.pick(REGION_LIVERIES.get(region, {}).get(sec) or LIVERIES[sec]) if region else r.pick(LIVERIES[sec])
             for _ in range(10):
                 w = r.pick(STATION_WORDS)
                 if w[0] not in sw_used:
@@ -273,7 +410,7 @@ def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_overr
             stations.append(dict(
                 id=len(stations), name_en=f"{p['name_en']} {w[0]}", name_ru=f"{w[1]} {p['name_ru']}",
                 kind=kind, model=f"architecture/station_{kind}.gltf", planet=p["id"], position=r1(spos),
-                forward=r3(fwd), up=[0, 1, 0], spin_deg_s=round(r.rng(3.5, 7.0) if kind == "ring" else r.rng(1.0, 2.0), 2),
+                forward=r3(fwd), up=[0, 1, 0], spin_deg_s=round(r.rng(3.5, 7.0) if kind in ("ring", "spindle") else r.rng(1.0, 2.0), 2),
                 hull_tint=hull, livery=liv, services=["market", "shipyard", "repair", "bank", "bounty"] +
                 (["price_digest"] if sec < 2 else []) + (["black_market"] if sec == 2 else [])))
     if hook_stations:
@@ -342,12 +479,17 @@ def build_system(seed, sid, pos, sec, used_names, econ_override=None, star_overr
     lighting = dict(star=star, sky=f"sky/sky_{sky}.png", light_color=st["color"], light_energy=st["energy"],
                     ambient_color=st["ambient"], ambient_energy=0.35, sky_energy=0.6 if sky != "nebula" else 0.8,
                     star_radius=st["radius"], glow=True)
-    return dict(id=sid, name_en=name_en, name_ru=name_ru, map_pos=list(pos), star=star, economy=econ,
-                economy_ru=ECON[econ]["ru"], security=sec, security_id=SECURITY[sec]["id"],
-                security_ru=SECURITY[sec]["ru"], pvp_allowed=SECURITY[sec]["pvp"], police_level=SECURITY[sec]["police"],
-                pirate_level=SECURITY[sec]["pirates"], deep=deep, lighting=lighting, star_position=[0, 0, 0], planets=planets,
-                stations=stations, asteroid_fields=fields, markers=markers, trade_lanes=lanes, patrol_routes=patrols,
-                seed=hash32(seed, sid, 99))
+    out = dict(id=sid, name_en=name_en, name_ru=name_ru, map_pos=list(pos), star=star, economy=econ,
+               economy_ru=ECON[econ]["ru"], security=sec, security_id=SECURITY[sec]["id"],
+               security_ru=SECURITY[sec]["ru"], pvp_allowed=SECURITY[sec]["pvp"], police_level=SECURITY[sec]["police"],
+               pirate_level=SECURITY[sec]["pirates"], deep=deep, lighting=lighting, star_position=[0, 0, 0], planets=planets,
+               stations=stations, asteroid_fields=fields, markers=markers, trade_lanes=lanes, patrol_routes=patrols,
+               seed=hash32(seed, sid, 99))
+    if region:
+        out["region"] = region
+        out["security_ru"] = REGION_SECURITY_RU[region].get(sec, out["security_ru"])
+        out["security_id"] = REGION_SECURITY_EN[region].get(sec, out["security_id"])
+    return out
 
 
 def helios_planets(planets):
@@ -409,14 +551,57 @@ def tune_kordit(s):
              count=650, mix={"stone": 3, "iron": 3, "carbon": 2, "metal": 2, "ice": 1})
 
 
+def aurora_planets(planets):
+    """Aurora, the Concord's capital: an alien-jungle garden world with the spaceport, a crystal world, a violet giant."""
+    kinds = [("jungle", 9500, True), ("crystal", 7500, True), ("gas_violet", 34000, False)]
+    while len(planets) < 3:
+        q = dict(planets[-1])
+        q["id"] = len(planets)
+        q["position"] = r1(mul(norm(q["position"]), length(q["position"]) + 170e3))
+        q["name_en"] = q["name_en"][:-1] + "ABCD"[q["id"]]
+        q["name_ru"] = q["name_ru"][:-1] + "АБВГ"[q["id"]]
+        planets.append(q)
+    del planets[3:]
+    for p, (kind, rad, solid) in zip(planets, kinds):
+        p.update(type=kind, texture=f"planets/{kind}_0", radius=rad, solid=solid, atmosphere=True, spaceport=solid,
+                 clouds=(1 if kind == "jungle" else (3 if solid else -1)), ring=(1 if not solid else -1), hue_shift=0.0)
+        if solid:
+            p["port_style"] = "concord"
+        else:
+            p.pop("port_style", None)
+
+
+def aurora_stations(stations, planets):
+    stations[0].update(kind="spindle", model="architecture/station_spindle.gltf", hull_tint="#f2f4f2", livery="#1fb8a8",
+                       name_en="Aurora Spire", name_ru="Шпиль Авроры", spin_deg_s=3.0)
+
+
 def main():
     seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 1977
-    count = int(sys.argv[sys.argv.index("--count") + 1]) if "--count" in sys.argv else 50
-    pts = grow_map(seed, count)
-    used = {"Helios", "Kordit"}
+    count = int(sys.argv[sys.argv.index("--count") + 1]) if "--count" in sys.argv else 100
+    pts = grow_map(seed, min(count, FIRST_GALAXY))
+    regions = [None] * len(pts)
+    if count > FIRST_GALAXY:
+        more, reg = grow_second(seed, pts)
+        pts += more[:count - FIRST_GALAXY]
+        regions += reg[:count - FIRST_GALAXY]
+    used = {"Helios", "Kordit", "Aurora"}
     systems = []
     lev = security_levels(pts[:ORIGINAL])
     for sid, p in enumerate(pts):
+        if regions[sid]:
+            reg = regions[sid]
+            sec = concord_security(p) if reg == "concord" else 2
+            if sid == FIRST_GALAXY:
+                s = build_system(seed, sid, p, 0, used, "hightech", "white", ("Aurora", "Аврора"),
+                                 hook_planets=aurora_planets, hook_stations=aurora_stations, region=reg)
+                s["asteroid_fields"] = []
+                s["lighting"]["sky"] = "sky/sky_aurora.png"
+                s["lighting"]["sky_energy"] = 0.75
+            else:
+                s = build_system(seed, sid, p, sec, used, deep=(sec == 2), region=reg)
+            systems.append(s)
+            continue
         sec = lev[sid] if sid < ORIGINAL else deep_security(p)
         if sid == 0:
             s = build_system(seed, sid, p, sec, used, "industrial", "yellow", ("Helios", "Гелиос"),
@@ -452,7 +637,8 @@ def main():
                systems=[dict(id=s["id"], name_en=s["name_en"], name_ru=s["name_ru"], map_pos=s["map_pos"], star=s["star"],
                              economy=s["economy"], economy_ru=s["economy_ru"], security=s["security"],
                              security_id=s["security_id"], planets=len(s["planets"]), stations=len(s["stations"]),
-                             belt=bool(s["asteroid_fields"]), deep=s["deep"], file=f"system_{s['id']}.json") for s in systems],
+                             belt=bool(s["asteroid_fields"]), deep=s["deep"], region=s.get("region", "home"),
+                             file=f"system_{s['id']}.json") for s in systems],
                lanes=lanes)
     with open(os.path.join(OUT, "galaxy.json"), "w", encoding="utf8") as f:
         json.dump(gal, f, ensure_ascii=False, indent=1)
@@ -466,6 +652,10 @@ def main():
               [p["type"] for p in s["planets"]], [st["kind"] for st in s["stations"]],
               "jump->station km", round(length(sub(s["stations"][0]["position"], s["markers"][0]["position"])) / 1000, 1))
     print("names", [s["name_en"] for s in systems])
+    for s in systems[FIRST_GALAXY:]:
+        print(s["id"], s["name_en"], s["name_ru"], s["map_pos"], s["region"], s["security"], s["economy"], s["star"],
+              s["lighting"]["sky"][8:], [p["type"] + ("*" if p["spaceport"] else "") for p in s["planets"]],
+              [st["kind"] for st in s["stations"]])
     print("DONE")
 
 

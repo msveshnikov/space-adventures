@@ -120,7 +120,12 @@ func _docktest() -> void:
 	Game.state["upgrades"]["docking_computer"] = 1
 	var total := 0
 	var bad := 0
-	for sid in [0, 1, 3]:
+	var dsys := [0, 1, 3]
+	if Game.arg_value("--docksys") != "":   # 0.2.51: e.g. --docksys=50 (Aurora's spindle)
+		dsys = []
+		for s in Game.arg_value("--docksys", "0").split(","):
+			dsys.append(int(s))
+	for sid in dsys:
 		if w().sys_id != sid:
 			w().load_system(sid, "docked")
 			await wait(1.0)
@@ -347,7 +352,7 @@ func _map_touch() -> void:
 
 
 func _jobs_and_deep() -> void:
-	check(Game.galaxy["systems"].size() == 50, "galaxy has 50 systems")
+	check(Game.galaxy["systems"].size() == 100, "galaxy has 100 systems")
 	var deep: Array = []
 	for s in Game.galaxy["systems"]:
 		if bool(s.get("deep", false)):
@@ -1501,11 +1506,62 @@ func _landing() -> void:
 	Game.state["upgrades"]["docking_computer"] = maxi(dc, 1)
 	w().leave_surface()
 	await wait(0.5)
-	await _biome_tour(["desert", "ocean", "ice", "volcanic"])
+	await _biome_tour(["desert", "ocean", "ice", "volcanic", "crystal", "jungle", "toxic"])
 	w().load_system(0, "docked")
 	main._on_docked(w().docked_at)
 	await wait(0.5)
 
+
+
+## 0.2.51: fifty more systems: the Azure Concord round Aurora far to the east, the Wild Bridge and the Wild Heart.
+func _second_galaxy() -> void:
+	var regions := {}
+	for s in Game.galaxy["systems"]:
+		var r := str(s.get("region", "home"))
+		regions[r] = int(regions.get(r, 0)) + 1
+	check(Game.galaxy["systems"].size() == 100 and int(regions.get("concord", 0)) == 35 and int(regions.get("wilds", 0)) == 15,
+		"100 systems: 50 old, 35 in the Concord, 15 wild (%s)" % str(regions))
+	check(Game.sys_name(50) in ["Аврора", "Aurora"], "system 50 is Aurora (%s)" % Game.sys_name(50))
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	w().load_system(50, "docked")
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	var st: Station = w().docked_at
+	check(st != null and str(st.data.get("kind", "")) == "spindle", "docked at Aurora's spindle station")
+	await shot("60_aurora_docked")
+	main.launch()
+	await wait(1.5)
+	var c := w().true_pos(st)
+	teleport_true(c + st.axis_out() * 2600.0 + st.axis_out().cross(Vector3.UP).normalized() * 1400.0 + Vector3(0, 500, 0), c)
+	_clear_pirates()
+	await wait(0.8)
+	await shot("60b_aurora_spindle")
+	var dc0 := int(Game.state["upgrades"].get("docking_computer", 0))
+	Game.state["upgrades"]["docking_computer"] = maxi(dc0, 1)
+	p().request_dock()
+	Engine.time_scale = 4.0
+	var ok := await until(func(): return w().docked_at != null, 60.0, 0.25)
+	Engine.time_scale = 1.0
+	Game.state["upgrades"]["docking_computer"] = dc0
+	check(ok, "the autopilot docks in the spindle's slot")
+	main._clear_overlay()   # Marta's call, if she rings on docking
+	main.open_map(false)
+	await wait(0.8)
+	await shot("61_galaxy_map_concord")
+	main.gmap._zoom = 1.0
+	main.gmap._center = main.gmap._mid()
+	main.gmap._layout()
+	main.gmap.canvas.queue_redraw()
+	await wait(0.5)
+	await shot("61b_galaxy_map_all")
+	main.close_map()
+	# the Wild Heart: a pirate citadel there
+	check(PirateBase.has_base(95) and str(Game.system_brief(95).get("region", "")) == "wilds", "a pirate base in the Wild Heart")
+	w().load_system(0, "docked")
+	main._on_docked(w().docked_at)
+	await wait(0.5)
 
 
 ## The approach to a spaceport on each biome: screenshots (49_*) and fps. --landshots adds low and high views.
@@ -1537,8 +1593,11 @@ func _biome_tour(biomes: Array) -> void:
 			await wait(0.5)
 			await shot("49_%s_orbit" % biome)
 		var t0 := Time.get_ticks_msec()
+		var bstyle := str(bp.data.get("style", "standard"))
 		w().enter_surface(bp, false)
 		check(w().surface != null and w().surface.biome == biome, "%s surface built (%d ms)" % [biome, Time.get_ticks_msec() - t0])
+		if bstyle == "concord":
+			check(w().surface.model.scene_file_path.ends_with("spaceport_concord.gltf"), "%s: a Concord port has the Concord buildings" % biome)
 		p().auto_input = true
 		await wait(1.0)
 		await shot("49_%s_approach" % biome)
@@ -1913,6 +1972,20 @@ func _run() -> void:
 		await shot("55b_station_markers_aim")
 		get_tree().quit()
 		return
+	if Game.has_arg("--mapshots"):   # 0.2.51: the galaxy map whole and round the current system
+		await wait(1.5)
+		main.open_map(false)
+		await wait(0.8)
+		await shot("61_galaxy_map_here")
+		for z in [1.0, 2.5]:
+			main.gmap._zoom = z
+			main.gmap._center = main.gmap._mid()
+			main.gmap._layout()
+			main.gmap.canvas.queue_redraw()
+			await wait(0.5)
+			await shot("61b_galaxy_map_zoom%d" % int(z * 10))
+		get_tree().quit()
+		return
 	if Game.has_arg("--bountyshots"):
 		await _bounty_shots()
 		get_tree().quit()
@@ -1936,7 +2009,7 @@ func _run() -> void:
 		if w().docked_at:
 			main.launch()
 			await wait(1.0)
-		await _biome_tour(["terran", "desert", "ocean", "ice", "volcanic"])
+		await _biome_tour(Array(Game.arg_value("--biomes", "terran,desert,ocean,ice,volcanic").split(",")))
 		get_tree().quit()
 		return
 	if Game.has_arg("--oddtest"):
@@ -2318,6 +2391,7 @@ func _run() -> void:
 	Game.state["cash"] = cash_b
 	Game.state["bank"] = bank_b
 	await _jobs_and_deep()
+	await _second_galaxy()
 	await _landing()
 	# ---- 9. save / load
 	var cash_s := int(Game.state["cash"])

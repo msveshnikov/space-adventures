@@ -32,6 +32,16 @@ MOODS = {
                    neb=[[(0, "#000000"), (0.35, "#4a1670"), (0.7, "#b03aa8"), (1, "#ffb0e8")],
                         [(0, "#000000"), (0.35, "#2a1a6b"), (0.7, "#6a4fd8"), (1, "#e0d0ff")]],
                    gain=1.6, dust=0.6, clouds=5),
+    # 0.2.51: the Azure Concord (second core) - teal and violet aurora-like veils
+    "aurora": dict(seed=5, band=[(0, "#030a10"), (0.5, "#0c2a3a"), (1, "#1f4a66")],
+                   neb=[[(0, "#000000"), (0.4, "#0a4a52"), (0.75, "#1fb8a8"), (1, "#c8fff0")],
+                        [(0, "#000000"), (0.4, "#3a1a6e"), (0.75, "#8a5ae0"), (1, "#f0d8ff")]],
+                   gain=1.2, dust=0.65, clouds=5),
+    # 0.2.51: the wild bridge between the two cores - a sickly green-gold nebula
+    "emerald": dict(seed=6, band=[(0, "#040a06"), (0.5, "#12261a"), (1, "#2a4a30")],
+                    neb=[[(0, "#000000"), (0.4, "#14501e"), (0.75, "#5ab83a"), (1, "#e8ffb0")],
+                         [(0, "#000000"), (0.4, "#4a3a0e"), (0.75, "#b0902a"), (1, "#fff0b0")]],
+                    gain=1.0, dust=0.8, clouds=4),
 }
 
 
@@ -114,8 +124,12 @@ if __name__ == "__main__":
         res = pool.map(job, [(m, size) for m in only])
     from lib_tex import ROOT
     import os
-    sheet = Image.new("RGB", (1024, 512 * len(res)))
-    for i, (m, im) in enumerate(res):
+    # the sheet shows every sky, also the ones not rebuilt this time (--only)
+    done = dict(res)
+    names = list(MOODS)
+    sheet = Image.new("RGB", (1024, 512 * len(names)))
+    for i, m in enumerate(names):
+        im = done.get(m) or Image.open(os.path.join(ROOT, "assets", "textures", "sky", f"sky_{m}.png")).convert("RGB").resize((1024, 512))
         sheet.paste(im, (0, i * 512))
     os.makedirs(os.path.join(ROOT, "renders", "previews"), exist_ok=True)
     sheet.save(os.path.join(ROOT, "renders", "previews", "sky_sheet.jpg"), quality=90)

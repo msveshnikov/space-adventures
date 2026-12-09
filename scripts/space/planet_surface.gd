@@ -68,9 +68,36 @@ const BIOMES := {
 		"sun": Color(1.0, 0.78, 0.6), "clouds": Color(0.35, 0.32, 0.32), "forest": 0.2, "lava": Color(2.2, 0.6, 0.1),
 		"props": [["basalt_cols", 600, 0.8, 2.4, Color(1, 1, 1), "rock", 4000.0], ["deadtree", 900, 0.9, 1.6, Color(1, 1, 1), "tree", 3500.0],
 			["boulder_b", 450, 0.6, 2.2, Color(0.35, 0.32, 0.32), "rock", 2500.0]]},
+	# 0.2.51: the Azure Concord's worlds (concept/concord/concord_landscapes.png)
+	"crystal": {"low": "snow", "mid": "rock", "rock": "rock", "top": "snow", "beach": "sand",
+		"c_low": Color(0.66, 0.54, 0.86), "c_mid": Color(0.74, 0.66, 0.92), "c_rock": Color(0.72, 0.66, 0.88), "c_top": Color(0.92, 0.88, 1.0),
+		"c_beach": Color(0.82, 0.78, 1.0), "c_forest": Color(0.42, 0.3, 0.6), "c_dry": Color(0.92, 0.86, 1.12), "hills": 180.0, "mountains": 1300.0, "top_h": 1100.0,
+		"water": -40.0, "water_kind": 0, "deep": Color(0.08, 0.04, 0.25), "shallow": Color(0.3, 0.2, 0.7),
+		"sky_top": Color(0.45, 0.35, 0.78), "sky_hor": Color(0.9, 0.75, 0.95), "fog": Color(0.82, 0.7, 0.92),
+		"sun": Color(1.0, 0.92, 0.95), "clouds": Color(1.0, 0.92, 1.0), "forest": 0.45,
+		"props": [["crystal_spires", 1400, 1.0, 3.2, Color(1, 1, 1), "tree", 6000.0], ["crystal_small", 2200, 0.8, 2.2, Color(1, 1, 1), "small", 2000.0],
+			["boulder_a", 500, 0.6, 2.2, Color(0.62, 0.56, 0.78), "rock", 3000.0], ["boulder_c", 200, 0.8, 2.4, Color(0.58, 0.52, 0.74), "rock", 3500.0]]},
+	"jungle": {"low": "dirt", "mid": "dirt", "rock": "rock", "top": "rock", "beach": "sand",
+		"c_low": Color(1.0, 0.62, 0.62), "c_mid": Color(0.95, 0.7, 0.65), "c_rock": Color(1.25, 1.2, 1.15), "c_top": Color(1.2, 1.15, 1.1),
+		"c_beach": Color(1.15, 1.1, 1.0), "c_forest": Color(0.42, 0.1, 0.22), "c_dry": Color(1.35, 0.85, 0.45), "canopy": Color(1.25, 0.22, 0.6),
+		"canopy_mono": true, "hills": 260.0, "mountains": 1100.0, "top_h": 99999.0,
+		"water": -30.0, "water_kind": 0, "deep": Color(0.02, 0.25, 0.35), "shallow": Color(0.15, 0.78, 0.72),
+		"sky_top": Color(0.25, 0.6, 0.7), "sky_hor": Color(0.7, 0.92, 0.88), "fog": Color(0.72, 0.9, 0.86),
+		"sun": Color(1.0, 0.97, 0.9), "clouds": Color(1, 1, 1), "forest": 0.7,
+		"props": [["alien_tree", 6000, 1.0, 1.9, Color(1, 1, 1), "tree", 5200.0], ["fern", 3000, 0.9, 2.2, Color(1, 1, 1), "small", 1800.0],
+			["boulder_b", 300, 0.8, 2.2, Color(1.1, 1.05, 1.0), "rock", 2500.0], ["pillar", 120, 1.0, 2.8, Color(1.15, 1.1, 1.05), "rock", 9000.0]]},
+	"toxic": {"low": "dirt", "mid": "sand", "rock": "rock", "top": "rock", "beach": "dirt",
+		"c_low": Color(0.78, 0.85, 0.4), "c_mid": Color(0.95, 0.9, 0.5), "c_rock": Color(1.1, 0.82, 0.5), "c_top": Color(0.9, 0.75, 0.5),
+		"c_beach": Color(0.55, 0.6, 0.25), "c_forest": Color(0.35, 0.38, 0.14), "c_dry": Color(1.15, 1.05, 0.6), "hills": 140.0, "mountains": 800.0, "top_h": 99999.0,
+		"water": -20.0, "water_kind": 3, "deep": Color(0.05, 0.12, 0.02), "shallow": Color(0.32, 0.62, 0.08), "lava": Color(0.25, 0.6, 0.05),
+		"sky_top": Color(0.42, 0.44, 0.22), "sky_hor": Color(0.82, 0.8, 0.52), "fog": Color(0.76, 0.74, 0.5),
+		"sun": Color(1.0, 0.94, 0.68), "clouds": Color(0.9, 0.88, 0.55), "forest": 0.35,
+		"props": [["fungus_tower", 900, 0.8, 2.2, Color(1, 1, 1), "tree", 5000.0], ["deadtree", 700, 0.9, 1.6, Color(0.6, 0.6, 0.55), "tree", 3500.0],
+			["shrub", 1800, 0.9, 2.0, Color(0.8, 0.85, 0.5), "small", 1800.0], ["boulder_a", 400, 0.6, 2.2, Color(1.05, 0.78, 0.48), "rock", 3000.0]]},
 }
 
 var port: Spaceport
+var port_style := "standard"   # 0.2.51: "concord" = the Azure Concord's buildings (read in build(): the port may go before the land is done)
 var biome := "terran"
 var B: Dictionary
 var atmosphere := true
@@ -135,6 +162,7 @@ func _slice() -> void:
 # ------------------------------------------------------------------ build
 func build(sp: Spaceport) -> void:
 	port = sp
+	port_style = str(sp.data.get("style", "standard"))
 	name = "Surface"
 	biome = sp.biome() if BIOMES.has(sp.biome()) else "terran"
 	B = BIOMES[biome]
@@ -206,6 +234,10 @@ func height(x: float, z: float) -> float:
 			h = h * 0.6 + 110.0 - pow(rd / 5200.0, 2.0) * 260.0
 		"terran":
 			h -= _ss(2500.0, 8000.0, x) * 520.0
+		"jungle":   # 0.2.51: a turquoise sea off the other side
+			h -= _ss(2500.0, 8000.0, -x) * 480.0
+		"toxic":    # 0.2.51: a low marsh, acid in every hollow
+			h = h * 0.8 - 6.0
 		"volcanic":
 			var vd := Vector2(x - 5200.0, z + 6800.0).length()
 			h += maxf(0.0, 1.0 - vd / 3200.0) * 1500.0 - maxf(0.0, 1.0 - vd / 420.0) * 260.0
@@ -326,6 +358,7 @@ func _build_terrain() -> void:
 		m.set_shader_parameter("t_canopy", _keep(G % ["canopy", "albedo"]))
 		m.set_shader_parameter("c_canopy", B["canopy"])
 		m.set_shader_parameter("canopy_on", true)
+		m.set_shader_parameter("canopy_mono", bool(B.get("canopy_mono", false)))
 	m.set_shader_parameter("tile", float(B.get("tile", 9.0)))
 	m.set_shader_parameter("top_h", float(B["top_h"]))
 	m.set_shader_parameter("water_h", water_h)
@@ -389,7 +422,8 @@ func _build_water() -> void:
 
 
 func _build_port() -> void:
-	model = (_keep("res://assets/architecture/spaceport.gltf") as PackedScene).instantiate()
+	# 0.2.51: the Azure Concord's ports have their own buildings on the same layout
+	model = (_keep("res://assets/architecture/spaceport_concord.gltf" if port_style == "concord" else "res://assets/architecture/spaceport.gltf") as PackedScene).instantiate()
 	add_child(model)
 	_prepare(model)
 	turntable = _find(model, "TURNTABLE")

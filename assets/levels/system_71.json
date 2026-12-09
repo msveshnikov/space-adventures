@@ -1,0 +1,931 @@
+{
+ "id": 71,
+ "name_en": "Nister",
+ "name_ru": "Нистер",
+ "map_pos": [
+  197.71,
+  58.44
+ ],
+ "star": "red",
+ "economy": "mining",
+ "economy_ru": "добывающая",
+ "security": 1,
+ "security_id": "concord frontier",
+ "security_ru": "Окраина Содружества",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "deep": false,
+ "lighting": {
+  "star": "red",
+  "sky": "sky/sky_aurora.png",
+  "light_color": "#ffb08a",
+  "light_energy": 1.15,
+  "ambient_color": "#2a1818",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 6500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Nister A",
+   "name_ru": "Нистер А",
+   "type": "crystal",
+   "texture": "planets/crystal_1",
+   "hue_shift": -0.023,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 13874,
+   "position": [
+    117026.9,
+    6012.9,
+    -75928.6
+   ],
+   "axial_tilt": -20.4,
+   "rotation_period": 1188,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    -48.0,
+    165.0
+   ],
+   "port_style": "concord"
+  },
+  {
+   "id": 1,
+   "name_en": "Nister B",
+   "name_ru": "Нистер Б",
+   "type": "crystal",
+   "texture": "planets/crystal_1",
+   "hue_shift": 0.01,
+   "clouds": 2,
+   "ring": -1,
+   "radius": 7501,
+   "position": [
+    332229.7,
+    -3666.7,
+    -137566.0
+   ],
+   "axial_tilt": 14.6,
+   "rotation_period": 1744,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -34.0,
+    46.7
+   ],
+   "port_style": "concord"
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Nister A Works",
+   "name_ru": "Завод Нистер А",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 0,
+   "position": [
+    102628.1,
+    1610.1,
+    -86964.1
+   ],
+   "forward": [
+    -0.6461,
+    0.0362,
+    -0.7624
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.07,
+   "hull_tint": "#d8dce4",
+   "livery": "#6a7ad8",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Nister A Hub",
+   "name_ru": "Узел Нистер А",
+   "kind": "spindle",
+   "model": "architecture/station_spindle.gltf",
+   "planet": 0,
+   "position": [
+    98722.6,
+    4135.1,
+    -84818.6
+   ],
+   "forward": [
+    -0.65,
+    -0.0723,
+    -0.7565
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.85,
+   "hull_tint": "#d8dce4",
+   "livery": "#6a7ad8",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Nister B Haven",
+   "name_ru": "Гавань Нистер Б",
+   "kind": "spindle",
+   "model": "architecture/station_spindle.gltf",
+   "planet": 1,
+   "position": [
+    320503.0,
+    -5329.7,
+    -136087.7
+   ],
+   "forward": [
+    -0.3884,
+    -0.1103,
+    -0.9148
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 6.45,
+   "hull_tint": "#e0d8c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    90343.2,
+    1566.7,
+    -101687.0
+   ],
+   "normal": [
+    0.6407,
+    0.0023,
+    0.7678
+   ],
+   "radius": 12845,
+   "thickness": 2516,
+   "count": 347,
+   "seed": 453143156,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    77594.4,
+    1521.6,
+    -116965.7
+   ],
+   "forward": [
+    0.6407,
+    0.0023,
+    0.7678
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    99397.6,
+    1791.1,
+    -90776.1
+   ],
+   "forward": [
+    0.6461,
+    -0.0362,
+    0.7624
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    99397.6,
+    3291.1,
+    -90776.1
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    95472.6,
+    3773.6,
+    -88601.1
+   ],
+   "forward": [
+    0.65,
+    0.0723,
+    0.7565
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    95472.6,
+    5273.6,
+    -88601.1
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    318561.0,
+    -5881.2,
+    -140661.7
+   ],
+   "forward": [
+    0.3884,
+    0.1103,
+    0.9148
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    318561.0,
+    -4381.2,
+    -140661.7
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "position": [
+    77594.4,
+    721.6,
+    -116965.7
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    81538.0,
+    1974.9,
+    -107123.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    89947.4,
+    453.6,
+    -105607.5
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    94457.1,
+    2075.3,
+    -90515.2
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     77594.4,
+     1521.6,
+     -116965.7
+    ],
+    [
+     91447.1,
+     1624.3,
+     -103332.2
+    ],
+    [
+     99397.6,
+     1791.1,
+     -90776.1
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     77594.4,
+     1521.6,
+     -116965.7
+    ],
+    [
+     83646.1,
+     3461.7,
+     -102782.2
+    ],
+    [
+     95472.6,
+     3773.6,
+     -88601.1
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     77594.4,
+     1521.6,
+     -116965.7
+    ],
+    [
+     195341.8,
+     -2759.2,
+     -129899.6
+    ],
+    [
+     318561.0,
+     -5881.2,
+     -140661.7
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     111628.1,
+     1610.1,
+     -86964.1
+    ],
+    [
+     107128.1,
+     2909.1,
+     -79169.9
+    ],
+    [
+     98128.1,
+     311.1,
+     -79169.9
+    ],
+    [
+     93628.1,
+     1610.1,
+     -86964.1
+    ],
+    [
+     98128.1,
+     2909.1,
+     -94758.3
+    ],
+    [
+     107128.1,
+     311.1,
+     -94758.3
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     107722.6,
+     4135.1,
+     -84818.6
+    ],
+    [
+     103222.6,
+     5434.1,
+     -77024.4
+    ],
+    [
+     94222.6,
+     2836.1,
+     -77024.4
+    ],
+    [
+     89722.6,
+     4135.1,
+     -84818.6
+    ],
+    [
+     94222.6,
+     5434.1,
+     -92612.8
+    ],
+    [
+     103222.6,
+     2836.1,
+     -92612.8
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 3816418757,
+ "region": "concord",
+ "market": {
+  "goods": {
+   "iron": {
+    "price": 69,
+    "buy": 71,
+    "sell": 66,
+    "stock": 439,
+    "illegal": false,
+    "phase": 5.239
+   },
+   "copper": {
+    "price": 108,
+    "buy": 112,
+    "sell": 104,
+    "stock": 421,
+    "illegal": false,
+    "phase": 0.65
+   },
+   "titanium": {
+    "price": 267,
+    "buy": 278,
+    "sell": 256,
+    "stock": 406,
+    "illegal": false,
+    "phase": 2.666
+   },
+   "uranium": {
+    "price": 575,
+    "buy": 598,
+    "sell": 552,
+    "stock": 339,
+    "illegal": false,
+    "phase": 0.197
+   },
+   "rare_metals": {
+    "price": 1108,
+    "buy": 1152,
+    "sell": 1064,
+    "stock": 257,
+    "illegal": false,
+    "phase": 5.422
+   },
+   "machinery": {
+    "price": 966,
+    "buy": 1005,
+    "sell": 928,
+    "stock": 29,
+    "illegal": false,
+    "phase": 2.758
+   },
+   "electronics": {
+    "price": 1427,
+    "buy": 1484,
+    "sell": 1370,
+    "stock": 15,
+    "illegal": false,
+    "phase": 3.333
+   },
+   "medicine": {
+    "price": 1110,
+    "buy": 1154,
+    "sell": 1066,
+    "stock": 22,
+    "illegal": false,
+    "phase": 0.558
+   },
+   "weapons": {
+    "price": 1696,
+    "buy": 1764,
+    "sell": 1629,
+    "stock": 31,
+    "illegal": false,
+    "phase": 2.179
+   }
+  },
+  "fuel_cr_per_ly": 30,
+  "black_market": false
+ },
+ "population": {
+  "traffic": [
+   {
+    "id": "trader_0",
+    "ship": "trader",
+    "lane": "trade_lane_2",
+    "station": 2,
+    "start_t": 0.326,
+    "speed": 107,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#d9d6cf"
+   },
+   {
+    "id": "trader_1",
+    "ship": "trader",
+    "lane": "trade_lane_1",
+    "station": 1,
+    "start_t": 0.215,
+    "speed": 107,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#2fb0a8"
+   },
+   {
+    "id": "trader_2",
+    "ship": "trader",
+    "lane": "trade_lane_1",
+    "station": 1,
+    "start_t": 0.285,
+    "speed": 106,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#c2452d"
+   },
+   {
+    "id": "trader_3",
+    "ship": "trader",
+    "lane": "trade_lane_0",
+    "station": 0,
+    "start_t": 0.45,
+    "speed": 103,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#d9d6cf"
+   }
+  ],
+  "police": [
+   {
+    "id": "police_patrol_route_0_0",
+    "ship": "police",
+    "route": "patrol_route_0",
+    "start_t": 0.0,
+    "group": 1
+   },
+   {
+    "id": "police_patrol_route_1_0",
+    "ship": "police",
+    "route": "patrol_route_1",
+    "start_t": 0.0,
+    "group": 1
+   }
+  ],
+  "pirates": {
+   "level": 0.6,
+   "on_arrival_chance": 0.35,
+   "per_minute_chance": 0.12,
+   "in_belt_bonus": 0.15,
+   "max_groups": 2,
+   "cooldown_s": 150,
+   "spawn_markers": [
+    "pirate_ambush_0",
+    "pirate_ambush_1",
+    "pirate_ambush_2"
+   ],
+   "spawn_distance_km": [
+    6,
+    12
+   ],
+   "groups": [
+    {
+     "id": "hulk_solo",
+     "ships": [
+      "pirate_hulk"
+     ],
+     "weight": 5
+    },
+    {
+     "id": "hulk_pair",
+     "ships": [
+      "pirate_hulk",
+      "pirate_hulk"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "raider_pair",
+     "ships": [
+      "pirate_raider",
+      "pirate_raider"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "raider_hulk",
+     "ships": [
+      "pirate_raider",
+      "pirate_hulk"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "interceptor",
+     "ships": [
+      "pirate_interceptor"
+     ],
+     "weight": 0.6
+    }
+   ],
+   "bounty_mult": 1.2,
+   "ace_chance": 0.08,
+   "police_response_s": 70
+  },
+  "set_dressing": [
+   {
+    "model": "props/wreck_panel.gltf",
+    "position": [
+     81381.3,
+     2027.0,
+     -107302.0
+    ],
+    "rotation_deg": [
+     102,
+     226,
+     310
+    ],
+    "spin_deg_s": 1.41
+   },
+   {
+    "model": "props/wreck_truss.gltf",
+    "position": [
+     81216.9,
+     2024.7,
+     -107381.6
+    ],
+    "rotation_deg": [
+     104,
+     295,
+     196
+    ],
+    "spin_deg_s": 2.27
+   },
+   {
+    "model": "props/wreck_truss.gltf",
+    "position": [
+     89158.6,
+     450.7,
+     -105398.9
+    ],
+    "rotation_deg": [
+     49,
+     327,
+     104
+    ],
+    "spin_deg_s": 0.54
+   },
+   {
+    "model": "props/wreck_wing.gltf",
+    "position": [
+     90300.7,
+     306.8,
+     -105421.9
+    ],
+    "rotation_deg": [
+     76,
+     88,
+     283
+    ],
+    "spin_deg_s": -0.4
+   },
+   {
+    "model": "props/wreck_wing.gltf",
+    "position": [
+     90079.1,
+     341.2,
+     -105982.6
+    ],
+    "rotation_deg": [
+     314,
+     314,
+     83
+    ],
+    "spin_deg_s": 1.09
+   },
+   {
+    "model": "props/wreck_engine.gltf",
+    "position": [
+     94394.5,
+     1919.3,
+     -90923.3
+    ],
+    "rotation_deg": [
+     14,
+     294,
+     311
+    ],
+    "spin_deg_s": -2.97
+   },
+   {
+    "model": "props/wreck_panel.gltf",
+    "position": [
+     94298.3,
+     1986.1,
+     -91043.5
+    ],
+    "rotation_deg": [
+     75,
+     347,
+     258
+    ],
+    "spin_deg_s": -1.07
+   },
+   {
+    "model": "props/wreck_truss.gltf",
+    "position": [
+     94228.0,
+     2171.8,
+     -90362.6
+    ],
+    "rotation_deg": [
+     7,
+     328,
+     142
+    ],
+    "spin_deg_s": -0.6
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     99397.6,
+     3291.1,
+     -90776.1
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     95472.6,
+     5273.6,
+     -88601.1
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     318561.0,
+     -4381.2,
+     -140661.7
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     77594.4,
+     721.6,
+     -116965.7
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/jump_buoy.gltf",
+    "position": [
+     78194.4,
+     1671.6,
+     -116965.7
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 10
+   },
+   {
+    "model": "props/jump_buoy.gltf",
+    "position": [
+     76994.4,
+     1371.6,
+     -116965.7
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": -10
+   }
+  ],
+  "fx": [
+   {
+    "kind": "station_traffic_lights",
+    "station": 0
+   },
+   {
+    "kind": "flare_flame",
+    "station": 0,
+    "node": "flare_flame"
+   },
+   {
+    "kind": "station_traffic_lights",
+    "station": 1
+   },
+   {
+    "kind": "station_traffic_lights",
+    "station": 2
+   },
+   {
+    "kind": "belt_dust",
+    "field": 0,
+    "chips_multimesh": 1500,
+    "dust_particles": true
+   },
+   {
+    "kind": "space_dust",
+    "density": 1.0
+   }
+  ]
+ }
+}

@@ -279,6 +279,42 @@ func _pad_accept(jump_now: bool) -> void:
 	_fill_info()
 
 
+## 0.2.51: the regions' names, big and faint under the stars: the old worlds round Helios, the Azure Concord far to
+## the east and the Wild Heart between them.
+const REGIONS := {"home": ["СТАРЫЕ МИРЫ", "THE OLD WORLDS", Color(0.55, 0.75, 1.0)],
+	"concord": ["ЛАЗУРНОЕ СОДРУЖЕСТВО", "THE AZURE CONCORD", Color(0.3, 0.95, 0.85)],
+	"wilds": ["ДИКИЙ ПЕРЕШЕЕК", "THE WILD BRIDGE", Color(1.0, 0.45, 0.35)]}
+var _region_at := {}
+
+
+func _draw_regions(fs: int) -> void:
+	if _region_at.is_empty():
+		var sums := {}
+		for s in Game.galaxy["systems"]:
+			var r := str(s.get("region", "home"))
+			var mp: Array = s["map_pos"]
+			if not sums.has(r):
+				sums[r] = [Vector2.ZERO, 0, INF]
+			sums[r][0] += Vector2(float(mp[0]), float(mp[1]))
+			sums[r][1] += 1
+			sums[r][2] = minf(sums[r][2], float(mp[1]))
+		for r in sums:
+			var c: Vector2 = sums[r][0] / float(sums[r][1])
+			# above the region's top row of stars (the bridge's label in its middle)
+			_region_at[r] = Vector2(c.x, c.y if r == "wilds" else float(sums[r][2]) - 6.0)
+	if _region_at.size() < 2:
+		return   # one region only: nothing to tell apart
+	var ru := Game.lang() == "ru"
+	var size := int(clampf(_scale * 2.6, float(fs), float(fs) * 2.6))
+	for r in _region_at:
+		if not REGIONS.has(r):
+			continue
+		var t: String = REGIONS[r][0 if ru else 1]
+		var at := _p({"map_pos": [_region_at[r].x, _region_at[r].y]})
+		var w := UiKit.bold().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		canvas.draw_string(UiKit.bold(), at - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(REGIONS[r][2], 0.22))
+
+
 func _bounds() -> Rect2:
 	var r := Rect2()
 	var first := true
@@ -311,7 +347,7 @@ func _p(s: Dictionary) -> Vector2:
 func _zoom_by(f: float, at: Vector2) -> void:
 	_layout()
 	var before := _center + (at - canvas.size * 0.5) / _scale
-	_zoom = clampf(_zoom * f, 1.0, 8.0)
+	_zoom = clampf(_zoom * f, 1.0, 14.0)   # 0.2.51: the galaxy is twice as wide
 	_layout()
 	_center = before - (at - canvas.size * 0.5) / _scale
 	canvas.queue_redraw()
@@ -436,6 +472,7 @@ func _draw_map() -> void:
 	for s in Game.galaxy["systems"]:
 		if view.has_point(_p(s)):
 			vis.append(s)
+	_draw_regions(fs)
 	for s in vis:
 		var stc: Color = STAR_COL.get(str(s["star"]), Color.WHITE)
 		canvas.draw_texture_rect(glow, Rect2(_p(s) - Vector2(22, 22), Vector2(44, 44)), false, Color(stc, 0.85))
@@ -503,6 +540,25 @@ func _draw_map() -> void:
 	var below: Array = []
 	for pl in plates:
 		(on_top if int(pl[0]) == cur or int(pl[0]) == selected else below).append(pl)
+	# 0.2.51: with 100 systems a zoomed-out map would be a mess of names: a plate that would cover one already placed
+	# is left out (the current and selected ones go first, then the visited ones); zooming in brings them all back
+	var taken: Array = []
+	below.sort_custom(func(a, b): return bool(a[3]) and not bool(b[3]))
+	for group in [on_top, below]:
+		var keep: Array = []
+		for pl in group:
+			var tw := UiKit.bold().get_string_size(pl[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var rc := Rect2(pl[2] + Vector2(14, 8), Vector2(tw + 16, fs + 8))
+			var clash := false
+			if group == below:
+				for t in taken:
+					if (t as Rect2).grow(3.0).intersects(rc):
+						clash = true
+						break
+			if not clash:
+				taken.append(rc)
+				keep.append(pl)
+		group.assign(keep)
 	for group in [below, on_top]:
 		var rects: Array = []
 		for pl in group:
@@ -593,6 +649,11 @@ func _fill_info() -> void:
 	info.add_child(_sep())
 	var d := Game.distance_ly(cur, selected)
 	var sec: String = ["Центр (мирно)", "Окраина", "Дикий космос"][int(s["security"])] if ru else ["Core (safe)", "Frontier", "Wild space"][int(s["security"])]
+	match str(s.get("region", "home")):   # 0.2.51: the second civilisation and the wild bridge to it
+		"concord":
+			sec = (["Содружество (мирно)", "Окраина Содружества", "Дикий рубеж"] if ru else ["Concord (safe)", "Concord frontier", "Concord rim (wild)"])[int(s["security"])]
+		"wilds":
+			sec = "Дикий перешеек" if ru else "Wild bridge"
 	for line in [["shield", Game.t("security"), sec, SEC_COL[int(s["security"])]],
 		["route", Game.t("distance"), ("%.1f %s" % [d, Game.t("ly")]) if selected != cur else ("вы здесь" if ru else "you are here"), UiKit.GREEN if d <= Game.stat("jump") else UiKit.RED],
 		["planet", "Планет / станций" if ru else "Planets / stations", "%d / %d" % [int(s["planets"]), int(s["stations"])], UiKit.TEXT]]:

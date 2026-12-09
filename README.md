@@ -34,10 +34,13 @@
   screens showing your ship, the radar and the speed gauge. Brackets and a heading ruler sit on the glass.
   The cockpit shakes under fire, and the alarm lamps flash in combat. Press V (or VIEW on a phone) for an outside
   view from behind the ship.
-- **50 star systems.** Each one is generated from a seed: yellow, red, blue and white stars, earth-like, desert, ice,
+- **100 star systems.** Each one is generated from a seed: yellow, red, blue and white stars, earth-like, desert, ice,
   volcanic, ocean, toxic and gas-giant planets with clouds, atmospheres and rings, asteroid belts, ring and mining
-  stations. 9 core systems are policed and peaceful, 20 frontier systems are patrolled more thinly, and 21 wild
-  systems are lawless. Helios and Kordit are the hand-tuned starting systems.
+  stations. In the old worlds 9 core systems are policed and peaceful, 20 frontier systems are patrolled more thinly,
+  and 21 wild systems are lawless. Helios and Kordit are the hand-tuned starting systems. Far to the east lies a
+  second civilisation, the **Azure Concord** (35 systems round its capital Aurora): crystal worlds, magenta jungles,
+  violet and teal gas giants, aurora skies, spindle stations and pearl-domed spaceports. Two chains of wild systems
+  (the Wild Bridge) and the lawless Wild Heart between them lead there.
 - **Trading.** Nine goods, each with prices set by the system's economy. Prices drift, react to your trades and
   slowly recover. A hold you bought empty refills to the normal stock in about 50 minutes (stock is kept on your
   device; prices are shared with everyone). The best runs are listed in [economy.md](economy.md).
@@ -252,10 +255,12 @@ Order: textures → planets/sky → stations → props → style check. Blender 
 
 ```
 python blender/scripts/make_textures.py            # hull plating, stripes, windows, solar panels, rock, sun sprites (~15 s)
-python blender/scripts/make_planets.py             # 8 types x 2 variants, 4 cloud maps, 2 rings (~4 min, 6 processes)
+python blender/scripts/make_planets.py             # 12 types x 2 variants (0.2.51: + crystal, jungle, gas_violet, gas_teal), 4 cloud maps, 2 rings (~6 min; --jobs 3 if memory is short)
 python blender/scripts/preview_planets.py          # renders/previews/planets_sheet.jpg
-python blender/scripts/make_sky.py                 # 4 sky panoramas 4096x2048 (~1 min)
-blender -b --factory-startup -P blender/scripts/build_stations.py -- [--only ring,mining] [--no-render]
+python blender/scripts/make_sky.py                 # 6 sky panoramas 4096x2048 (0.2.51: + aurora, emerald for the Concord and the wilds; ~1 min)
+blender -b --factory-startup -P blender/scripts/build_stations.py -- [--only ring,mining,spindle] [--no-render]   # spindle = the Concord's station (0.2.51)
+blender -b --factory-startup -P blender/scripts/build_spaceport.py -- [--style concord]   # spaceport.gltf, or spaceport_concord.gltf (pearl hangar, glass domes)
+blender -b --factory-startup -P blender/scripts/build_planet_props.py   # trees, rocks; 0.2.51: crystal spires, fungus towers, alien trees, ferns
 blender -b --factory-startup -P blender/scripts/build_props.py -- [--only asteroids,chips,wrecks,small,base] [--no-render]   # base = pirate citadel and turret
 blender -b --factory-startup -P blender/scripts/style_check.py   # renders/style_check_*.png (needs stations.blend and props.blend)
 ```
@@ -275,7 +280,11 @@ python blender/scripts/ship_sheets.py                   # ship_<id>_sheet.jpg (4
 Galaxy and systems (task3):
 
 ```
-python blender/scripts/galaxy_gen.py [--seed 1977] [--count 50]   # assets/levels/galaxy.json + system_<id>.json (first 20 never change)
+python blender/scripts/galaxy_gen.py [--seed 1977] [--count 100]  # assets/levels/galaxy.json + system_<id>.json (systems 0-49 never change;
+                                                                    # 50-99: the Azure Concord round Aurora, the Wild Bridge and Wild Heart)
+python blender/scripts/place_spaceports.py                          # moves each spaceport onto dry land (needs the planet maps)
+python blender/scripts/economy_gen.py && python blender/scripts/populate.py   # then the economy and traffic as before
+server: bash server/deploy.sh                                       # the relay keeps its own copy of galaxy.json
 python blender/scripts/galaxy_map.py                               # renders/galaxy_map.png (layout for the map screen)
 blender -b --factory-startup -P blender/scripts/build_system.py -- --id 0 --id 1   # renders/system_<id>_*.png
 ```
@@ -378,6 +387,14 @@ pilot's own view (a deliberate stick cuts it short). The hyperjump draws the vie
 on the snap into a two-layer tunnel (blue and violet streaks turning opposite ways), and on arrival a fresh tunnel
 slows to nothing round the new sky while the view eases back. A planet now "holds back the cruise drive" (not "the
 jump"), and the phone's flight buttons ignore taps while the game is paused under the galaxy map or the pause menu.
+Fifty more systems (0.2.51): `galaxy_gen.py --count 100` grows systems 50-99 with their own random stream, so 0-49 stay
+byte-identical. The Azure Concord round Aurora (sid 50) has its own core / frontier / rim, its ring stations are mostly
+spindles (`build_stations.py --only spindle`), its ports use `spaceport_concord.gltf` (`build_spaceport.py --style
+concord`, same DOCK / TURNTABLE / APPR nodes), and its planets bring three new surface biomes: crystal (crystal spires
+for trees), jungle (a magenta canopy through `canopy_mono` in terrain.gdshader) and toxic (acid pools, kind 3 in
+surface_water.gdshader, fungus towers). The Wild Heart (95-99) and the Concord rim hold four more pirate citadels. The
+galaxy map writes each region's name faintly under its stars and zooms to x14. Uranium rocks are dark green now, and
+the player's own missile launch has its own loud sound (`missile_launch`) and a jolt.
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

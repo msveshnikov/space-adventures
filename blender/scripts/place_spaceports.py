@@ -41,6 +41,9 @@ def pixel(img, lat, lon):
 
 
 def dry(kind, alb, dat):
+    if kind in ("crystal", "jungle"):
+        # 0.2.51: land (sea 0.22, crystal fields ~0.4), not the white polar caps
+        return dat[1] > 0.6 and alb.mean() < 0.85
     if kind in ("terran", "ocean"):
         # roughness: sea 0.2-0.25, land 0.9; and not white (snow, ice sea)
         return dat[1] > 0.6 and alb.mean() < 0.78

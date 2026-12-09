@@ -41,6 +41,7 @@ static func station_entry(p: Dictionary, idx: int) -> Dictionary:
 	var n := world_up(p)
 	var pos := Vector3(pp[0], pp[1], pp[2]) + n * float(p["radius"])
 	return {"id": idx, "kind": "spaceport", "planet": int(p["id"]), "biome": str(p["type"]),
+		"style": str(p.get("port_style", "standard")),
 		"atmosphere": bool(p.get("atmosphere", true)),
 		"name_en": "%s Spaceport" % str(p["name_en"]), "name_ru": "Космопорт %s" % str(p["name_ru"]),
 		"position": [pos.x, pos.y, pos.z], "forward": [n.x, n.y, n.z], "up": [0, 1, 0],

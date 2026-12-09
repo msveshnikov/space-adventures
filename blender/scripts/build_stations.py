@@ -1,6 +1,8 @@
 """Task 1: space stations with docking slots.
 
-Run: blender -b --factory-startup -P blender/scripts/build_stations.py -- [--only ring,mining] [--no-render]
+Run: blender -b --factory-startup -P blender/scripts/build_stations.py -- [--only ring,mining,spindle] [--no-render]
+0.2.51: spindle = the Azure Concord's station (concept/concord/concord_station.png): a long needle spine with three
+habitat discs threaded on it, a bulbous docking head with the slot at the front, radiator fins and a mast at the back.
 Out: assets/architecture/station_<kind>.gltf (LOD0/1/2 meshes, -colonly boxes, DOCK_/LIGHT_/BEACON_ nodes),
      blender/stations.blend, renders/previews/station_*.png
 
@@ -372,12 +374,131 @@ def mining_collision(coll):
     return cols
 
 
+# ------------------------------------------------------------------ 0.2.51: spindle station (the Azure Concord)
+SP_HEAD_R, SP_HEAD_LEN = 105.0, 250.0
+SP_DISCS = ((-330.0, 300.0), (-640.0, 265.0), (-930.0, 225.0))   # (y, rim radius)
+SP_BACK = -1260.0
+
+
+def build_spindle(d, coll):
+    rng = G.rnd(51)
+    geo, glows = [], []
+    if "dome_glass" not in G.MATS:
+        G.mat("dome_glass", "#a8dcea", rough=0.08, metal=0.3, emit="#ffe0b0", emit_strength=0.35)
+    nh = [10, 16, 32][d]
+    front_y = SP_HEAD_LEN / 2
+    # docking head: a drum with a rounded back cap and a livery collar; the slot cut through its front
+    head = S.ycyl("head", SP_HEAD_R, SP_HEAD_LEN, (0, 0, 0), "hull", n=nh, coll=coll)
+    S.boolean_diff(head, slot_cutter(front_y))
+    geo.append(head)
+    geo.append(S.ycyl("head_back", SP_HEAD_R, 90, (0, -front_y - 45, 0), "hull", n=nh, r2=34, coll=coll))
+    for k, (y, h, dr, m) in enumerate(((front_y - 14, 20, 7, "livery"), (front_y - 120, 10, 4, "hull_dark"))):
+        r_ = S.ycyl(f"head_rim{k}", SP_HEAD_R + dr, h, (0, y, 0), m, n=nh, coll=coll)
+        S.boolean_diff(r_, slot_cutter(front_y))
+        geo.append(r_)
+    fg, fgl = slot_frame(front_y, coll, d)
+    geo += fg
+    glows += fgl
+    tg, tgl, pad = tunnel_details(front_y, coll, d)
+    geo += tg
+    glows += tgl
+    if d >= 1:
+        for i in range(16):
+            a = 2 * math.pi * i / 16
+            glows.append(S.ybox(f"head_light{i}", (5, 2, 5), ((SP_HEAD_R - 5) * math.cos(a), front_y + 3.5,
+                                                               (SP_HEAD_R - 5) * math.sin(a)),
+                                "EMIT_cyan" if i % 2 else "EMIT_white", coll=coll))
+        # teal window band round the head
+        glows.append(S.ycyl("head_band", SP_HEAD_R + 0.8, 10, (0, front_y - 60, 0), "windows", n=nh, coll=coll))
+    # the spine: a needle from the head to the back, livery collars at the discs
+    sp0 = -front_y - 80
+    geo.append(S.ycyl("spine", 24, sp0 - SP_BACK, (0, (sp0 + SP_BACK) / 2, 0), "hull_dark", n=[8, 12, 20][d], coll=coll))
+    if d >= 2:
+        for side in (-1, 1):
+            geo += S.truss(f"spine_truss{side}", (side * 34, sp0, 0), (side * 34, SP_BACK + 60, 0), 8, "metal_dark", coll, step=40)
+    # habitat discs: a rim (window band outside), a thin web plate and four spokes, greenhouse domes on the front face
+    for i, (y, R_) in enumerate(SP_DISCS):
+        rw, rh = 56.0, 54.0
+        rim = ring_mesh(f"disc_rim{i}", R_, rw, rh, [24, 48, 96][d], coll)
+        rim.location = (0, y, 0)
+        geo.append(rim)
+        geo.append(S.ycyl(f"disc_web{i}", R_ - rh / 2, 14, (0, y, 0), "hull_dark", n=[16, 32, 48][d], coll=coll))
+        geo.append(S.ycyl(f"disc_hub{i}", 46, 70, (0, y, 0), "hull", n=nh, coll=coll))
+        geo.append(S.ycyl(f"disc_collar{i}", 50, 16, (0, y + 28, 0), "livery", n=nh, coll=coll))
+        for k in range(4):
+            a = math.radians(45 + 90 * k + 15 * i)
+            c, s_ = math.cos(a), math.sin(a)
+            geo.append(S.beam(f"disc_spoke{i}_{k}", (46 * c, y, 46 * s_), ((R_ - rh / 2) * c, y, (R_ - rh / 2) * s_), 26,
+                              "hull", coll))
+            if d >= 1:
+                geo.append(S.beam(f"disc_spokel{i}_{k}", ((R_ - rh / 2 - 40) * c, y, (R_ - rh / 2 - 40) * s_),
+                                  ((R_ - rh / 2 - 8) * c, y, (R_ - rh / 2 - 8) * s_), 32, "livery", coll))
+        if d >= 1:
+            nd = [0, 6, 10][d]
+            for k in range(nd):
+                a = 2 * math.pi * (k + 0.5) / nd
+                rr = R_ + rng.uniform(-10, 10)
+                glows.append(G.sphere(f"dome{i}_{k}", rng.uniform(8, 12), (rr * math.cos(a), y + rw / 2, rr * math.sin(a)),
+                                      "dome_glass", seg=[8, 12, 16][d], rings=[5, 7, 9][d], coll=coll,
+                                      scale=(1, 0.55, 1)))
+            for k in range(8):
+                a = 2 * math.pi * k / 8
+                glows.append(G.sphere(f"disc_nav{i}_{k}", 3, ((R_ + rh / 2 + 3) * math.cos(a), y, (R_ + rh / 2 + 3) * math.sin(a)),
+                                      "EMITANIM_beacon_white" if k % 2 else "EMITANIM_beacon_red", seg=8, rings=6, coll=coll))
+    # back: radiator fins, a tank cluster and the mast with its beacon
+    for k in range(4):
+        a = math.radians(90 * k)
+        c, s_ = math.cos(a), math.sin(a)
+        geo.append(S.ybox(f"fin{k}", (150, 260, 3), (110 * c, SP_BACK + 170, 110 * s_), "solar" if d >= 1 else "hull",
+                          coll=coll, rot=(0, -a, 0)))
+    for k in range(3 if d >= 1 else 1):
+        a = 2 * math.pi * k / 3
+        geo.append(G.sphere(f"sp_tank{k}", 34, (52 * math.cos(a) if d >= 1 else 0, SP_BACK + 50, 52 * math.sin(a) if d >= 1 else 0),
+                            "hull", seg=[10, 14, 20][d], rings=[6, 9, 12][d], coll=coll))
+    geo.append(S.ycyl("sp_mast", 3, 200, (0, SP_BACK - 100, 0), "metal_bright", n=8, coll=coll))
+    if d >= 1:
+        glows.append(G.sphere("BEACON_sp_glow", 3.5, (0, SP_BACK - 204, 0), "EMITANIM_beacon_red", seg=8, rings=6, coll=coll))
+    # greebles on the head skin and the disc hubs
+    if d >= 1:
+        pts = []
+        for k in range([0, 60, 220][d]):
+            a = rng.random() * 2 * math.pi
+            yy = -front_y + 20 + rng.random() * (SP_HEAD_LEN - 60)
+            n = Vector((math.cos(a), 0, math.sin(a)))
+            pts.append((n * SP_HEAD_R * 0.985 + Vector((0, yy, 0)), n))
+        geo += S.greebles("gr", pts, rng, ["hull", "hull_dark", "metal_dark", "livery"], (4, 12), coll)
+    return geo, glows, front_y, pad
+
+
+def spindle_collision(coll):
+    fy = SP_HEAD_LEN / 2
+    D = 2 * SP_HEAD_R
+    side_w = (D - SLOT_W) / 2
+    tb = (D - SLOT_H) / 2
+    cols = [ccol("head_top", (D, SP_HEAD_LEN, tb), (0, 0, SLOT_H / 2 + tb / 2), coll),
+            ccol("head_bot", (D, SP_HEAD_LEN, tb), (0, 0, -SLOT_H / 2 - tb / 2), coll),
+            ccol("head_l", (side_w, SP_HEAD_LEN, SLOT_H), (-SLOT_W / 2 - side_w / 2, 0, 0), coll),
+            ccol("head_r", (side_w, SP_HEAD_LEN, SLOT_H), (SLOT_W / 2 + side_w / 2, 0, 0), coll),
+            ccol("head_plug", (SLOT_W, SP_HEAD_LEN - SLOT_D, SLOT_H), (0, fy - SLOT_D - (SP_HEAD_LEN - SLOT_D) / 2, 0), coll),
+            ccol("head_back", (D, 90, D), (0, -fy - 45, 0), coll),
+            ccol("spine", (60, -fy - 80 - SP_BACK, 60), (0, (-fy - 80 + SP_BACK) / 2, 0), coll),
+            ccol("back", (260, 300, 260), (0, SP_BACK + 150, 0), coll)]
+    for i, (y, R_) in enumerate(SP_DISCS):
+        n = 20
+        for k in range(n):
+            a = 2 * math.pi * (k + 0.5) / n
+            cols.append(ccol(f"disc{i}_{k}", (2 * R_ * math.tan(math.pi / n) + 6, 70, 66),
+                             (R_ * math.cos(a), y, R_ * math.sin(a)), coll, rot=(0, -a - math.pi / 2, 0)))
+        cols.append(ccol(f"web{i}", ((R_ - 27) * 1.4, 16, (R_ - 27) * 1.4), (0, y, 0), coll))
+    return cols
+
+
 # ------------------------------------------------------------------ assemble + export
 def assemble(kind):
     coll = G.collection(f"station_{kind}")
     root = bpy.data.objects.new(f"station_{kind}", None)
     coll.objects.link(root)
-    builder = build_ring if kind == "ring" else build_mining
+    builder = {"ring": build_ring, "mining": build_mining, "spindle": build_spindle}[kind]
     stats = {}
     for d, lod in ((2, "LOD0"), (1, "LOD1"), (0, "LOD2")):
         geo, glows, front_y, pad = builder(d, coll)
@@ -385,7 +506,7 @@ def assemble(kind):
         stats[lod] = S.tri_count(mesh)
         if d != 2:
             mesh.hide_render = True
-    cols = ring_collision(coll) if kind == "ring" else mining_collision(coll)
+    cols = {"ring": ring_collision, "mining": mining_collision, "spindle": spindle_collision}[kind](coll)
     for c in cols:
         c.parent = root
     slot = G.empty("DOCK_slot", (0, front_y, 0), coll=coll, size=20, parent=root)
@@ -412,8 +533,11 @@ def preview(root, kind):
         sc.eevee.taa_render_samples = 24
     except Exception:
         pass
-    S.space_world("yellow" if kind == "ring" else "red", 0.5)
-    S.star_light_dir((0.55, -1.0, -0.45), energy=5.0, color="#fff0d8" if kind == "ring" else "#ffc09a")
+    S.space_world("red" if kind == "mining" else "yellow", 0.5)
+    S.star_light_dir((0.55, -1.0, -0.45), energy=5.0, color="#ffc09a" if kind == "mining" else "#fff0d8")
+    if kind == "spindle":
+        S.set_tint("hull", "#f2f4f2")
+        S.set_tint("livery", "#1fb8a8")
     lod0 = bpy.data.objects[f"station_{kind}_LOD0"]
     shots = {"hero": (150, 18, 1.0), "back": (-35, 18, 1.0), "front": (180, 8, 0.85), "slot": (178, 3, 0.25)}
     out = []
@@ -427,6 +551,9 @@ def preview(root, kind):
         p = os.path.join(G.RENDERS, "previews", f"station_{kind}_{nm}.png")
         R.render(p)
         out.append(p)
+    if kind == "spindle":
+        S.set_tint("hull", "#ffffff")
+        S.set_tint("livery", "#e8762a")
     if kind == "ring":
         for nm, hull, liv in (("confed", "#c9d4e6", "#2f6fd0"), ("frontier", "#c8b69a", "#8a5a2b")):
             S.set_tint("hull", hull)

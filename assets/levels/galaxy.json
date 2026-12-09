@@ -33,6 +33,7 @@
    "stations": 3,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_0.json"
   },
   {
@@ -52,6 +53,7 @@
    "stations": 3,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_1.json"
   },
   {
@@ -71,6 +73,7 @@
    "stations": 4,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_2.json"
   },
   {
@@ -90,6 +93,7 @@
    "stations": 3,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_3.json"
   },
   {
@@ -109,6 +113,7 @@
    "stations": 4,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_4.json"
   },
   {
@@ -128,6 +133,7 @@
    "stations": 2,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_5.json"
   },
   {
@@ -147,6 +153,7 @@
    "stations": 4,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_6.json"
   },
   {
@@ -166,6 +173,7 @@
    "stations": 3,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_7.json"
   },
   {
@@ -185,6 +193,7 @@
    "stations": 4,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_8.json"
   },
   {
@@ -204,6 +213,7 @@
    "stations": 1,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_9.json"
   },
   {
@@ -223,6 +233,7 @@
    "stations": 5,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_10.json"
   },
   {
@@ -242,6 +253,7 @@
    "stations": 2,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_11.json"
   },
   {
@@ -261,6 +273,7 @@
    "stations": 4,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_12.json"
   },
   {
@@ -280,6 +293,7 @@
    "stations": 5,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_13.json"
   },
   {
@@ -299,6 +313,7 @@
    "stations": 3,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_14.json"
   },
   {
@@ -318,6 +333,7 @@
    "stations": 1,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_15.json"
   },
   {
@@ -337,6 +353,7 @@
    "stations": 1,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_16.json"
   },
   {
@@ -356,6 +373,7 @@
    "stations": 4,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_17.json"
   },
   {
@@ -375,6 +393,7 @@
    "stations": 4,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_18.json"
   },
   {
@@ -394,6 +413,7 @@
    "stations": 1,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_19.json"
   },
   {
@@ -413,6 +433,7 @@
    "stations": 1,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_20.json"
   },
   {
@@ -432,6 +453,7 @@
    "stations": 2,
    "belt": false,
    "deep": true,
+   "region": "home",
    "file": "system_21.json"
   },
   {
@@ -451,6 +473,7 @@
    "stations": 2,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_22.json"
   },
   {
@@ -470,6 +493,7 @@
    "stations": 2,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_23.json"
   },
   {
@@ -489,6 +513,7 @@
    "stations": 3,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_24.json"
   },
   {
@@ -508,6 +533,7 @@
    "stations": 3,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_25.json"
   },
   {
@@ -527,6 +553,7 @@
    "stations": 1,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_26.json"
   },
   {
@@ -546,6 +573,7 @@
    "stations": 3,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_27.json"
   },
   {
@@ -565,6 +593,7 @@
    "stations": 4,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_28.json"
   },
   {
@@ -584,6 +613,7 @@
    "stations": 3,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_29.json"
   },
   {
@@ -603,6 +633,7 @@
    "stations": 1,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_30.json"
   },
   {
@@ -622,6 +653,7 @@
    "stations": 5,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_31.json"
   },
   {
@@ -641,6 +673,7 @@
    "stations": 2,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_32.json"
   },
   {
@@ -660,6 +693,7 @@
    "stations": 2,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_33.json"
   },
   {
@@ -679,6 +713,7 @@
    "stations": 2,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_34.json"
   },
   {
@@ -698,6 +733,7 @@
    "stations": 4,
    "belt": false,
    "deep": true,
+   "region": "home",
    "file": "system_35.json"
   },
   {
@@ -717,6 +753,7 @@
    "stations": 3,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_36.json"
   },
   {
@@ -736,6 +773,7 @@
    "stations": 1,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_37.json"
   },
   {
@@ -755,6 +793,7 @@
    "stations": 4,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_38.json"
   },
   {
@@ -774,6 +813,7 @@
    "stations": 2,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_39.json"
   },
   {
@@ -793,6 +833,7 @@
    "stations": 4,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_40.json"
   },
   {
@@ -812,6 +853,7 @@
    "stations": 1,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_41.json"
   },
   {
@@ -831,6 +873,7 @@
    "stations": 1,
    "belt": false,
    "deep": true,
+   "region": "home",
    "file": "system_42.json"
   },
   {
@@ -850,6 +893,7 @@
    "stations": 2,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_43.json"
   },
   {
@@ -869,6 +913,7 @@
    "stations": 1,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_44.json"
   },
   {
@@ -888,6 +933,7 @@
    "stations": 4,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_45.json"
   },
   {
@@ -907,6 +953,7 @@
    "stations": 3,
    "belt": true,
    "deep": true,
+   "region": "home",
    "file": "system_46.json"
   },
   {
@@ -926,6 +973,7 @@
    "stations": 3,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_47.json"
   },
   {
@@ -945,6 +993,7 @@
    "stations": 2,
    "belt": false,
    "deep": false,
+   "region": "home",
    "file": "system_48.json"
   },
   {
@@ -964,7 +1013,1008 @@
    "stations": 3,
    "belt": true,
    "deep": false,
+   "region": "home",
    "file": "system_49.json"
+  },
+  {
+   "id": 50,
+   "name_en": "Aurora",
+   "name_ru": "Аврора",
+   "map_pos": [
+    182.0,
+    40.0
+   ],
+   "star": "white",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 3,
+   "stations": 3,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_50.json"
+  },
+  {
+   "id": 51,
+   "name_en": "Delne Alta",
+   "name_ru": "Делне Альта",
+   "map_pos": [
+    176.62,
+    45.41
+   ],
+   "star": "yellow",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 3,
+   "stations": 3,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_51.json"
+  },
+  {
+   "id": 52,
+   "name_en": "Uzel Alta",
+   "name_ru": "Узел Альта",
+   "map_pos": [
+    169.07,
+    47.09
+   ],
+   "star": "red",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 2,
+   "stations": 3,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_52.json"
+  },
+  {
+   "id": 53,
+   "name_en": "Iongo",
+   "name_ru": "Ионго",
+   "map_pos": [
+    169.5,
+    39.52
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 3,
+   "stations": 3,
+   "belt": true,
+   "deep": false,
+   "region": "concord",
+   "file": "system_53.json"
+  },
+  {
+   "id": 54,
+   "name_en": "Vegalu",
+   "name_ru": "Вегалу",
+   "map_pos": [
+    181.71,
+    32.03
+   ],
+   "star": "red",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 4,
+   "stations": 4,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_54.json"
+  },
+  {
+   "id": 55,
+   "name_en": "Theasa",
+   "name_ru": "Теяса",
+   "map_pos": [
+    174.88,
+    29.36
+   ],
+   "star": "blue",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 4,
+   "stations": 5,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_55.json"
+  },
+  {
+   "id": 56,
+   "name_en": "Gavanaur Alta",
+   "name_ru": "Гаванавр Альта",
+   "map_pos": [
+    187.04,
+    46.14
+   ],
+   "star": "white",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 3,
+   "stations": 3,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_56.json"
+  },
+  {
+   "id": 57,
+   "name_en": "Navel Serena",
+   "name_ru": "Навел Серена",
+   "map_pos": [
+    162.84,
+    42.72
+   ],
+   "star": "blue",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 2,
+   "stations": 2,
+   "belt": true,
+   "deep": false,
+   "region": "concord",
+   "file": "system_57.json"
+  },
+  {
+   "id": 58,
+   "name_en": "Vedel",
+   "name_ru": "Ведел",
+   "map_pos": [
+    165.85,
+    30.21
+   ],
+   "star": "blue",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 4,
+   "stations": 4,
+   "belt": true,
+   "deep": false,
+   "region": "concord",
+   "file": "system_58.json"
+  },
+  {
+   "id": 59,
+   "name_en": "Marel",
+   "name_ru": "Марэл",
+   "map_pos": [
+    188.55,
+    28.27
+   ],
+   "star": "red",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 1,
+   "stations": 2,
+   "belt": true,
+   "deep": false,
+   "region": "concord",
+   "file": "system_59.json"
+  },
+  {
+   "id": 60,
+   "name_en": "Oxbra Alta",
+   "name_ru": "Оксбра Альта",
+   "map_pos": [
+    191.45,
+    35.62
+   ],
+   "star": "white",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 0,
+   "security_id": "concord core",
+   "planets": 1,
+   "stations": 1,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_60.json"
+  },
+  {
+   "id": 61,
+   "name_en": "Aurbra",
+   "name_ru": "Аврбра",
+   "map_pos": [
+    158.29,
+    25.41
+   ],
+   "star": "red",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 1,
+   "stations": 1,
+   "belt": false,
+   "deep": true,
+   "region": "concord",
+   "file": "system_61.json"
+  },
+  {
+   "id": 62,
+   "name_en": "Lanna Nova",
+   "name_ru": "Ланна Нова",
+   "map_pos": [
+    153.73,
+    41.72
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 2,
+   "stations": 2,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_62.json"
+  },
+  {
+   "id": 63,
+   "name_en": "Bralu",
+   "name_ru": "Бралу",
+   "map_pos": [
+    195.8,
+    27.39
+   ],
+   "star": "white",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 3,
+   "stations": 3,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_63.json"
+  },
+  {
+   "id": 64,
+   "name_en": "Dorga Alta",
+   "name_ru": "Дорга Альта",
+   "map_pos": [
+    164.01,
+    21.16
+   ],
+   "star": "red",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 1,
+   "stations": 1,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_64.json"
+  },
+  {
+   "id": 65,
+   "name_en": "Rilan Nova",
+   "name_ru": "Рилан Нова",
+   "map_pos": [
+    185.51,
+    21.65
+   ],
+   "star": "white",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 4,
+   "stations": 4,
+   "belt": true,
+   "deep": false,
+   "region": "concord",
+   "file": "system_65.json"
+  },
+  {
+   "id": 66,
+   "name_en": "Solra Alta",
+   "name_ru": "Солра Альта",
+   "map_pos": [
+    177.7,
+    22.07
+   ],
+   "star": "blue",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 3,
+   "stations": 4,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_66.json"
+  },
+  {
+   "id": 67,
+   "name_en": "Vango",
+   "name_ru": "Ванго",
+   "map_pos": [
+    187.3,
+    13.72
+   ],
+   "star": "blue",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 3,
+   "stations": 3,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_67.json"
+  },
+  {
+   "id": 68,
+   "name_en": "Rigo Serena",
+   "name_ru": "Риго Серена",
+   "map_pos": [
+    155.43,
+    31.82
+   ],
+   "star": "blue",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 2,
+   "stations": 2,
+   "belt": false,
+   "deep": true,
+   "region": "concord",
+   "file": "system_68.json"
+  },
+  {
+   "id": 69,
+   "name_en": "Tacas",
+   "name_ru": "Такас",
+   "map_pos": [
+    191.49,
+    53.37
+   ],
+   "star": "white",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 3,
+   "stations": 4,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_69.json"
+  },
+  {
+   "id": 70,
+   "name_en": "Naxis",
+   "name_ru": "Наксис",
+   "map_pos": [
+    179.43,
+    10.29
+   ],
+   "star": "red",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 3,
+   "stations": 4,
+   "belt": false,
+   "deep": true,
+   "region": "concord",
+   "file": "system_70.json"
+  },
+  {
+   "id": 71,
+   "name_en": "Nister",
+   "name_ru": "Нистер",
+   "map_pos": [
+    197.71,
+    58.44
+   ],
+   "star": "red",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 2,
+   "stations": 3,
+   "belt": true,
+   "deep": false,
+   "region": "concord",
+   "file": "system_71.json"
+  },
+  {
+   "id": 72,
+   "name_en": "Velox",
+   "name_ru": "Велокс",
+   "map_pos": [
+    203.18,
+    29.41
+   ],
+   "star": "yellow",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 2,
+   "stations": 3,
+   "belt": true,
+   "deep": false,
+   "region": "concord",
+   "file": "system_72.json"
+  },
+  {
+   "id": 73,
+   "name_en": "Rarixis",
+   "name_ru": "Рариксис",
+   "map_pos": [
+    172.3,
+    14.39
+   ],
+   "star": "blue",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 2,
+   "stations": 2,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_73.json"
+  },
+  {
+   "id": 74,
+   "name_en": "Theara",
+   "name_ru": "Теяра",
+   "map_pos": [
+    196.36,
+    47.03
+   ],
+   "star": "yellow",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 2,
+   "stations": 3,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_74.json"
+  },
+  {
+   "id": 75,
+   "name_en": "Dorta",
+   "name_ru": "Дорта",
+   "map_pos": [
+    188.7,
+    60.64
+   ],
+   "star": "red",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 3,
+   "stations": 3,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_75.json"
+  },
+  {
+   "id": 76,
+   "name_en": "Veter",
+   "name_ru": "Ветер",
+   "map_pos": [
+    204.72,
+    55.22
+   ],
+   "star": "white",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 1,
+   "stations": 2,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_76.json"
+  },
+  {
+   "id": 77,
+   "name_en": "Theabra Serena",
+   "name_ru": "Теябра Серена",
+   "map_pos": [
+    199.35,
+    40.61
+   ],
+   "star": "red",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 3,
+   "stations": 3,
+   "belt": true,
+   "deep": false,
+   "region": "concord",
+   "file": "system_77.json"
+  },
+  {
+   "id": 78,
+   "name_en": "Talis Nova",
+   "name_ru": "Талис Нова",
+   "map_pos": [
+    207.59,
+    43.59
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 4,
+   "stations": 5,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_78.json"
+  },
+  {
+   "id": 79,
+   "name_en": "Rispha Nova",
+   "name_ru": "Рисфа Нова",
+   "map_pos": [
+    162.92,
+    52.58
+   ],
+   "star": "white",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 1,
+   "stations": 1,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_79.json"
+  },
+  {
+   "id": 80,
+   "name_en": "Gacas",
+   "name_ru": "Гакас",
+   "map_pos": [
+    193.34,
+    18.33
+   ],
+   "star": "yellow",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 2,
+   "stations": 2,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_80.json"
+  },
+  {
+   "id": 81,
+   "name_en": "Zelnis Nova",
+   "name_ru": "Зелнис Нова",
+   "map_pos": [
+    203.81,
+    21.36
+   ],
+   "star": "red",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 4,
+   "stations": 5,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_81.json"
+  },
+  {
+   "id": 82,
+   "name_en": "Elta",
+   "name_ru": "Элта",
+   "map_pos": [
+    165.56,
+    59.51
+   ],
+   "star": "white",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 2,
+   "stations": 3,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_82.json"
+  },
+  {
+   "id": 83,
+   "name_en": "Delzel Nova",
+   "name_ru": "Делзел Нова",
+   "map_pos": [
+    171.67,
+    63.25
+   ],
+   "star": "yellow",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 2,
+   "security_id": "concord rim",
+   "planets": 3,
+   "stations": 3,
+   "belt": true,
+   "deep": true,
+   "region": "concord",
+   "file": "system_83.json"
+  },
+  {
+   "id": 84,
+   "name_en": "Bramar Serena",
+   "name_ru": "Брамар Серена",
+   "map_pos": [
+    174.59,
+    56.79
+   ],
+   "star": "yellow",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 1,
+   "security_id": "concord frontier",
+   "planets": 2,
+   "stations": 2,
+   "belt": false,
+   "deep": false,
+   "region": "concord",
+   "file": "system_84.json"
+  },
+  {
+   "id": 85,
+   "name_en": "Aurthea Scar",
+   "name_ru": "Авртея Шрам",
+   "map_pos": [
+    114.25,
+    27.91
+   ],
+   "star": "white",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 2,
+   "stations": 3,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_85.json"
+  },
+  {
+   "id": 86,
+   "name_en": "Lisve Drift",
+   "name_ru": "Лисве Дрейф",
+   "map_pos": [
+    122.48,
+    29.76
+   ],
+   "star": "red",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 3,
+   "stations": 3,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_86.json"
+  },
+  {
+   "id": 87,
+   "name_en": "Mador Drift",
+   "name_ru": "Мадор Дрейф",
+   "map_pos": [
+    131.27,
+    28.31
+   ],
+   "star": "red",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 4,
+   "stations": 5,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_87.json"
+  },
+  {
+   "id": 88,
+   "name_en": "Theana",
+   "name_ru": "Теяна",
+   "map_pos": [
+    140.39,
+    28.26
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 1,
+   "stations": 1,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_88.json"
+  },
+  {
+   "id": 89,
+   "name_en": "Dorve Reach",
+   "name_ru": "Дорве Предел",
+   "map_pos": [
+    147.05,
+    32.7
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 4,
+   "stations": 4,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_89.json"
+  },
+  {
+   "id": 90,
+   "name_en": "Nezel Drift",
+   "name_ru": "Незел Дрейф",
+   "map_pos": [
+    116.22,
+    55.54
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 1,
+   "stations": 1,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_90.json"
+  },
+  {
+   "id": 91,
+   "name_en": "Delnis Reach",
+   "name_ru": "Делнис Предел",
+   "map_pos": [
+    124.63,
+    54.35
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 2,
+   "stations": 3,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_91.json"
+  },
+  {
+   "id": 92,
+   "name_en": "Xiso",
+   "name_ru": "Ксисо",
+   "map_pos": [
+    130.31,
+    47.69
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 1,
+   "stations": 2,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_92.json"
+  },
+  {
+   "id": 93,
+   "name_en": "Luvel",
+   "name_ru": "Лувел",
+   "map_pos": [
+    139.2,
+    49.51
+   ],
+   "star": "yellow",
+   "economy": "agricultural",
+   "economy_ru": "аграрная",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 1,
+   "stations": 2,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_93.json"
+  },
+  {
+   "id": 94,
+   "name_en": "Velion",
+   "name_ru": "Велион",
+   "map_pos": [
+    145.5,
+    43.43
+   ],
+   "star": "blue",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 1,
+   "stations": 1,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_94.json"
+  },
+  {
+   "id": 95,
+   "name_en": "Nara",
+   "name_ru": "Нара",
+   "map_pos": [
+    131.67,
+    40.26
+   ],
+   "star": "yellow",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 2,
+   "stations": 2,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_95.json"
+  },
+  {
+   "id": 96,
+   "name_en": "Delka",
+   "name_ru": "Делка",
+   "map_pos": [
+    118.46,
+    37.95
+   ],
+   "star": "red",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 1,
+   "stations": 2,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_96.json"
+  },
+  {
+   "id": 97,
+   "name_en": "Yrcas Reach",
+   "name_ru": "Иркас Предел",
+   "map_pos": [
+    123.17,
+    44.97
+   ],
+   "star": "red",
+   "economy": "mining",
+   "economy_ru": "добывающая",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 4,
+   "stations": 4,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_97.json"
+  },
+  {
+   "id": 98,
+   "name_en": "Salis Reach",
+   "name_ru": "Салис Предел",
+   "map_pos": [
+    139.22,
+    35.69
+   ],
+   "star": "yellow",
+   "economy": "industrial",
+   "economy_ru": "промышленная",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 1,
+   "stations": 1,
+   "belt": false,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_98.json"
+  },
+  {
+   "id": 99,
+   "name_en": "Gavel Drift",
+   "name_ru": "Гавел Дрейф",
+   "map_pos": [
+    125.37,
+    36.35
+   ],
+   "star": "red",
+   "economy": "hightech",
+   "economy_ru": "высокотехнологичная",
+   "security": 2,
+   "security_id": "wild bridge",
+   "planets": 4,
+   "stations": 4,
+   "belt": true,
+   "deep": true,
+   "region": "wilds",
+   "file": "system_99.json"
   }
  ],
  "lanes": [
@@ -1379,6 +2429,21 @@
    8.49
   ],
   [
+   35,
+   90,
+   11.86
+  ],
+  [
+   35,
+   96,
+   8.76
+  ],
+  [
+   35,
+   97,
+   10.77
+  ],
+  [
    36,
    37,
    11.5
@@ -1387,6 +2452,21 @@
    36,
    38,
    10.22
+  ],
+  [
+   36,
+   85,
+   9.23
+  ],
+  [
+   37,
+   85,
+   8.04
+  ],
+  [
+   37,
+   96,
+   8.56
   ],
   [
    39,
@@ -1399,6 +2479,11 @@
    7.79
   ],
   [
+   40,
+   90,
+   11.34
+  ],
+  [
    42,
    44,
    8.54
@@ -1407,6 +2492,516 @@
    45,
    47,
    8.8
+  ],
+  [
+   46,
+   90,
+   7.9
+  ],
+  [
+   50,
+   51,
+   7.63
+  ],
+  [
+   50,
+   54,
+   7.98
+  ],
+  [
+   50,
+   56,
+   7.94
+  ],
+  [
+   50,
+   60,
+   10.42
+  ],
+  [
+   51,
+   52,
+   7.73
+  ],
+  [
+   51,
+   53,
+   9.24
+  ],
+  [
+   51,
+   56,
+   10.45
+  ],
+  [
+   51,
+   84,
+   11.56
+  ],
+  [
+   52,
+   53,
+   7.58
+  ],
+  [
+   52,
+   57,
+   7.61
+  ],
+  [
+   52,
+   79,
+   8.24
+  ],
+  [
+   52,
+   84,
+   11.16
+  ],
+  [
+   53,
+   55,
+   11.5
+  ],
+  [
+   53,
+   57,
+   7.39
+  ],
+  [
+   53,
+   58,
+   10.0
+  ],
+  [
+   54,
+   55,
+   7.33
+  ],
+  [
+   54,
+   59,
+   7.81
+  ],
+  [
+   54,
+   60,
+   10.38
+  ],
+  [
+   54,
+   65,
+   11.05
+  ],
+  [
+   54,
+   66,
+   10.74
+  ],
+  [
+   55,
+   58,
+   9.07
+  ],
+  [
+   55,
+   66,
+   7.82
+  ],
+  [
+   56,
+   60,
+   11.41
+  ],
+  [
+   56,
+   69,
+   8.49
+  ],
+  [
+   56,
+   74,
+   9.36
+  ],
+  [
+   57,
+   62,
+   9.16
+  ],
+  [
+   57,
+   79,
+   9.86
+  ],
+  [
+   58,
+   61,
+   8.96
+  ],
+  [
+   58,
+   64,
+   9.24
+  ],
+  [
+   58,
+   68,
+   10.54
+  ],
+  [
+   59,
+   60,
+   7.9
+  ],
+  [
+   59,
+   63,
+   7.3
+  ],
+  [
+   59,
+   65,
+   7.28
+  ],
+  [
+   59,
+   80,
+   11.03
+  ],
+  [
+   60,
+   63,
+   9.31
+  ],
+  [
+   60,
+   77,
+   9.34
+  ],
+  [
+   61,
+   64,
+   7.13
+  ],
+  [
+   61,
+   68,
+   7.02
+  ],
+  [
+   62,
+   68,
+   10.04
+  ],
+  [
+   62,
+   89,
+   11.22
+  ],
+  [
+   62,
+   94,
+   8.41
+  ],
+  [
+   63,
+   65,
+   11.78
+  ],
+  [
+   63,
+   72,
+   7.65
+  ],
+  [
+   63,
+   80,
+   9.39
+  ],
+  [
+   63,
+   81,
+   10.03
+  ],
+  [
+   64,
+   73,
+   10.7
+  ],
+  [
+   65,
+   66,
+   7.82
+  ],
+  [
+   65,
+   67,
+   8.13
+  ],
+  [
+   65,
+   80,
+   8.5
+  ],
+  [
+   66,
+   70,
+   11.91
+  ],
+  [
+   66,
+   73,
+   9.39
+  ],
+  [
+   67,
+   70,
+   8.58
+  ],
+  [
+   67,
+   80,
+   7.6
+  ],
+  [
+   68,
+   89,
+   8.43
+  ],
+  [
+   69,
+   71,
+   8.02
+  ],
+  [
+   69,
+   74,
+   7.99
+  ],
+  [
+   69,
+   75,
+   7.79
+  ],
+  [
+   70,
+   73,
+   8.22
+  ],
+  [
+   71,
+   74,
+   11.49
+  ],
+  [
+   71,
+   75,
+   9.27
+  ],
+  [
+   71,
+   76,
+   7.71
+  ],
+  [
+   72,
+   77,
+   11.84
+  ],
+  [
+   72,
+   81,
+   8.07
+  ],
+  [
+   74,
+   76,
+   11.7
+  ],
+  [
+   74,
+   77,
+   7.08
+  ],
+  [
+   74,
+   78,
+   11.75
+  ],
+  [
+   76,
+   78,
+   11.98
+  ],
+  [
+   77,
+   78,
+   8.76
+  ],
+  [
+   79,
+   82,
+   7.42
+  ],
+  [
+   80,
+   81,
+   10.9
+  ],
+  [
+   82,
+   83,
+   7.16
+  ],
+  [
+   82,
+   84,
+   9.43
+  ],
+  [
+   83,
+   84,
+   7.09
+  ],
+  [
+   85,
+   86,
+   8.44
+  ],
+  [
+   85,
+   96,
+   10.89
+  ],
+  [
+   86,
+   87,
+   8.91
+  ],
+  [
+   86,
+   96,
+   9.12
+  ],
+  [
+   86,
+   99,
+   7.2
+  ],
+  [
+   87,
+   88,
+   9.12
+  ],
+  [
+   87,
+   95,
+   11.96
+  ],
+  [
+   87,
+   98,
+   10.85
+  ],
+  [
+   87,
+   99,
+   9.97
+  ],
+  [
+   88,
+   89,
+   8.0
+  ],
+  [
+   88,
+   98,
+   7.52
+  ],
+  [
+   89,
+   94,
+   10.84
+  ],
+  [
+   89,
+   98,
+   8.38
+  ],
+  [
+   90,
+   91,
+   8.49
+  ],
+  [
+   91,
+   92,
+   8.75
+  ],
+  [
+   91,
+   97,
+   9.49
+  ],
+  [
+   92,
+   93,
+   9.07
+  ],
+  [
+   92,
+   95,
+   7.55
+  ],
+  [
+   92,
+   97,
+   7.64
+  ],
+  [
+   93,
+   94,
+   8.76
+  ],
+  [
+   93,
+   95,
+   11.93
+  ],
+  [
+   94,
+   98,
+   9.97
+  ],
+  [
+   95,
+   97,
+   9.72
+  ],
+  [
+   95,
+   98,
+   8.83
+  ],
+  [
+   95,
+   99,
+   7.41
+  ],
+  [
+   96,
+   97,
+   8.45
+  ],
+  [
+   96,
+   99,
+   7.09
+  ],
+  [
+   97,
+   99,
+   8.9
   ]
  ]
 }

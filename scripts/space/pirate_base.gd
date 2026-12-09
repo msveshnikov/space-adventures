@@ -6,7 +6,8 @@ extends Node3D
 ## (Game.state["base_down"]). Every pilot has the same base at the same place; in co-op the damage each pilot does
 ## is sent to the others (Net "bhit"), so the parts fall together.
 
-const SYSTEMS := [20, 33, 37, 42, 46]
+## 0.2.51: two more in the Wild Heart (95 Nara, 97 Yrcas Reach) and two on the Concord's wild rim (71, 81)
+const SYSTEMS := [20, 33, 37, 42, 46, 95, 97, 71, 81]
 const RESPAWN_S := 3 * 3600
 const TURRET_BOUNTY := 1500
 const CORE_BOUNTY := 25000

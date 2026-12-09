@@ -409,7 +409,7 @@ func _draw_ore(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
 		var rk: Dictionary = (ar["field"] as AsteroidField).rock_at(int(ar["i"]))
 		if not rk.is_empty() and not rk["dead"]:
 			var ore: String = rk["ore"]
-			var col: Color = AsteroidField.ORE_TINT.get(ore, UiKit.DIM)
+			var col: Color = AsteroidField.ui_tint(ore, UiKit.DIM)
 			var txt := (("Руда: " if ru else "Ore: ") + Game.name_of(Game.goods_by_id[ore])) if ore != "" \
 				else ("Пустая порода" if ru else "Barren rock")
 			_text(c + Vector2(58, -6), txt, 16, col)
@@ -434,7 +434,7 @@ func _draw_ore(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
 		if d > 2500.0 or cam.is_position_behind(lp):
 			continue
 		var sp := cam.unproject_position(lp)
-		var oc: Color = AsteroidField.ORE_TINT.get((lt as Loot).good, Color.WHITE)
+		var oc: Color = AsteroidField.ui_tint((lt as Loot).good, Color.WHITE)
 		draw.draw_arc(sp, 9, 0, TAU, 16, oc, 2.0)
 		_text(sp + Vector2(12, -6), "%d %s" % [(lt as Loot).tonnes, "т" if ru else "t"], 13, oc)
 

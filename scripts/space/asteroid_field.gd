@@ -13,7 +13,14 @@ const CHIP_R := 900.0
 const ORE_BY_KIND := {"iron": [["iron", 1.0]], "metal": [["rare_metals", 0.15], ["titanium", 1.0]],
 	"stone": [["uranium", 0.1], ["copper", 0.22]], "carbon": [["copper", 0.35]], "ice": []}
 const ORE_TINT := {"iron": Color(0.92, 0.52, 0.4), "copper": Color(1.0, 0.6, 0.32), "titanium": Color(0.7, 0.86, 1.0),
-	"uranium": Color(0.5, 1.0, 0.36), "rare_metals": Color(1.0, 0.86, 0.4)}
+	"uranium": Color(0.2, 0.5, 0.2), "rare_metals": Color(1.0, 0.86, 0.4)}
+## the HUD's text colour for an ore: the rock tint, uranium's dark green lifted so the label reads
+static func ui_tint(ore: String, fallback: Color) -> Color:
+	if ore == "uranium":
+		return Color(0.45, 0.85, 0.42)
+	return ORE_TINT.get(ore, fallback)
+
+
 const BREAK_SIZE := 140.0    # rocks up to this size (m) shatter; bigger ones only shed chunks
 const CHUNK_DMG := 70.0      # damage per chunk chipped off a big rock
 const CHUNK_T := 2           # tonnes of ore per chunk
@@ -216,7 +223,7 @@ func nearest_rock_distance(player_global: Vector3) -> float:
 	return best
 
 
-## The rock's own material tinted by its ore (uranium glows faintly), shared by all rocks of that shape and ore.
+## The rock's own material tinted by its ore (uranium: dark green, 0.2.51 - it used to glow bright), shared by all rocks of that shape and ore.
 static func ore_material(shape: int, ore: String) -> Material:
 	var key := "%d:%s" % [shape, ore]
 	if not _ore_mats.has(key):
@@ -231,7 +238,7 @@ static func ore_material(shape: int, ore: String) -> Material:
 		m.emission_enabled = true
 		m.emission = tint
 		m.emission_texture = m.albedo_texture
-		m.emission_energy_multiplier = 0.9 if ore == "uranium" else 0.22
+		m.emission_energy_multiplier = 0.22
 		_ore_mats[key] = m
 	return _ore_mats[key]
 
@@ -247,7 +254,7 @@ static func chunk_material(ore: String) -> Material:
 		m.roughness = 0.35
 		m.emission_enabled = true
 		m.emission = tint
-		m.emission_energy_multiplier = 1.2
+		m.emission_energy_multiplier = 0.6 if ore == "uranium" else 1.2
 		_ore_mats[key] = m
 	return _ore_mats[key]
 

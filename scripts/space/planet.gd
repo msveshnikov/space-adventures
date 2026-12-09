@@ -5,7 +5,10 @@ extends Node3D
 
 const ATMO := {"terran": Color(0.42, 0.66, 1.0), "ocean": Color(0.45, 0.8, 1.0), "desert": Color(1.0, 0.68, 0.42),
 	"ice": Color(0.7, 0.86, 1.0), "volcanic": Color(1.0, 0.45, 0.2), "toxic": Color(0.75, 0.9, 0.3),
-	"gas_orange": Color(1.0, 0.78, 0.55), "gas_blue": Color(0.55, 0.9, 1.0)}
+	"gas_orange": Color(1.0, 0.78, 0.55), "gas_blue": Color(0.55, 0.9, 1.0),
+	# 0.2.51: the Azure Concord's worlds
+	"crystal": Color(0.72, 0.56, 1.0), "jungle": Color(0.45, 0.95, 0.85), "gas_violet": Color(0.85, 0.6, 1.0),
+	"gas_teal": Color(0.5, 1.0, 0.8)}
 
 var data: Dictionary
 var true_pos := Vector3.ZERO
@@ -71,6 +74,10 @@ func setup(d: Dictionary, low: bool) -> void:
 	if kind == "volcanic":
 		mat.set_shader_parameter("night_color", Color(1.0, 0.45, 0.12))
 		mat.set_shader_parameter("night_strength", 1.6)
+	elif kind == "crystal":   # 0.2.51: the crystal fields glow cyan, faintly by day too
+		mat.set_shader_parameter("night_color", Color(0.35, 0.85, 1.0))
+		mat.set_shader_parameter("night_strength", 1.8)
+		mat.set_shader_parameter("lava", 0.25)
 	surface.material_override = mat
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(surface)

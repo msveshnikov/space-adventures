@@ -40,7 +40,7 @@ def rms(x):
 LOUD = {"laser": 0.4472, "laser_enemy": 0.2819, "missile": 0.2135, "explosion": 0.2831, "explosion_small": 0.1657,
         "shield_hit": 0.2896, "hull_hit": 0.3462, "dock": 0.178, "undock": 0.2102, "jump_charge": 0.2696, "jump": 0.2486,
         "lock_beep": 0.2216, "lock_on": 0.314, "warning": 0.2214, "pickup": 0.2219, "ui_click": 0.2233, "ui_buy": 0.2218,
-        "ui_sell": 0.2215}
+        "ui_sell": 0.2215, "missile_launch": 0.36}
 
 
 def active_rms(x):
@@ -143,6 +143,18 @@ def missile():
     whoosh = fade(lp(trim(pitch(load("thrusterFire_003"), 0.8), 1.3), 3500), 0.02, 0.5)
     thump = lp(load("impactMetal_002"), 1500)
     save("missile", mix([(thump, 0.0, 0.8), (whoosh, 0.0, 1.0)], 1.3))
+
+
+def missile_launch():
+    """The player's own launch (0.2.51): a hard clamp release, a sub-bass kick and a roaring motor that tears away,
+    much louder and longer than the AI's distant "missile" so the launch is felt."""
+    clamp = lp(load("impactMetal_heavy_003"), 2500)
+    kick = lp(pitch(load("lowFrequency_explosion_001"), 0.8), 260)
+    roar = lp(trim(pitch(load("thrusterFire_003"), 0.62), 2.4), 4200)
+    roar = fade(roar * env(len(roar), 0.03, 1.4), 0.01, 0.6)
+    hiss = hp(lp(trim(load("thrusterFire_003"), 1.6), 9000), 2500)
+    hiss = fade(glide(hiss, 1.0, 0.55), 0.005, 0.9)
+    save("missile_launch", mix([(clamp, 0.0, 0.9), (kick, 0.0, 1.4), (roar, 0.03, 1.0), (hiss, 0.05, 0.35)], 2.5))
 
 
 def explosion():
@@ -261,7 +273,7 @@ def ui_sell():
     save("ui_sell", fade(load("glass_002"), 0.001, 0.04))
 
 
-ALL = {f.__name__: f for f in [laser, laser_enemy, missile, explosion, explosion_small, shield_hit, hull_hit, dock,
+ALL = {f.__name__: f for f in [laser, laser_enemy, missile, missile_launch, explosion, explosion_small, shield_hit, hull_hit, dock,
                                undock, jump_charge, jump, lock_beep, lock_on, warning, pickup, ui_click, ui_buy, ui_sell]}
 
 if __name__ == "__main__":

@@ -36,7 +36,14 @@ def mats():
     G.mat("basalt_prop", "#2a292e", rough=0.9)
     S.glow("EMIT_lava", "#ff6a1a", 6)
     S.pbr("rock_prop", "ground/rock", "#ffffff", tile=5)
-    for n in ("leaf_palm",):
+    # 0.2.51: the Concord's worlds (concept/concord/concord_landscapes.png)
+    G.mat("crystal_cyan", "#a8ecff", rough=0.12, emit="#38d0ff", emit_strength=1.6)
+    G.mat("crystal_violet", "#d8b0ff", rough=0.12, emit="#a050ff", emit_strength=1.6)
+    G.mat("fungus", "#e8dcc2", rough=0.75)
+    G.mat("fungus_gill", "#a8987a", rough=0.9)
+    G.mat("leaf_alien", "#c8306e", rough=0.8)
+    G.mat("leaf_fern", "#d8502a", rough=0.8)
+    for n in ("leaf_palm", "leaf_fern"):
         G.MATS[n].use_backface_culling = False
 
 
@@ -241,10 +248,98 @@ def basalt():
     return S.join_named(parts, "basalt_cols")
 
 
+# ------------------------------------------------------------------ 0.2.51: crystal, alien jungle, acid worlds
+def crystal_spires():
+    """A cluster of tall faceted crystals, cyan and violet (they glow), 10-14 m before scaling."""
+    rng = G.rnd(21)
+    parts = []
+    for k in range(9):
+        h = 13.0 if k == 0 else rng.uniform(3.0, 10.0)
+        r = 1.5 if k == 0 else rng.uniform(0.6, 1.3)
+        m = "crystal_cyan" if k % 3 != 1 else "crystal_violet"
+        col = G.cyl(f"cs{k}", r, h, (0, 0, 0), m, n=6, r2=r * 0.8)
+        tip = G.cyl(f"cst{k}", r * 0.8, r * 2.6, (0, 0, h), m, n=6, r2=0.03)
+        j = S.join_named([col, tip], f"cs_j{k}")
+        a = rng.uniform(0, 6.28)
+        d = 0 if k == 0 else rng.uniform(1.2, 3.2)
+        lean = 0 if k == 0 else rng.uniform(12, 38)
+        j.rotation_euler = (math.radians(lean) * math.cos(a), math.radians(lean) * math.sin(a), rng.uniform(0, 6.28))
+        j.location = (math.cos(a) * d, math.sin(a) * d, -0.4)
+        parts.append(j)
+    parts.append(boulder("cs_base", 41, 2.4, (1.3, 1.2, 0.45)))
+    return S.join_named(parts, "crystal_spires")
+
+
+def crystal_small():
+    rng = G.rnd(22)
+    parts = []
+    for k in range(5):
+        h = rng.uniform(1.2, 3.2)
+        r = rng.uniform(0.3, 0.6)
+        m = "crystal_violet" if k % 2 else "crystal_cyan"
+        col = G.cyl(f"cm{k}", r, h, (0, 0, 0), m, n=5, r2=r * 0.8)
+        tip = G.cyl(f"cmt{k}", r * 0.8, r * 2.2, (0, 0, h), m, n=5, r2=0.02)
+        j = S.join_named([col, tip], f"cm_j{k}")
+        a = rng.uniform(0, 6.28)
+        j.rotation_euler = (math.radians(rng.uniform(10, 45)) * math.cos(a), math.radians(rng.uniform(10, 45)) * math.sin(a), 0)
+        j.location = (math.cos(a) * rng.uniform(0, 0.8), math.sin(a) * rng.uniform(0, 0.8), -0.2)
+        parts.append(j)
+    return S.join_named(parts, "crystal_small")
+
+
+def fungus_tower():
+    """A pale bulbous fungus tower with a wide cap and drips (acid worlds), ~16 m."""
+    parts = [G.cyl("fu_stalk", 1.6, 12.0, (0, 0, 0), "fungus", n=12, r2=1.0)]
+    b = ico("fu_bulb", 2.4, (0, 0, 2.0), "fungus", sub=2, scale=(1, 1, 1.1))
+    jitter(b, 0.35, 0.8, 3)
+    parts.append(b)
+    cap = ico("fu_cap", 6.0, (0, 0, 13.2), "fungus", sub=3, scale=(1, 1, 0.42))
+    jitter(cap, 0.5, 0.5, 5)
+    parts.append(cap)
+    parts.append(G.cyl("fu_gill", 5.6, 0.6, (0, 0, 11.6), "fungus_gill", n=16, r2=1.6))
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + 0.3
+        parts.append(G.cyl(f"fu_drip{k}", 0.35, 2.4 + (k % 3), (math.cos(a) * 5.0, math.sin(a) * 5.0, 11.4 - 2.4 - (k % 3)),
+                           "fungus", n=6, r2=0.08))
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + 1.0
+        sm = ico(f"fu_small{k}", 1.2, (math.cos(a) * 3.2, math.sin(a) * 3.2, 2.6 + k), "fungus", sub=2, scale=(1, 1, 0.45))
+        parts.append(sm)
+        parts.append(G.cyl(f"fu_ss{k}", 0.4, 2.6 + k, (math.cos(a) * 3.2, math.sin(a) * 3.2, 0), "fungus", n=6))
+    return S.join_named(parts, "fungus_tower")
+
+
+def alien_tree():
+    """An umbrella tree of the alien jungle: a leaning trunk, a few branches and flat wide magenta crowns, ~16 m."""
+    rng = G.rnd(23)
+    parts = [tilt(G.cyl("at_trunk", 0.9, 10.0, (0, 0, 0), "bark", n=8, r2=0.5), 5, -4, 0)]
+    for k, (ax, ay, L) in enumerate(((42, 20, 6.0), (-38, 150, 5.5), (35, 260, 5.0))):
+        br = G.cyl(f"at_br{k}", 0.4, L, (0, 0, 9.0), "bark", n=6, r2=0.18)
+        br.rotation_euler = (math.radians(ax), 0, math.radians(ay))
+        parts.append(br)
+    for k, (x, y, z, r) in enumerate(((0, 0, 14.0, 6.0), (4.2, 1.5, 12.6, 3.8), (-4.0, 2.0, 12.8, 3.6), (1.0, -4.2, 12.4, 3.6))):
+        c = ico(f"at_cr{k}", r, (x, y, z), "leaf_alien", sub=2, scale=(1, 1, 0.28))
+        jitter(c, r * 0.1, 0.9, k + 30)
+        parts.append(c)
+    return S.join_named(parts, "alien_tree")
+
+
+def fern():
+    """Red-orange alien fern: arched flat fronds round a stub, ~3 m."""
+    parts = [G.cyl("fe_base", 0.25, 0.6, (0, 0, 0), "bark", n=6)]
+    for k in range(9):
+        a = 2 * math.pi * k / 9
+        fr = S.ybox(f"fe_fr{k}", (0.9, 3.2, 0.05), (-1.5 * math.sin(a), 1.5 * math.cos(a), 0.9), "leaf_fern",
+                    rot=(math.radians(-35), 0, a))
+        parts.append(fr)
+    return S.join_named(parts, "fern")
+
+
 def assemble():
     objs = [pine(), broadleaf(), palm(), cactus(), shrub(), deadtree(), bush(),
             boulder("boulder_a", 1, 2.2, (1.2, 1.0, 0.8)), boulder("boulder_b", 2, 1.6, (1.0, 0.8, 0.9)),
-            boulder("boulder_c", 3, 3.0, (1.3, 1.1, 0.6)), pillar(), ice_shards(), basalt()]
+            boulder("boulder_c", 3, 3.0, (1.3, 1.1, 0.6)), pillar(), ice_shards(), basalt(),
+            crystal_spires(), crystal_small(), fungus_tower(), alien_tree(), fern()]
     coll = G.collection("planet_props")
     root = bpy.data.objects.new("planet_props", None)
     coll.objects.link(root)
@@ -255,14 +350,14 @@ def assemble():
 
 
 def preview(objs):
-    R.setup_render((1600, 600))
+    R.setup_render((2200, 600))
     R.world("#5a5f68", 0.8)
     R.sun(energy=4.0, rot=(50, 0, -30))
     x = 0.0
     for o in objs:
         o.location = (x, 0, 0)
         x += 13.0
-    R.camera("CAM", (x / 2 - 6, -150, 20), (x / 2 - 6, 0, 5), lens=30)
+    R.camera("CAM", (x / 2 - 6, -150 * x / 170.0, 20), (x / 2 - 6, 0, 5), lens=30)
     R.render(os.path.join(G.RENDERS, "previews", "planet_props.png"))
     for o in objs:
         o.location = (0, 0, 0)

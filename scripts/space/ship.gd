@@ -310,7 +310,11 @@ func fire_missile(t: Node3D) -> bool:
 	_missile_cd = 1.2
 	var from: Vector3 = missile_points[missiles % missile_points.size()].global_position if not missile_points.is_empty() else global_position
 	World.inst.proj.missile(from, velocity + forward() * 40.0, forward(), self, t)
-	Sfx.play_at("missile", from, 0.0)
+	if self is PlayerShip:
+		Sfx.play("missile_launch", 2.0)   # 0.2.51: the player's own launch is loud and long, felt in the hands too
+		Game.rumble(0.7, 0.3)
+	else:
+		Sfx.play_at("missile", from, 0.0)
 	return true
 
 

@@ -167,8 +167,71 @@ def gas_blue(p, seed, v):
     return gas(p, seed, v, pal)
 
 
+# ------------------------------------------------------------------ 0.2.51: the Azure Concord's worlds
+def crystal(p, seed, v):
+    """Violet-grey stone and lilac moss, indigo seas, crystal fields along ridged veins (they glow: data B)."""
+    nz = [Noise3(seed * 10 + i) for i in range(6)]
+    q = warp(nz[:3], p, 0.5, 1.3)
+    h = fbm3(nz[3], q, 1.5, 8)
+    h = (h - h.min()) / np.ptp(h)
+    sea = 0.44 if v == 0 else 0.4
+    land = coast_mask(h, sea)
+    hl = np.clip((h - sea) / (1 - sea), 0, 1)
+    moss = fbm3(nz[4], p, 2.6, 5)
+    stone = ramp(hl, [(0, "#6a5a86"), (0.4, "#80709e"), (0.8, "#a898c0"), (1, "#d8d0ea")]) if v == 0 else         ramp(hl, [(0, "#4f5f80"), (0.4, "#687aa0"), (0.8, "#98a8c8"), (1, "#dce4f2")])
+    mossc = hexc("#9a6ab8") if v == 0 else hexc("#5a8ab0")
+    m = smoothstep(0.5, 0.68, moss) * (1 - smoothstep(0.3, 0.6, hl))
+    col = stone * (1 - m[..., None]) + mossc * m[..., None]
+    vein = 1 - np.abs(fbm3(nz[5], q * 1.3, 2.4, 6) * 2 - 1)
+    cry = smoothstep(0.87, 0.96, vein) * land * smoothstep(0.02, 0.1, hl)
+    cc = ramp(fbm3(nz[0], p, 5.0, 3), [(0, "#7fe8ff"), (1, "#d0a0ff")]) if v == 0 else         ramp(fbm3(nz[0], p, 5.0, 3), [(0, "#80ffe0"), (1, "#ffa0e0")])
+    col = col * (1 - cry[..., None]) + cc * cry[..., None]
+    depth = np.clip((sea - h) / sea, 0, 1)
+    ocean = ramp(depth, [(0, "#6a58c8"), (0.08, "#3a2a90"), (0.4, "#20146a"), (1, "#0c0638")])
+    alb = ocean * (1 - land[..., None]) + col * land[..., None]
+    rough = 0.22 * (1 - land) + land * (0.85 - 0.5 * cry)
+    return alb, np.stack([np.maximum(h, sea), rough, cry * 0.9], -1)
+
+
+def jungle(p, seed, v):
+    """Alien jungle: magenta / crimson canopy, orange-red scrub, white cliffs, turquoise seas, a few colony lights."""
+    nz = [Noise3(seed * 10 + i) for i in range(5)]
+    q = warp(nz[:3], p, 0.55, 1.25)
+    h = fbm3(nz[3], q, 1.4, 8)
+    h = (h - h.min()) / np.ptp(h)
+    sea = 0.5 if v == 0 else 0.55
+    land = coast_mask(h, sea)
+    hl = np.clip((h - sea) / (1 - sea), 0, 1)
+    moist = fbm3(nz[4], p, 2.2, 5)
+    canopy = ramp(hl, [(0, "#b02a62"), (0.35, "#8a1f52"), (0.7, "#5e2050"), (1, "#7a5a6a")]) if v == 0 else         ramp(hl, [(0, "#c0402a"), (0.35, "#962a26"), (0.7, "#6a1f3a"), (1, "#7a5a5a")])
+    scrub = hexc("#d0602a") if v == 0 else hexc("#d08a2a")
+    dry = smoothstep(0.55, 0.7, 1 - moist) * (1 - smoothstep(0.5, 0.8, hl))
+    col = canopy * (1 - dry[..., None]) + scrub * dry[..., None]
+    cliff = smoothstep(0.62, 0.85, hl)
+    col = col * (1 - cliff[..., None]) + hexc("#ded6cc") * cliff[..., None]
+    lat = np.abs(p[..., 1])
+    pole = smoothstep(0.86, 0.95, lat + 0.05 * (moist - 0.5))
+    col = col * (1 - pole[..., None]) + hexc("#f2e8f0") * pole[..., None]
+    depth = np.clip((sea - h) / sea, 0, 1)
+    ocean = ramp(depth, [(0, "#6ff0dc"), (0.06, "#22b8bc"), (0.35, "#0c7090"), (1, "#063a58")])
+    alb = ocean * (1 - land[..., None]) + col * land[..., None]
+    city = smoothstep(0.7, 0.82, fbm3(nz[0], p * 1.0 + 5.3, 9.0, 3)) * land * (1 - pole)         * smoothstep(0.0, 0.05, hl) * (1 - smoothstep(0.08, 0.25, hl))
+    return alb, np.stack([np.maximum(h, sea), 0.2 + 0.7 * land, city], -1)
+
+
+def gas_violet(p, seed, v):
+    pal = [(0, "#240c44"), (0.3, "#62268f"), (0.55, "#a858cc"), (0.8, "#e6a8ee"), (1, "#fff0ff")] if v == 0 else         [(0, "#360c28"), (0.3, "#842864"), (0.55, "#cc5e96"), (0.8, "#f0b0d0"), (1, "#fff0f8")]
+    return gas(p, seed, v, pal)
+
+
+def gas_teal(p, seed, v):
+    pal = [(0, "#062c28"), (0.3, "#0e6658"), (0.55, "#2cac88"), (0.8, "#a0eec8"), (1, "#f0fff8")] if v == 0 else         [(0, "#16340f"), (0.3, "#46762a"), (0.55, "#96bc58"), (0.8, "#e0f0a8"), (1, "#fffff0")]
+    return gas(p, seed, v, pal)
+
+
 TYPES = {"terran": terran, "desert": desert, "ice": ice, "volcanic": volcanic, "ocean": oceanic,
-         "toxic": toxic, "gas_orange": gas_orange, "gas_blue": gas_blue}
+         "toxic": toxic, "gas_orange": gas_orange, "gas_blue": gas_blue,
+         "crystal": crystal, "jungle": jungle, "gas_violet": gas_violet, "gas_teal": gas_teal}   # new kinds last: seeds stay
 
 
 def job(args):

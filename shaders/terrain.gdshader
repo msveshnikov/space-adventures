@@ -33,6 +33,7 @@ uniform vec3 c_dry : source_color = vec3(1.0);   // 0.2.38: tint of the dry area
 uniform sampler2D t_canopy : source_color, filter_linear_mipmap_anisotropic, repeat_enable;   // woods seen from above
 uniform vec3 c_canopy : source_color = vec3(1.0);
 uniform bool canopy_on = false;
+uniform bool canopy_mono = false;   // 0.2.51: the canopy photo's brightness times c_canopy (alien woods: magenta)
 uniform float forest_dark = 0.65;
 uniform float top_h = 600.0;
 uniform float top_amount = 1.0;
@@ -76,8 +77,13 @@ void fragment() {
 	// forests: darker, greener ground (and from afar the woods themselves)
 	if (canopy_on) {
 		// 0.2.38: the woods are a canopy photo on the ground (the drawn trees stand on it near the camera)
-		vec3 can = texture(t_canopy, p / 150.0).rgb * c_canopy;
-		can = mix(can, texture(t_canopy, p / 610.0 + vec2(0.41, 0.17)).rgb * c_canopy, 0.35);
+		vec3 can0 = texture(t_canopy, p / 150.0).rgb;
+		vec3 can1 = texture(t_canopy, p / 610.0 + vec2(0.41, 0.17)).rgb;
+		if (canopy_mono) {
+			can0 = vec3(dot(can0, vec3(0.3, 0.5, 0.2)) * 1.6);
+			can1 = vec3(dot(can1, vec3(0.3, 0.5, 0.2)) * 1.6);
+		}
+		vec3 can = mix(can0 * c_canopy, can1 * c_canopy, 0.35);
 		// near the camera the drawn trees take over and the woods' floor shows (darker ground) instead
 		float far = smoothstep(500.0, 1800.0, length(VERTEX));
 		vec3 floor_col = col * c_forest * 2.2;

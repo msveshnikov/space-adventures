@@ -1,0 +1,1035 @@
+{
+ "id": 65,
+ "name_en": "Rilan Nova",
+ "name_ru": "Рилан Нова",
+ "map_pos": [
+  185.51,
+  21.65
+ ],
+ "star": "white",
+ "economy": "mining",
+ "economy_ru": "добывающая",
+ "security": 1,
+ "security_id": "concord frontier",
+ "security_ru": "Окраина Содружества",
+ "pvp_allowed": false,
+ "police_level": 0.35,
+ "pirate_level": 0.6,
+ "deep": false,
+ "lighting": {
+  "star": "white",
+  "sky": "sky/sky_aurora.png",
+  "light_color": "#f4f6ff",
+  "light_energy": 1.8,
+  "ambient_color": "#22263a",
+  "ambient_energy": 0.35,
+  "sky_energy": 0.6,
+  "star_radius": 3500,
+  "glow": true
+ },
+ "star_position": [
+  0,
+  0,
+  0
+ ],
+ "planets": [
+  {
+   "id": 0,
+   "name_en": "Rilan Nova A",
+   "name_ru": "Рилан Нова А",
+   "type": "ice",
+   "texture": "planets/ice_0",
+   "hue_shift": -0.004,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 7097,
+   "position": [
+    -109316.1,
+    -1196.5,
+    -58829.0
+   ],
+   "axial_tilt": -13.9,
+   "rotation_period": 1674,
+   "atmosphere": false,
+   "solid": true,
+   "spaceport": true,
+   "spaceport_latlon": [
+    41.7,
+    -64.7
+   ],
+   "port_style": "concord"
+  },
+  {
+   "id": 1,
+   "name_en": "Rilan Nova B",
+   "name_ru": "Рилан Нова Б",
+   "type": "crystal",
+   "texture": "planets/crystal_0",
+   "hue_shift": 0.014,
+   "clouds": 0,
+   "ring": -1,
+   "radius": 10972,
+   "position": [
+    50759.6,
+    8260.9,
+    -309433.1
+   ],
+   "axial_tilt": 5.2,
+   "rotation_period": 2387,
+   "atmosphere": true,
+   "solid": true,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -15.9,
+    -42.3
+   ],
+   "port_style": "concord"
+  },
+  {
+   "id": 2,
+   "name_en": "Rilan Nova C",
+   "name_ru": "Рилан Нова В",
+   "type": "gas_violet",
+   "texture": "planets/gas_violet_0",
+   "hue_shift": -0.033,
+   "clouds": -1,
+   "ring": -1,
+   "radius": 27822,
+   "position": [
+    -462306.2,
+    -9917.6,
+    201860.2
+   ],
+   "axial_tilt": 23.1,
+   "rotation_period": 1867,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    -42.0,
+    -118.4
+   ],
+   "port_style": "concord"
+  },
+  {
+   "id": 3,
+   "name_en": "Rilan Nova D",
+   "name_ru": "Рилан Нова Г",
+   "type": "gas_teal",
+   "texture": "planets/gas_teal_0",
+   "hue_shift": -0.052,
+   "clouds": -1,
+   "ring": -1,
+   "radius": 37600,
+   "position": [
+    464612.3,
+    4926.0,
+    419364.5
+   ],
+   "axial_tilt": -6.1,
+   "rotation_period": 714,
+   "atmosphere": true,
+   "solid": false,
+   "spaceport": false,
+   "spaceport_latlon": [
+    21.3,
+    96.4
+   ],
+   "port_style": "concord"
+  }
+ ],
+ "stations": [
+  {
+   "id": 0,
+   "name_en": "Rilan Nova A Port",
+   "name_ru": "Порт Рилан Нова А",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 0,
+   "position": [
+    -99577.2,
+    -2023.6,
+    -68683.1
+   ],
+   "forward": [
+    0.5639,
+    -0.1163,
+    -0.8176
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.8,
+   "hull_tint": "#dcdcd4",
+   "livery": "#1f9c8f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 1,
+   "name_en": "Rilan Nova B Gate",
+   "name_ru": "Врата Рилан Нова Б",
+   "kind": "spindle",
+   "model": "architecture/station_spindle.gltf",
+   "planet": 1,
+   "position": [
+    67046.7,
+    9521.4,
+    -305709.9
+   ],
+   "forward": [
+    0.9722,
+    -0.0963,
+    0.2132
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 5.43,
+   "hull_tint": "#e0d8c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 2,
+   "name_en": "Rilan Nova C Outpost",
+   "name_ru": "Пост Рилан Нова В",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 2,
+   "position": [
+    -485696.5,
+    -9715.8,
+    226645.0
+   ],
+   "forward": [
+    0.4209,
+    0.0957,
+    0.902
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.41,
+   "hull_tint": "#dcdcd4",
+   "livery": "#1f9c8f",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  },
+  {
+   "id": 3,
+   "name_en": "Rilan Nova D Dock",
+   "name_ru": "Док Рилан Нова Г",
+   "kind": "mining",
+   "model": "architecture/station_mining.gltf",
+   "planet": 3,
+   "position": [
+    500140.9,
+    15393.8,
+    396404.4
+   ],
+   "forward": [
+    0.621,
+    0.0177,
+    -0.7836
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "spin_deg_s": 1.62,
+   "hull_tint": "#e0d8c8",
+   "livery": "#c9a032",
+   "services": [
+    "market",
+    "shipyard",
+    "repair",
+    "bank",
+    "bounty",
+    "price_digest"
+   ]
+  }
+ ],
+ "asteroid_fields": [
+  {
+   "id": 0,
+   "kind": "belt",
+   "center": [
+    -87316.9,
+    -4276.1,
+    -76848.5
+   ],
+   "normal": [
+    -0.8227,
+    0.1512,
+    0.5479
+   ],
+   "radius": 11863,
+   "thickness": 3879,
+   "count": 356,
+   "seed": 716811680,
+   "size": [
+    30,
+    380
+   ],
+   "mix": {
+    "stone": 4,
+    "iron": 2,
+    "carbon": 2,
+    "metal": 1,
+    "ice": 1
+   }
+  }
+ ],
+ "markers": [
+  {
+   "kind": "jump_in",
+   "id": "jump_in",
+   "position": [
+    -73523.8,
+    -6810.2,
+    -86034.8
+   ],
+   "forward": [
+    -0.8227,
+    0.1512,
+    0.5479
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_0",
+   "station": 0,
+   "position": [
+    -96757.7,
+    -2605.1,
+    -72771.1
+   ],
+   "forward": [
+    -0.5639,
+    0.1163,
+    0.8176
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_0",
+   "station": 0,
+   "position": [
+    -96757.7,
+    -1105.1,
+    -72771.1
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_1",
+   "station": 1,
+   "position": [
+    71907.7,
+    9039.9,
+    -304643.9
+   ],
+   "forward": [
+    -0.9722,
+    0.0963,
+    -0.2132
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_1",
+   "station": 1,
+   "position": [
+    71907.7,
+    10539.9,
+    -304643.9
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_2",
+   "station": 2,
+   "position": [
+    -483592.0,
+    -9237.3,
+    231155.0
+   ],
+   "forward": [
+    -0.4209,
+    -0.0957,
+    -0.902
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_2",
+   "station": 2,
+   "position": [
+    -483592.0,
+    -7737.3,
+    231155.0
+   ]
+  },
+  {
+   "kind": "station_approach",
+   "id": "station_approach_3",
+   "station": 3,
+   "position": [
+    503245.9,
+    15482.3,
+    392486.4
+   ],
+   "forward": [
+    -0.621,
+    -0.0177,
+    0.7836
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_3",
+   "station": 3,
+   "position": [
+    503245.9,
+    16982.3,
+    392486.4
+   ]
+  },
+  {
+   "kind": "nav_beacon",
+   "id": "nav_beacon_4",
+   "position": [
+    -73523.8,
+    -7610.2,
+    -86034.8
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_0",
+   "position": [
+    -80949.8,
+    -5334.9,
+    -83785.9
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_1",
+   "position": [
+    -90328.9,
+    -2945.3,
+    -76199.5
+   ]
+  },
+  {
+   "kind": "pirate_ambush",
+   "id": "pirate_ambush_2",
+   "position": [
+    -95040.3,
+    -4392.1,
+    -76098.2
+   ]
+  }
+ ],
+ "trade_lanes": [
+  {
+   "id": "trade_lane_0",
+   "station": 0,
+   "points": [
+    [
+     -73523.8,
+     -6810.2,
+     -86034.8
+    ],
+    [
+     -85453.1,
+     -4308.7,
+     -76446.1
+    ],
+    [
+     -96757.7,
+     -2605.1,
+     -72771.1
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_1",
+   "station": 1,
+   "points": [
+    [
+     -73523.8,
+     -6810.2,
+     -86034.8
+    ],
+    [
+     -2199.4,
+     290.4,
+     -197866.1
+    ],
+    [
+     71907.7,
+     9039.9,
+     -304643.9
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_2",
+   "station": 2,
+   "points": [
+    [
+     -73523.8,
+     -6810.2,
+     -86034.8
+    ],
+    [
+     -276582.8,
+     -7454.4,
+     74745.3
+    ],
+    [
+     -483592.0,
+     -9237.3,
+     231155.0
+    ]
+   ]
+  },
+  {
+   "id": "trade_lane_3",
+   "station": 3,
+   "points": [
+    [
+     -73523.8,
+     -6810.2,
+     -86034.8
+    ],
+    [
+     217621.6,
+     4296.1,
+     154399.6
+    ],
+    [
+     503245.9,
+     15482.3,
+     392486.4
+    ]
+   ]
+  }
+ ],
+ "patrol_routes": [
+  {
+   "id": "patrol_route_0",
+   "station": 0,
+   "points": [
+    [
+     -90577.2,
+     -2023.6,
+     -68683.1
+    ],
+    [
+     -95077.2,
+     -724.6,
+     -60888.9
+    ],
+    [
+     -104077.2,
+     -3322.6,
+     -60888.9
+    ],
+    [
+     -108577.2,
+     -2023.6,
+     -68683.1
+    ],
+    [
+     -104077.2,
+     -724.6,
+     -76477.3
+    ],
+    [
+     -95077.2,
+     -3322.6,
+     -76477.3
+    ]
+   ],
+   "loop": true
+  },
+  {
+   "id": "patrol_route_1",
+   "station": 1,
+   "points": [
+    [
+     76046.7,
+     9521.4,
+     -305709.9
+    ],
+    [
+     71546.7,
+     10820.4,
+     -297915.7
+    ],
+    [
+     62546.7,
+     8222.4,
+     -297915.7
+    ],
+    [
+     58046.7,
+     9521.4,
+     -305709.9
+    ],
+    [
+     62546.7,
+     10820.4,
+     -313504.1
+    ],
+    [
+     71546.7,
+     8222.4,
+     -313504.1
+    ]
+   ],
+   "loop": true
+  }
+ ],
+ "seed": 3906136835,
+ "region": "concord",
+ "market": {
+  "goods": {
+   "iron": {
+    "price": 66,
+    "buy": 69,
+    "sell": 63,
+    "stock": 426,
+    "illegal": false,
+    "phase": 1.487
+   },
+   "copper": {
+    "price": 109,
+    "buy": 113,
+    "sell": 104,
+    "stock": 336,
+    "illegal": false,
+    "phase": 3.052
+   },
+   "titanium": {
+    "price": 272,
+    "buy": 283,
+    "sell": 261,
+    "stock": 398,
+    "illegal": false,
+    "phase": 2.94
+   },
+   "uranium": {
+    "price": 594,
+    "buy": 617,
+    "sell": 570,
+    "stock": 583,
+    "illegal": false,
+    "phase": 1.321
+   },
+   "rare_metals": {
+    "price": 1131,
+    "buy": 1176,
+    "sell": 1086,
+    "stock": 356,
+    "illegal": false,
+    "phase": 5.525
+   },
+   "machinery": {
+    "price": 885,
+    "buy": 920,
+    "sell": 849,
+    "stock": 52,
+    "illegal": false,
+    "phase": 3.113
+   },
+   "electronics": {
+    "price": 1360,
+    "buy": 1414,
+    "sell": 1305,
+    "stock": 15,
+    "illegal": false,
+    "phase": 0.261
+   },
+   "medicine": {
+    "price": 1170,
+    "buy": 1217,
+    "sell": 1123,
+    "stock": 16,
+    "illegal": false,
+    "phase": 3.487
+   },
+   "weapons": {
+    "price": 1744,
+    "buy": 1814,
+    "sell": 1675,
+    "stock": 15,
+    "illegal": false,
+    "phase": 1.564
+   }
+  },
+  "fuel_cr_per_ly": 30,
+  "black_market": false
+ },
+ "population": {
+  "traffic": [
+   {
+    "id": "trader_0",
+    "ship": "trader",
+    "lane": "trade_lane_1",
+    "station": 1,
+    "start_t": 0.869,
+    "speed": 91,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#2fb0a8"
+   },
+   {
+    "id": "trader_1",
+    "ship": "trader",
+    "lane": "trade_lane_3",
+    "station": 3,
+    "start_t": 0.998,
+    "speed": 99,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#2fb0a8"
+   },
+   {
+    "id": "trader_2",
+    "ship": "trader",
+    "lane": "trade_lane_2",
+    "station": 2,
+    "start_t": 0.937,
+    "speed": 119,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#d9d6cf"
+   },
+   {
+    "id": "trader_3",
+    "ship": "trader",
+    "lane": "trade_lane_3",
+    "station": 3,
+    "start_t": 0.305,
+    "speed": 95,
+    "dock_wait_s": [
+     60,
+     120
+    ],
+    "livery": "#2fb0a8"
+   }
+  ],
+  "police": [
+   {
+    "id": "police_patrol_route_0_0",
+    "ship": "police",
+    "route": "patrol_route_0",
+    "start_t": 0.0,
+    "group": 1
+   },
+   {
+    "id": "police_patrol_route_1_0",
+    "ship": "police",
+    "route": "patrol_route_1",
+    "start_t": 0.0,
+    "group": 1
+   }
+  ],
+  "pirates": {
+   "level": 0.6,
+   "on_arrival_chance": 0.35,
+   "per_minute_chance": 0.12,
+   "in_belt_bonus": 0.15,
+   "max_groups": 2,
+   "cooldown_s": 150,
+   "spawn_markers": [
+    "pirate_ambush_0",
+    "pirate_ambush_1",
+    "pirate_ambush_2"
+   ],
+   "spawn_distance_km": [
+    6,
+    12
+   ],
+   "groups": [
+    {
+     "id": "hulk_solo",
+     "ships": [
+      "pirate_hulk"
+     ],
+     "weight": 5
+    },
+    {
+     "id": "hulk_pair",
+     "ships": [
+      "pirate_hulk",
+      "pirate_hulk"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "raider_pair",
+     "ships": [
+      "pirate_raider",
+      "pirate_raider"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "raider_hulk",
+     "ships": [
+      "pirate_raider",
+      "pirate_hulk"
+     ],
+     "weight": 3
+    },
+    {
+     "id": "interceptor",
+     "ships": [
+      "pirate_interceptor"
+     ],
+     "weight": 0.6
+    }
+   ],
+   "bounty_mult": 1.2,
+   "ace_chance": 0.08,
+   "police_response_s": 70
+  },
+  "set_dressing": [
+   {
+    "model": "props/wreck_truss.gltf",
+    "position": [
+     -81621.4,
+     -5517.9,
+     -83507.9
+    ],
+    "rotation_deg": [
+     44,
+     267,
+     355
+    ],
+    "spin_deg_s": -0.02
+   },
+   {
+    "model": "props/wreck_engine.gltf",
+    "position": [
+     -90291.7,
+     -2901.5,
+     -76616.6
+    ],
+    "rotation_deg": [
+     12,
+     117,
+     271
+    ],
+    "spin_deg_s": -1.68
+   },
+   {
+    "model": "props/wreck_truss.gltf",
+    "position": [
+     -94525.4,
+     -4675.5,
+     -75533.4
+    ],
+    "rotation_deg": [
+     322,
+     131,
+     314
+    ],
+    "spin_deg_s": 0.09
+   },
+   {
+    "model": "props/wreck_engine.gltf",
+    "position": [
+     -95144.9,
+     -4256.6,
+     -75840.5
+    ],
+    "rotation_deg": [
+     223,
+     137,
+     283
+    ],
+    "spin_deg_s": 0.53
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     -96757.7,
+     -1105.1,
+     -72771.1
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     71907.7,
+     10539.9,
+     -304643.9
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     -483592.0,
+     -7737.3,
+     231155.0
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     503245.9,
+     16982.3,
+     392486.4
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/nav_beacon.gltf",
+    "position": [
+     -73523.8,
+     -7610.2,
+     -86034.8
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 4
+   },
+   {
+    "model": "props/jump_buoy.gltf",
+    "position": [
+     -72923.8,
+     -6660.2,
+     -86034.8
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": 10
+   },
+   {
+    "model": "props/jump_buoy.gltf",
+    "position": [
+     -74123.8,
+     -6960.2,
+     -86034.8
+    ],
+    "rotation_deg": [
+     0,
+     0,
+     0
+    ],
+    "spin_deg_s": -10
+   }
+  ],
+  "fx": [
+   {
+    "kind": "station_traffic_lights",
+    "station": 0
+   },
+   {
+    "kind": "flare_flame",
+    "station": 0,
+    "node": "flare_flame"
+   },
+   {
+    "kind": "station_traffic_lights",
+    "station": 1
+   },
+   {
+    "kind": "station_traffic_lights",
+    "station": 2
+   },
+   {
+    "kind": "flare_flame",
+    "station": 2,
+    "node": "flare_flame"
+   },
+   {
+    "kind": "station_traffic_lights",
+    "station": 3
+   },
+   {
+    "kind": "flare_flame",
+    "station": 3,
+    "node": "flare_flame"
+   },
+   {
+    "kind": "belt_dust",
+    "field": 0,
+    "chips_multimesh": 1500,
+    "dust_particles": true
+   },
+   {
+    "kind": "space_dust",
+    "density": 1.0
+   }
+  ]
+ }
+}
