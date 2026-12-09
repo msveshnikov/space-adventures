@@ -265,6 +265,11 @@ blender -b --factory-startup -P blender/scripts/build_props.py -- [--only astero
 blender -b --factory-startup -P blender/scripts/style_check.py   # renders/style_check_*.png (needs stations.blend and props.blend)
 ```
 
+App icons (0.2.52): `python tools/make_icons.py` cuts `concept/ui/app_icon.png` (ChatGPT) into icon.png, icon.ico,
+the PWA and Play icons and the Android adaptive layers (the whole art as the foreground, so the ship is never cut);
+the themed (monochrome) layer is the Sparrow's silhouette from `blender -b --factory-startup -P tools/icon_silhouette.py --
+concept/ui/app_icon_silhouette.png`.
+
 Ships and cockpit (task2):
 
 ```
