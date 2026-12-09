@@ -148,8 +148,8 @@
   },
   {
    "id": 1,
-   "name_en": "Aurora B Haven",
-   "name_ru": "Гавань Аврора Б",
+   "name_en": "Anthropic Yards",
+   "name_ru": "Верфи Антропик",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 1,

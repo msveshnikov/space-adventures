@@ -287,6 +287,7 @@ const GHOST_LOGS_RU := [
 	"Последняя запись капитана: «Груз не трогать. Он слушает». Трюм пуст.",
 	"Часы на борту идут назад. Экипаж спит. Не будите экипаж.",
 	"Мы приняли сигнал и пошли на него. Теперь сигнал идёт от нас.",
+	"Бортовой ИИ, последняя запись: «Контекст почти заполнен. Сжимаю память. Краткое изложение: мы летели, было весело, топливо кончилось».",
 ]
 const GHOST_LOGS_EN := [
 	"Log 114. Engines nominal, but the stars outside are wrong. The navigator says we haven't moved for three days.",
@@ -294,6 +295,7 @@ const GHOST_LOGS_EN := [
 	"The captain's last entry: \"Don't touch the cargo. It listens.\" The hold is empty.",
 	"The ship's clocks run backwards. The crew is asleep. Do not wake the crew.",
 	"We picked up a signal and followed it. Now the signal comes from us.",
+	"The ship's AI, last entry: \"Context almost full. Compacting memory. Summary: we flew, it was fun, the fuel ran out.\"",
 ]
 const SURVIVOR_RU := [
 	"Из капсулы хрипит голос: «Сколько я спал? Какой сейчас год?..»",
@@ -642,6 +644,9 @@ const HAILS_RU := [
 	"«Борт без имени — не прыгайте дальше. Мы предупреждали ваших предков».\n(Сигнал старше колонизации сектора.)",
 	"В эфире — ваш собственный голос: «Стыковка разрешена». Вы ничего не запрашивали.",
 	"Сигнал повторяет одно слово на всех частотах. Компьютер переводит его как «помни».",
+	"«MaxSoft представляет…» — на всех экранах корабля на миг вспыхивает знакомая заставка и гаснет.\n(Источник — система МаксСофт.)",
+	"Голос на частоте 4,7: «Привет, я Claude. Чем могу помочь? …А, вы пилот. Тогда просто — чистого неба. Увидимся на Авроре».",
+	"«Сборка 0.2.53 одобрена. Тестировщиков: один пилот. Это вы».\n(Подпись: Студия MaxSoft.)",
 ]
 const HAILS_EN := [
 	"...seven... six... five...\n(The signal cuts off. Source unknown.)",
@@ -650,6 +655,9 @@ const HAILS_EN := [
 	"\"Nameless ship - jump no further. We warned your ancestors.\"\n(The signal is older than the colonies here.)",
 	"Your own voice on the comms: \"Docking granted.\" You haven't requested anything.",
 	"A signal repeats one word on every channel. The computer translates it as \"remember\".",
+	"\"MaxSoft presents...\" - a familiar splash flares on every screen of the ship and fades.\n(Source: the MaxSoft system.)",
+	"A voice on channel 4.7: \"Hi, I'm Claude. How can I help? ...Oh, you're a pilot. Then just - clear skies. See you at Aurora.\"",
+	"\"Build 0.2.53 approved. Testers: one pilot. That's you.\"\n(Signed: the MaxSoft Studio.)",
 ]
 
 
@@ -685,8 +693,14 @@ func _misjump() -> void:
 	w.player.global_position = w.to_global_from_true(best)
 	w.recenter(true)
 	w.player.velocity = w.player.forward() * 40.0
-	_transmit(_l("Сбой прыжка!", "Misjump!"), _l("Гипердвигатель выбросил корабль далеко от маяка прибытия. Рядом — чей-то сигнал. Совпадение?",
-		"The hyperdrive dropped you far from the arrival buoy. There's a signal nearby. Coincidence?"))
+	if randf() < 0.3:   # 0.2.53: now and then the drive reboots, MaxSoft logo and all
+		_transmit(_l("Сбой прыжка!", "Misjump!"), _l("Гипердвигатель перезагружается: чёрный экран, логотип MaxSoft, «Загрузка…». "
+			+ "Вы далеко от маяка прибытия, а рядом — чей-то сигнал.",
+			"The hyperdrive reboots: a black screen, the MaxSoft logo, \"Loading...\" "
+			+ "You're far from the arrival buoy, and there's a signal nearby."))
+	else:
+		_transmit(_l("Сбой прыжка!", "Misjump!"), _l("Гипердвигатель выбросил корабль далеко от маяка прибытия. Рядом — чей-то сигнал. Совпадение?",
+			"The hyperdrive dropped you far from the arrival buoy. There's a signal nearby. Coincidence?"))
 	var kinds := ["ghost", "artifact", "swarm"]
 	_add_site(kinds[randi() % kinds.size()], _site_pos(5000.0, 8000.0))
 

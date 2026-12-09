@@ -1,7 +1,7 @@
 {
  "id": 53,
- "name_en": "Iongo",
- "name_ru": "Ионго",
+ "name_en": "MaxSoft",
+ "name_ru": "МаксСофт",
  "map_pos": [
   169.5,
   39.52
@@ -35,8 +35,8 @@
  "planets": [
   {
    "id": 0,
-   "name_en": "Iongo A",
-   "name_ru": "Ионго А",
+   "name_en": "MaxSoft A",
+   "name_ru": "МаксСофт А",
    "type": "volcanic",
    "texture": "planets/volcanic_1",
    "hue_shift": -0.042,
@@ -61,8 +61,8 @@
   },
   {
    "id": 1,
-   "name_en": "Iongo B",
-   "name_ru": "Ионго Б",
+   "name_en": "MaxSoft B",
+   "name_ru": "МаксСофт Б",
    "type": "ice",
    "texture": "planets/ice_0",
    "hue_shift": -0.037,
@@ -87,8 +87,8 @@
   },
   {
    "id": 2,
-   "name_en": "Iongo C",
-   "name_ru": "Ионго В",
+   "name_en": "MaxSoft C",
+   "name_ru": "МаксСофт В",
    "type": "crystal",
    "texture": "planets/crystal_0",
    "hue_shift": 0.013,
@@ -115,8 +115,8 @@
  "stations": [
   {
    "id": 0,
-   "name_en": "Iongo A Works",
-   "name_ru": "Завод Ионго А",
+   "name_en": "MaxSoft Studio",
+   "name_ru": "Студия MaxSoft",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 0,
@@ -149,8 +149,8 @@
   },
   {
    "id": 1,
-   "name_en": "Iongo B Station",
-   "name_ru": "Станция Ионго Б",
+   "name_en": "MaxSoft B Station",
+   "name_ru": "Станция МаксСофт Б",
    "kind": "mining",
    "model": "architecture/station_mining.gltf",
    "planet": 1,
@@ -183,8 +183,8 @@
   },
   {
    "id": 2,
-   "name_en": "Iongo C Gate",
-   "name_ru": "Врата Ионго В",
+   "name_en": "MaxSoft C Gate",
+   "name_ru": "Врата МаксСофт В",
    "kind": "mining",
    "model": "architecture/station_mining.gltf",
    "planet": 2,

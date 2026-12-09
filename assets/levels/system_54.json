@@ -1,7 +1,7 @@
 {
  "id": 54,
- "name_en": "Vegalu",
- "name_ru": "Вегалу",
+ "name_en": "Sonnet",
+ "name_ru": "Сонет",
  "map_pos": [
   181.71,
   32.03
@@ -35,8 +35,8 @@
  "planets": [
   {
    "id": 0,
-   "name_en": "Vegalu A",
-   "name_ru": "Вегалу А",
+   "name_en": "Sonnet A",
+   "name_ru": "Сонет А",
    "type": "ocean",
    "texture": "planets/ocean_1",
    "hue_shift": 0.007,
@@ -61,8 +61,8 @@
   },
   {
    "id": 1,
-   "name_en": "Vegalu B",
-   "name_ru": "Вегалу Б",
+   "name_en": "Sonnet B",
+   "name_ru": "Сонет Б",
    "type": "ocean",
    "texture": "planets/ocean_1",
    "hue_shift": -0.017,
@@ -87,8 +87,8 @@
   },
   {
    "id": 2,
-   "name_en": "Vegalu C",
-   "name_ru": "Вегалу В",
+   "name_en": "Sonnet C",
+   "name_ru": "Сонет В",
    "type": "crystal",
    "texture": "planets/crystal_0",
    "hue_shift": 0.006,
@@ -113,8 +113,8 @@
   },
   {
    "id": 3,
-   "name_en": "Vegalu D",
-   "name_ru": "Вегалу Г",
+   "name_en": "Sonnet D",
+   "name_ru": "Сонет Г",
    "type": "crystal",
    "texture": "planets/crystal_1",
    "hue_shift": -0.058,
@@ -141,8 +141,8 @@
  "stations": [
   {
    "id": 0,
-   "name_en": "Vegalu A Port",
-   "name_ru": "Порт Вегалу А",
+   "name_en": "Sonnet A Port",
+   "name_ru": "Порт Сонет А",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 0,
@@ -175,8 +175,8 @@
   },
   {
    "id": 1,
-   "name_en": "Vegalu B Works",
-   "name_ru": "Завод Вегалу Б",
+   "name_en": "Sonnet B Works",
+   "name_ru": "Завод Сонет Б",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 1,
@@ -209,8 +209,8 @@
   },
   {
    "id": 2,
-   "name_en": "Vegalu C Station",
-   "name_ru": "Станция Вегалу В",
+   "name_en": "Sonnet C Station",
+   "name_ru": "Станция Сонет В",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 2,
@@ -243,8 +243,8 @@
   },
   {
    "id": 3,
-   "name_en": "Vegalu D Hub",
-   "name_ru": "Узел Вегалу Г",
+   "name_en": "Sonnet D Hub",
+   "name_ru": "Узел Сонет Г",
    "kind": "ring",
    "model": "architecture/station_ring.gltf",
    "planet": 3,

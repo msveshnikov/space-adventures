@@ -1429,6 +1429,10 @@ func _paint_card(id: String, cur: String, ru: bool) -> Control:
 		v.add_child(UiKit.label("✓ на корабле" if ru else "✓ on the ship", 16, UiKit.GREEN))
 	elif owned:
 		v.add_child(_small("Нанести" if ru else "Apply", func(): Game.choose_paint(id)))
+	elif bool(pd.get("gift", false)):
+		var gl := UiKit.label("Подарок — ищите на Авроре" if ru else "A gift - look for it at Aurora", 14, Easter.COL)
+		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(gl)
 	else:
 		var pr := int(pd["price"])
 		v.add_child(_small(UiKit.money(pr), func(): Game.choose_paint(id), int(Game.state["cash"]) >= pr))

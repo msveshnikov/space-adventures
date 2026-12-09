@@ -525,6 +525,13 @@ func _draw_map() -> void:
 			canvas.draw_rect(Rect2(bc - Vector2(7, 7), Vector2(14, 14)), bcol, false, 2.0)
 			canvas.draw_line(bc - Vector2(5, 5), bc + Vector2(5, 5), bcol, 2.0)
 			canvas.draw_line(bc + Vector2(-5, 5), bc + Vector2(5, -5), bcol, 2.0)
+		if id == Easter.AURORA:
+			# 0.2.53: Claude lives here - a small coral asterisk and the name under the star
+			var cq := p + Vector2(0, 30)
+			for k in 4:
+				var dv := Vector2.from_angle(PI * k / 4.0) * 7.0
+				canvas.draw_line(cq - dv, cq + dv, Easter.COL, 2.2, true)
+			canvas.draw_string(UiKit.bold(), cq + Vector2(11, 6), "Claude", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(13), Easter.COL)
 		if id == Oddities.echo_system():
 			canvas.draw_string(UiKit.bold(), p + Vector2(-34, -14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(26), Oddities.COL)
 		var pilots: Array = Net.where.get(id, [])

@@ -576,6 +576,33 @@ def aurora_stations(stations, planets):
                        name_en="Aurora Spire", name_ru="Шпиль Авроры", spin_deg_s=3.0)
 
 
+# 0.2.53: easter eggs. A few new systems take names after the game's co-author (the Claude models: Opus, Sonnet,
+# Haiku) and its maker's studio (MaxSoft). Applied after generation, so no random draw moves.
+# sid: (en, ru, {old station name_en: (en, ru)})
+RENAMES = {
+    51: ("Opus", "Опус", {}),
+    53: ("MaxSoft", "МаксСофт", {"Iongo A Works": ("MaxSoft Studio", "Студия MaxSoft")}),
+    54: ("Sonnet", "Сонет", {}),
+    56: ("Haiku", "Хайку", {}),
+    50: (None, None, {"Aurora B Haven": ("Anthropic Yards", "Верфи Антропик")}),
+}
+
+
+def rename_easter_eggs(systems):
+    for s in systems:
+        if s["id"] not in RENAMES:
+            continue
+        en, ru, st_names = RENAMES[s["id"]]
+        for st in s["stations"]:
+            if st["name_en"] in st_names:
+                st["name_en"], st["name_ru"] = st_names[st["name_en"]]
+        if en:
+            old_en, old_ru = s["name_en"], s["name_ru"]
+            for o in [s] + s["planets"] + s["stations"]:
+                o["name_en"] = o["name_en"].replace(old_en, en)
+                o["name_ru"] = o["name_ru"].replace(old_ru, ru)
+
+
 def main():
     seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 1977
     count = int(sys.argv[sys.argv.index("--count") + 1]) if "--count" in sys.argv else 100
@@ -621,6 +648,7 @@ def main():
             cands = [s for s in first[2:] if sum(1 for t in first if t["economy"] == s["economy"]) > 4]
             cands[0]["economy"] = econ
             cands[0]["economy_ru"] = ECON[econ]["ru"]
+    rename_easter_eggs(systems)
     # jump lanes for the map (<= 12 ly), distances
     lanes = []
     for i in range(len(pts)):

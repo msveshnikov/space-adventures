@@ -61,6 +61,7 @@ var derelicts: Array = []   # wrecked freighters in deep systems: {key, pos (tru
 var _hunt_t := 0.0          # time in flight in the system of an active hunt job (the ace shows up after a while)
 var _hunt_spawned := false
 var odd: Oddities            # strange things two or more jumps from Helios
+var egg: Easter              # 0.2.53: Claude at Aurora, MaxSoft couriers
 var npcs: Dictionary = {}    # shared pirates of other pilots: "owner:n" -> NetPirate
 var _npc_seq := 0
 var net_stats := {"npc_hit_in": 0, "phit_in": 0, "npc_died_in": 0}   # shared pirates: counters for the two-client test
@@ -116,6 +117,8 @@ func _ready() -> void:
 	odd = Oddities.new(self)
 	odd.quiet = Game.has_arg("--autotest") or Game.has_arg("--trailer") or Game.has_arg("--shots")
 	add_child(odd)
+	egg = Easter.new(self)
+	add_child(egg)
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -194,6 +197,8 @@ func clear_system() -> void:
 	derelicts.clear()
 	if odd:
 		odd.clear()
+	if egg:
+		egg.clear()
 	docked_at = null
 	nav_target = null
 	tutorial_drone = null
@@ -312,6 +317,7 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 		if not hj.is_empty():
 			Game.notify(_t("hunt_here") % _ace_label(int(hj["ace"])), "warn")
 	odd.on_arrive(id, arrive)
+	egg.on_arrive(id, arrive)
 	Sfx.music("music_flight")
 	Net.join(id, arrive == "docked")
 	system_loaded.emit(id)
@@ -439,6 +445,7 @@ func _physics_process(dt: float) -> void:
 		_tick_loot()
 		_tick_derelicts()
 		odd.tick(dt)
+		egg.tick(dt)
 		_tick_hunt(dt)
 		_tick_errand()
 		_aim_rock()
@@ -702,6 +709,9 @@ func _police_arrive() -> void:
 
 func _on_ai_hit(s: Ship, by: Node) -> void:
 	var a := s as AiShip
+	if a.has_meta("claude"):
+		egg.on_hit(a, by)   # never a crime, never a fight
+		return
 	if a.faction == "pirate" and a.mode == "hunt" and by != a.hunt and randf() < 0.12:
 		# shared pirates: a pirate turns on whoever is shooting it, sometimes
 		if by is RemoteShip and is_instance_valid(by):

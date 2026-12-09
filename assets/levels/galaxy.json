@@ -1038,8 +1038,8 @@
   },
   {
    "id": 51,
-   "name_en": "Delne Alta",
-   "name_ru": "Делне Альта",
+   "name_en": "Opus",
+   "name_ru": "Опус",
    "map_pos": [
     176.62,
     45.41
@@ -1078,8 +1078,8 @@
   },
   {
    "id": 53,
-   "name_en": "Iongo",
-   "name_ru": "Ионго",
+   "name_en": "MaxSoft",
+   "name_ru": "МаксСофт",
    "map_pos": [
     169.5,
     39.52
@@ -1098,8 +1098,8 @@
   },
   {
    "id": 54,
-   "name_en": "Vegalu",
-   "name_ru": "Вегалу",
+   "name_en": "Sonnet",
+   "name_ru": "Сонет",
    "map_pos": [
     181.71,
     32.03
@@ -1138,8 +1138,8 @@
   },
   {
    "id": 56,
-   "name_en": "Gavanaur Alta",
-   "name_ru": "Гаванавр Альта",
+   "name_en": "Haiku",
+   "name_ru": "Хайку",
    "map_pos": [
     187.04,
     46.14

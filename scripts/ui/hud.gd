@@ -145,7 +145,10 @@ func _tick_tx(dt: float) -> void:
 			_tx_panel.visible = false
 	if not _tx_panel.visible and not _tx_queue.is_empty():
 		var m: Array = _tx_queue.pop_front()
-		_tx_title.text = "◈ " + str(m[0])
+		var claude: bool = m.size() > 2 and str(m[2]) == "claude"   # 0.2.53: Claude's own channel is coral
+		_tx_title.text = ("✻ " if claude else "◈ ") + str(m[0])
+		_tx_title.add_theme_color_override("font_color", Easter.COL if claude else Oddities.COL)
+		_tx_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.09, 0.04, 0.03, 0.88) if claude else Color(0.05, 0.02, 0.09, 0.85), Easter.COL if claude else Oddities.COL, 2))
 		_tx_text.text = str(m[1])
 		_tx_text.visible_ratio = 0.0
 		_tx_t = 7.0 + str(m[1]).length() / 22.0
@@ -157,9 +160,9 @@ func _tick_tx(dt: float) -> void:
 func _on_message(text: String, kind: String) -> void:
 	if text == "":
 		return
-	if kind == "odd":
+	if kind == "odd" or kind == "claude":
 		var parts := text.split("|", true, 1)
-		_tx_queue.append([parts[0], parts[1] if parts.size() > 1 else ""])
+		_tx_queue.append([parts[0], parts[1] if parts.size() > 1 else "", kind])
 		return
 	if kind == "tutorial":
 		show_tutorial_step()
@@ -443,6 +446,8 @@ const DERELICT_COL := Color(1.0, 0.86, 0.3)
 
 
 func _ship_name(t: Ship) -> String:
+	if t.has_meta("callsign"):   # 0.2.53: Claude at Aurora, MaxSoft couriers
+		return str(t.get_meta("callsign"))
 	if t.has_meta("ace"):
 		return ("Ас " if Game.lang() == "ru" else "Ace ") + str(t.get_meta("ace"))
 	return Game.name_of(Game.SHIPS.get(t.ship_id, {}))
@@ -459,6 +464,8 @@ func _faction_color(s: Node3D) -> Color:
 		return UiKit.RED if (s as RemoteShip).hostile_to_player() else Color(0.75, 1.0, 1.0)
 	if s is AiShip:
 		var a := s as AiShip
+		if a.has_meta("callsign"):
+			return Easter.COL
 		if a.hostile_to_player():
 			return UiKit.RED
 		match a.faction:
@@ -821,7 +828,7 @@ func _draw_space_marks(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
 	elif world.nav_target and is_instance_valid(world.nav_target):
 		nav_pos = world.nav_target.global_position
 		nav_node = world.nav_target
-		nav_name = Game.name_of((world.nav_target as Station).data) if world.nav_target is Station else ""
+		nav_name = Game.name_of((world.nav_target as Station).data) if world.nav_target is Station else str(world.nav_target.get_meta("callsign", ""))
 	elif not world.stations.is_empty():
 		nav_pos = world.stations[0].global_position
 		nav_node = world.stations[0]

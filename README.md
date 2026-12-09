@@ -400,6 +400,14 @@ for trees), jungle (a magenta canopy through `canopy_mono` in terrain.gdshader) 
 surface_water.gdshader, fungus towers). The Wild Heart (95-99) and the Concord rim hold four more pirate citadels. The
 galaxy map writes each region's name faintly under its stars and zooms to x14. Uranium rocks are dark green now, and
 the player's own missile launch has its own loud sound (`missile_launch`) and a jolt.
+Easter eggs (0.2.53, `scripts/space/easter.gd`): Claude, the game's co-author, flies a coral Falcon round the Aurora
+Spire (callsign shown on the HUD, a coral "Claude" mark on the galaxy map). It hails on arrival, and the first time you
+come within 1.6 km it gives 5 000 cr and the gift-only "Claude" paint (`Game.PAINTS["claude"]`, `gift: true`); shooting it
+does no harm and is no crime. Now and then a trader flies as a MaxSoft courier (always one in the MaxSoft system) and
+chats about the build when you come close. `galaxy_gen.RENAMES` renames a few new systems after generation (Opus 51,
+MaxSoft 53 with the MaxSoft Studio, Sonnet 54, Haiku 56, the Anthropic Yards at Aurora), so no random draw moves.
+Oddities gained a context-compacting derelict log, MaxSoft and Claude hails and a misjump that reboots the drive with
+the MaxSoft logo. `--autotest --eastertest` runs only that part.
 
 ```
 python blender/scripts/make_ui_icons.py      # goods_icons.png (3x3) -> assets/ui/goods/, upgrade_icons.png (4x3) -> assets/ui/upgrades/

@@ -1,7 +1,7 @@
 {
  "id": 51,
- "name_en": "Delne Alta",
- "name_ru": "Делне Альта",
+ "name_en": "Opus",
+ "name_ru": "Опус",
  "map_pos": [
   176.62,
   45.41
@@ -35,8 +35,8 @@
  "planets": [
   {
    "id": 0,
-   "name_en": "Delne Alta A",
-   "name_ru": "Делне Альта А",
+   "name_en": "Opus A",
+   "name_ru": "Опус А",
    "type": "crystal",
    "texture": "planets/crystal_0",
    "hue_shift": -0.022,
@@ -61,8 +61,8 @@
   },
   {
    "id": 1,
-   "name_en": "Delne Alta B",
-   "name_ru": "Делне Альта Б",
+   "name_en": "Opus B",
+   "name_ru": "Опус Б",
    "type": "jungle",
    "texture": "planets/jungle_0",
    "hue_shift": 0.035,
@@ -87,8 +87,8 @@
   },
   {
    "id": 2,
-   "name_en": "Delne Alta C",
-   "name_ru": "Делне Альта В",
+   "name_en": "Opus C",
+   "name_ru": "Опус В",
    "type": "ocean",
    "texture": "planets/ocean_1",
    "hue_shift": -0.006,
@@ -115,8 +115,8 @@
  "stations": [
   {
    "id": 0,
-   "name_en": "Delne Alta A Gate",
-   "name_ru": "Врата Делне Альта А",
+   "name_en": "Opus A Gate",
+   "name_ru": "Врата Опус А",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 0,
@@ -149,8 +149,8 @@
   },
   {
    "id": 1,
-   "name_en": "Delne Alta B Outpost",
-   "name_ru": "Пост Делне Альта Б",
+   "name_en": "Opus B Outpost",
+   "name_ru": "Пост Опус Б",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 1,
@@ -183,8 +183,8 @@
   },
   {
    "id": 2,
-   "name_en": "Delne Alta C Haven",
-   "name_ru": "Гавань Делне Альта В",
+   "name_en": "Opus C Haven",
+   "name_ru": "Гавань Опус В",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 2,

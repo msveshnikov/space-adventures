@@ -491,8 +491,10 @@ const PAINTS := {
 	"stealth": {"name_ru": "Стелс", "name_en": "Stealth", "price": 6000, "hull": Color(0.16, 0.17, 0.19), "livery": Color(0.85, 0.12, 0.1)},
 	"royal": {"name_ru": "Королевская", "name_en": "Royal", "price": 9000, "hull": Color(0.36, 0.17, 0.52), "livery": Color(1.0, 0.8, 0.25)},
 	"gold": {"name_ru": "Золото", "name_en": "Gold", "price": 20000, "hull": Color(1.0, 0.78, 0.3), "livery": Color(0.12, 0.12, 0.14)},
+	# 0.2.53: not for sale - Claude gives it at Aurora (Easter)
+	"claude": {"name_ru": "Claude", "name_en": "Claude", "price": 0, "gift": true, "hull": Color(0.85, 0.47, 0.34), "livery": Color(0.98, 0.94, 0.86)},
 }
-const PAINT_ORDER := ["factory", "crimson", "cobalt", "jungle", "arctic", "stealth", "royal", "gold"]
+const PAINT_ORDER := ["factory", "crimson", "cobalt", "jungle", "arctic", "stealth", "royal", "gold", "claude"]
 
 
 func paint() -> String:
@@ -509,6 +511,8 @@ func choose_paint(id: String) -> bool:
 	if not PAINTS.has(id):
 		return false
 	if not owns_paint(id):
+		if bool(PAINTS[id].get("gift", false)):
+			return false
 		var pr := int(PAINTS[id]["price"])
 		if int(state["cash"]) < pr:
 			return false

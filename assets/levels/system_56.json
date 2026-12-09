@@ -1,7 +1,7 @@
 {
  "id": 56,
- "name_en": "Gavanaur Alta",
- "name_ru": "Гаванавр Альта",
+ "name_en": "Haiku",
+ "name_ru": "Хайку",
  "map_pos": [
   187.04,
   46.14
@@ -35,8 +35,8 @@
  "planets": [
   {
    "id": 0,
-   "name_en": "Gavanaur Alta A",
-   "name_ru": "Гаванавр Альта А",
+   "name_en": "Haiku A",
+   "name_ru": "Хайку А",
    "type": "jungle",
    "texture": "planets/jungle_1",
    "hue_shift": 0.042,
@@ -61,8 +61,8 @@
   },
   {
    "id": 1,
-   "name_en": "Gavanaur Alta B",
-   "name_ru": "Гаванавр Альта Б",
+   "name_en": "Haiku B",
+   "name_ru": "Хайку Б",
    "type": "gas_teal",
    "texture": "planets/gas_teal_1",
    "hue_shift": -0.043,
@@ -87,8 +87,8 @@
   },
   {
    "id": 2,
-   "name_en": "Gavanaur Alta C",
-   "name_ru": "Гаванавр Альта В",
+   "name_en": "Haiku C",
+   "name_ru": "Хайку В",
    "type": "ocean",
    "texture": "planets/ocean_0",
    "hue_shift": -0.04,
@@ -115,8 +115,8 @@
  "stations": [
   {
    "id": 0,
-   "name_en": "Gavanaur Alta A Haven",
-   "name_ru": "Гавань Гаванавр Альта А",
+   "name_en": "Haiku A Haven",
+   "name_ru": "Гавань Хайку А",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 0,
@@ -149,8 +149,8 @@
   },
   {
    "id": 1,
-   "name_en": "Gavanaur Alta B Station",
-   "name_ru": "Станция Гаванавр Альта Б",
+   "name_en": "Haiku B Station",
+   "name_ru": "Станция Хайку Б",
    "kind": "mining",
    "model": "architecture/station_mining.gltf",
    "planet": 1,
@@ -183,8 +183,8 @@
   },
   {
    "id": 2,
-   "name_en": "Gavanaur Alta C Outpost",
-   "name_ru": "Пост Гаванавр Альта В",
+   "name_en": "Haiku C Outpost",
+   "name_ru": "Пост Хайку В",
    "kind": "spindle",
    "model": "architecture/station_spindle.gltf",
    "planet": 2,

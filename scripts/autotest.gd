@@ -1557,11 +1557,79 @@ func _second_galaxy() -> void:
 	await wait(0.5)
 	await shot("61b_galaxy_map_all")
 	main.close_map()
+	await _easter_eggs()
 	# the Wild Heart: a pirate citadel there
 	check(PirateBase.has_base(95) and str(Game.system_brief(95).get("region", "")) == "wilds", "a pirate base in the Wild Heart")
 	w().load_system(0, "docked")
 	main._on_docked(w().docked_at)
 	await wait(0.5)
+
+
+## 0.2.53: Claude at Aurora (hail, meeting, gift, no harm from shots), a MaxSoft courier in the MaxSoft system, the renamed systems.
+func _easter_eggs() -> void:
+	check(Game.sys_name(51) in ["Опус", "Opus"] and Game.sys_name(54) in ["Сонет", "Sonnet"] and Game.sys_name(56) in ["Хайку", "Haiku"]
+		and Game.sys_name(53) in ["МаксСофт", "MaxSoft"], "systems named Opus, Sonnet, Haiku, MaxSoft")
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	# the docking tests at Aurora fly past Claude and may already have met it: start this part from scratch
+	Easter.st()["met"] = false
+	(Game.state.get("paints", []) as Array).erase("claude")
+	w().load_system(Easter.AURORA, "jump")
+	await wait(0.5)
+	var cl: AiShip = w().egg.claude
+	check(cl != null and is_instance_valid(cl) and str(cl.get_meta("callsign", "")) == "Claude" and cl.paint_id == "claude", "Claude's coral Falcon circles the Aurora Spire")
+	check(await until(func(): return w().nav_target == cl, 15.0), "Claude's hail points the nav marker at the Falcon")
+	var cash0 := int(Game.state["cash"])
+	main.hud._tx_queue.clear()
+	main.hud._tx_panel.visible = false
+	var cp := w().true_pos(cl)
+	teleport_true(cp + Vector3(0, 120, 700), cp)
+	_clear_pirates()
+	await until(func():
+		if not Easter.met():   # Claude keeps flying: stay next to it while slow frames catch up
+			teleport_true(w().true_pos(cl) + Vector3(0, 120, 700), w().true_pos(cl))
+		return Easter.met(), 10.0)
+	check(Easter.met() and Game.owns_paint("claude") and int(Game.state["cash"]) >= cash0 + Easter.GIFT, "meeting Claude: the coral paint and %d cr" % Easter.GIFT)
+	p().target = cl
+	await wait(6.0)
+	Game.settings["third_person"] = true
+	cp = w().true_pos(cl)
+	var sun := cp.normalized()   # the star is at the origin: stand on its side, so the Falcon is lit
+	teleport_true(cp - sun * 70.0 + Vector3(0, 8, 0), cp)
+	p().velocity = cl.velocity
+	await wait(0.2)
+	await shot("62_claude_meeting")
+	var wanted0 := bool(Game.state.get("wanted", false))
+	cl.hull = cl.max_hull * 0.4
+	cl.hit.emit(cl, p())
+	check(cl.hull == cl.max_hull and bool(Game.state.get("wanted", false)) == wanted0, "a shot at Claude: no harm, no crime")
+	check(Game.choose_paint("claude") and Game.paint() == "claude", "the Claude paint can be applied once given")
+	var pp := w().true_pos(p())
+	teleport_true(pp, pp + pp.normalized() * 1000.0)   # facing away from the star: the hull in full light
+	await wait(0.4)
+	await shot("62b_claude_paint")
+	Game.settings["third_person"] = false
+	Game.choose_paint("factory")
+	# MaxSoft: always one courier in the MaxSoft system
+	w().load_system(Easter.MAXSOFT, "jump")
+	main.hud._tx_queue.clear()
+	main.hud._tx_panel.visible = false
+	await wait(0.5)
+	var cou: AiShip = null
+	for s in w().ships:
+		if is_instance_valid(s) and s.has_meta("courier"):
+			cou = s
+	check(cou != null, "a MaxSoft courier flies in the MaxSoft system")
+	if cou:
+		var c0 := int(Easter.st()["courier"])
+		teleport_true(w().true_pos(cou) + Vector3(0, 80, 600), w().true_pos(cou))
+		_clear_pirates()
+		await wait(1.0)
+		check(int(Easter.st()["courier"]) == c0 + 1, "the MaxSoft courier talks when you come close")
+		await wait(1.0)
+		await shot("62c_maxsoft_courier")
+	check(Game.name_of(w().stations[0].data) in ["Студия MaxSoft", "MaxSoft Studio"], "the MaxSoft Studio station")
 
 
 ## The approach to a spaceport on each biome: screenshots (49_*) and fps. --landshots adds low and high views.
@@ -1970,6 +2038,14 @@ func _run() -> void:
 		var far_st: Node3D = w().stations[w().stations.size() - 1]
 		await _aim(w().true_pos(far_st))
 		await shot("55b_station_markers_aim")
+		get_tree().quit()
+		return
+	if Game.has_arg("--eastertest"):   # 0.2.53: the easter eggs alone
+		await wait(1.5)
+		Game.state["tutorial_done"] = true
+		main.hud.tut_panel.visible = false
+		await _easter_eggs()
+		say("DONE fails=%d" % fails)
 		get_tree().quit()
 		return
 	if Game.has_arg("--mapshots"):   # 0.2.51: the galaxy map whole and round the current system
