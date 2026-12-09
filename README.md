@@ -74,7 +74,8 @@
 - **Shared galaxy (multiplayer).** You pick a call sign on the first start. Pilots in the same system see each
   other, with names over their ships and cyan marks on the radar. They share one market, and their shots and hits
   count. Attack a lawful pilot in secure space and you become WANTED: the police hunt you, and whoever shoots you
-  down collects a 2,500 cr bounty. Leaderboards show pirates destroyed and trade profit. You can also play offline.
+  down collects a 2,500 cr bounty. Pay the fine at a station, run an errand for Marta or destroy a pirate base to
+  clear your name. Leaderboards show pirates destroyed and trade profit. You can also play offline.
 - **Upgrades.** Engine, thrusters, hyperdrive, shields, hull, energy, laser, cooling, missiles, cargo bay, scanner
   and the docking computer. Six ships, from the Sparrow to the Titan, and seven paint schemes that other pilots
   see too.
@@ -170,7 +171,10 @@ The law: attack a lawful pilot in a core or frontier system and you become wante
 "[WANTED]" tag and the police come for them: local patrols turn hostile and a Confederation squad (three ships
 in the core, two on the frontier) warps in next to the wanted pilot, pulling them out of cruise; outrun it and
 another one follows. Pirates leave a wanted pilot to the police. Hitting NPC traders or police three times is a
-crime too. Being shot down clears the record, and shooting a wanted pilot down pays a 2,500 cr bounty. The market is shared:
+crime too, but not in a fight with pirates: there a hit on a patrol or a trader counts for a quarter and does not
+turn it on you, and one hit is forgiven every 20 s. Being shot down clears the record, and so (0.2.55) do a 5,000 cr
+fine on a station's Bounties tab, one of Marta's urgent errands or a destroyed pirate base. Shooting a wanted pilot
+down pays a 2,500 cr bounty. The market is shared:
 one pilot's trades move prices for everyone, and prices recover with a 15-minute half-life. The leaderboards
 (pirates destroyed, trade profit) are on the station's Bounties tab.
 

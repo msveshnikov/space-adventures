@@ -224,6 +224,8 @@ func part_died(world: World, g: BaseGun, killer: Node) -> void:
 	bd[str(sys_id)] = int(Time.get_unix_time_from_system())
 	Game.state["base_down"] = bd
 	Game.state["bases"] = int(Game.state.get("bases", 0)) + (1 if mine else 0)
+	if mine:
+		world.pardon("base")
 	Game.notify(("Пиратская база уничтожена! Награда %d кр — получите на станции. Соберите трофеи" if Game.lang() == "ru" else
 		"The pirate base is destroyed! Bounty %d cr - collect at a station. Scoop the spoils") % pay if mine else
 		("Пиратская база уничтожена" if Game.lang() == "ru" else "The pirate base is destroyed"), "reward")

@@ -320,6 +320,12 @@ func send_died(by: int) -> void:
 		_send({"t": "died", "by": by})
 
 
+## The law let us go (a fine, Marta, a pirate base): the relay drops our PvP wanted flag too.
+func send_pardon() -> void:
+	if online:
+		_send({"t": "pardon"})
+
+
 ## Our pirates near us, 5 times a second: [[n, ship, ace, px, py, pz, qx, qy, qz, qw, vx, vy, vz, sh, hu, msh, mhu], ...]
 func send_npcs(l: Array) -> void:
 	if not online or _npc_t > 0.0:

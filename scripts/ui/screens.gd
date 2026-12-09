@@ -678,9 +678,11 @@ static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable,
 	var ru := Game.lang() == "ru"
 	v.add_child(UiKit.label("Общая галактика" if ru else "Shared galaxy", 32, UiKit.ORANGE))
 	var info := UiKit.label(("Другие пилоты летают рядом с вами: можно торговать на общем рынке, охотиться на пиратов "
-		+ "и попадать в рейтинги. Напасть на мирного пилота в защищённой системе — значит попасть в розыск.") if ru else
+		+ "и попадать в рейтинги. Напасть на мирного пилота в защищённой системе — значит попасть в розыск "
+		+ "(снять его можно штрафом на станции, поручением Марты или уничтожив пиратскую базу).") if ru else
 		("Other pilots fly next to you: one shared market, pirate hunting and leaderboards. "
-		+ "Attack a lawful pilot in secure space and you become WANTED."), 18, UiKit.TEXT)
+		+ "Attack a lawful pilot in secure space and you become WANTED "
+		+ "(a fine at a station, one of Marta's errands or a destroyed pirate base clears it)."), 18, UiKit.TEXT)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size.x = UiKit.px(520)
 	v.add_child(info)

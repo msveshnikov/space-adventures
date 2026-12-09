@@ -56,7 +56,8 @@ var _law_t := 0.0
 var _squad_due := -1.0     # seconds until a police squad arrives for a wanted player
 var _squad_cd := 0.0
 var _squads := 0            # squads sent in this system
-var _lawful_hits := 0
+var _lawful_hits := 0.0   # hits on lawful ships; 3 make a crime, one is forgiven every 20 s (0.2.55)
+var _ff_note := 0.0       # seconds until the next "careful, that is a patrol" warning
 var derelicts: Array = []   # wrecked freighters in deep systems: {key, pos (true), cargo, n, guarded, active}
 var _hunt_t := 0.0          # time in flight in the system of an active hunt job (the ace shows up after a while)
 var _hunt_spawned := false
@@ -296,7 +297,7 @@ func load_system(id: int, arrive: String = "docked", station_idx: int = 0) -> vo
 	_squad_due = -1.0
 	_squad_cd = 0.0
 	_squads = 0
-	_lawful_hits = 0
+	_lawful_hits = 0.0
 	recenter(true)
 	update_far(0.0)
 	_hunt_t = 0.0
@@ -739,10 +740,18 @@ func _on_ai_hit(s: Ship, by: Node) -> void:
 		mark_combat()
 		var ai := s as AiShip
 		if ai.faction in ["trader", "police"]:
-			ai.provoked(player)
-			# a stray shot is forgiven; the third hit on a lawful ship in policed space is a crime
-			_lawful_hits += 1
-			if _lawful_hits >= 3:
+			# a stray shot is forgiven; the third hit on a lawful ship in policed space is a crime. In a fight with
+			# pirates a hit counts for a quarter and does not turn the ship on the player (0.2.55): a patrol that came
+			# to help, caught in the crossfire, no longer starts a manhunt
+			if friendly_fire(ai):
+				_lawful_hits += 0.25
+				if _ff_note <= 0.0:
+					_ff_note = 8.0
+					Game.notify(_t("ff"), "warn")
+			else:
+				ai.provoked(player)
+				_lawful_hits += 1.0
+			if _lawful_hits >= 3.0:
 				make_wanted()
 
 
@@ -880,7 +889,11 @@ func dock(st: Station) -> void:
 	odd.on_dock()
 	var thanks := Contracts.errand_dock(sys_id, st.id)
 	if thanks != "":
+		if pardon("marta"):
+			thanks += _t("marta_pardon")
 		Game.state["marta_says"] = thanks
+	elif bool(Game.state.get("wanted", false)):
+		Game.notify(_t("fine_due") % UiKit.money(FINE), "warn")
 	Game.state["hull"] = player.hull
 	Game.remember_prices(sys_id)
 	Sfx.music("music_menu")
@@ -1791,12 +1804,43 @@ func _tut_line(step: String) -> String:
 # Attacking a lawful pilot or ship in core/frontier space makes the player wanted (online the server decides it for
 # PvP). While wanted outside wild space, local patrols turn on the player and a Confederation squad warps in next
 # to them (3 ships in the core, 2 on the frontier), interdicting cruise; if the player outruns it, another follows.
-# Wanted is cleared when the player is shot down.
+# Wanted is cleared when the player is shot down, pays the fine at a station (the Bounties tab), finishes Marta's
+# errand or destroys a pirate base (0.2.55).
+const FINE := 5000
+
+
 func make_wanted() -> void:
 	if bool(Game.state.get("wanted", false)) or int(sys.get("security", 2)) >= 2:
 		return
 	Game.state["wanted"] = true
 	Game.notify(_t("wanted"), "danger")
+
+
+## The law lets the pilot go: why = "fine" | "marta" | "base". Online the relay clears the PvP wanted flag too.
+## Returns false if the pilot was not wanted.
+func pardon(why: String) -> bool:
+	if not bool(Game.state.get("wanted", false)):
+		return false
+	Game.state["wanted"] = false
+	_lawful_hits = 0.0
+	_squad_due = -1.0
+	Net.send_pardon()
+	Game.notify(_t("pardon_" + why), "reward")
+	return true
+
+
+## A lawful ship in the middle of a fight with pirates: a patrol hunting them, or any pirate within 3 km of it or of
+## the player. A hit on it is a stray shot, not an attack (0.2.55).
+func friendly_fire(ai: AiShip) -> bool:
+	if ai.mode == "hunt_pirates" or (ai.mode == "hunt" and is_instance_valid(ai.hunt) and ai.hunt is AiShip
+			and (ai.hunt as AiShip).faction == "pirate"):
+		return true
+	for s in ships:
+		if is_instance_valid(s) and not (s as Ship).dead and (s as AiShip).faction == "pirate":
+			var at := (s as Node3D).global_position
+			if at.distance_to(ai.global_position) < 3000.0 or at.distance_to(player.global_position) < 3000.0:
+				return true
+	return false
 
 
 func law_active() -> bool:
@@ -1815,6 +1859,8 @@ func police_on_player() -> Array:
 
 func tick_law(dt: float) -> void:
 	_squad_cd = maxf(0.0, _squad_cd - dt)
+	_lawful_hits = maxf(0.0, _lawful_hits - dt / 20.0)
+	_ff_note -= dt
 	if not law_active():
 		_squad_due = -1.0
 		if not bool(Game.state.get("wanted", false)):
@@ -1966,6 +2012,13 @@ const TXT := {
 	"coop_kill": ["%s добил вашего пирата", "%s finished off your pirate"],
 	"outbreak": ["Новости: здесь пиратская вспышка — пиратов больше, награды ×1,5", "News: a pirate outbreak here - more pirates, bounties x1.5"],
 	"scan_start": ["Полиция сканирует ваш трюм — держитесь ближе 1,8 км, не уходите", "Police are scanning your hold - stay within 1.8 km, don't run"],
+	"ff": ["Осторожно: вы попали по патрулю — он бьётся с пиратами на вашей стороне", "Careful: you hit a patrol - it is fighting the pirates on your side"],
+	"fine_due": ["Вы в розыске. Штраф %s можно заплатить во вкладке «Награды»", "You are wanted. Pay the %s fine on the Bounties tab"],
+	"pardon_fine": ["Штраф уплачен — розыск снят", "Fine paid - you are no longer wanted"],
+	"pardon_marta": ["Марта замолвила за вас словечко — розыск снят", "Marta put in a word for you - you are no longer wanted"],
+	"pardon_base": ["Конфедерация благодарит за пиратскую базу — розыск снят", "The Confederation thanks you for the pirate base - you are no longer wanted"],
+	"marta_pardon": [" И ещё: я поговорила с кем надо в полиции — розыск с тебя сняли. Только больше не стреляй по патрулям!",
+		" And one more thing: I had a word with the police - you are no longer wanted. Just stop shooting at patrols!"],
 	"scan_fled": ["Вы ушли от досмотра — полиция вас разыскивает!", "You ran from a police scan - you are wanted!"],
 	"scan_caught": ["Досмотр: найдено %d т контрабанды — конфисковано, штраф %d кр", "Scan: %d t of contraband found - confiscated, fined %d cr"],
 	"scan_clean": ["Досмотр окончен: нарушений нет. Счастливого пути", "Scan complete: all clear. Fly safe"],

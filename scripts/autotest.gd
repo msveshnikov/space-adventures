@@ -447,6 +447,7 @@ func _jobs_and_deep() -> void:
 	main.station_ui.show_tab("bounties")
 	await wait(0.3)
 	await shot("16d_far_station")
+	await _pardons()
 	await _marta_errand()
 	await _autodock_planet()
 	await _oddities()
@@ -908,6 +909,59 @@ func _clear_pirates() -> void:
 			(s as Node).queue_free()
 
 
+## 0.2.55, getting out of WANTED: stray hits on a patrol fighting pirates are no crime, hits on a patrol in peace
+## time are; the Bounties tab sells the fine; a pirate base clears it too (Marta's errand: in _marta_errand).
+func _pardons() -> void:
+	w().load_system(1, "docked")
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	main.launch()
+	await wait(2.5)
+	var sec0 = w().sys.get("security", 2)
+	w().sys["security"] = 0
+	for s in w().ships.duplicate():
+		if is_instance_valid(s) and (s as AiShip).faction == "pirate" and not (s is BaseGun):
+			w().ships.erase(s)
+			(s as Node).queue_free()
+	await wait(0.2)
+	Game.state["wanted"] = false
+	w()._lawful_hits = 0.0
+	var pal := w().spawn_ai_near("police", "police", w().true_pos(p()) + p().forward() * 700.0)
+	pal.set_hunt_pirates()
+	for k in 3:
+		w()._on_ai_hit(pal, p())
+	check(not bool(Game.state.get("wanted", false)) and pal.mode == "hunt_pirates" and w()._lawful_hits < 1.0,
+		"three stray hits on a patrol fighting pirates: no crime, it keeps fighting")
+	var cop := w().spawn_ai_near("police", "police", w().true_pos(p()) + p().forward() * 900.0 + p().global_basis.x * 300.0)
+	check(not w().friendly_fire(cop), "a patrol in peace time is not in a fight")
+	for k in 3:
+		w()._on_ai_hit(cop, p())
+	check(bool(Game.state.get("wanted", false)), "three hits on a patrol in peace time: wanted")
+	for s in [pal, cop]:
+		w().ships.erase(s)
+		(s as Node).queue_free()
+	# the fine on the Bounties tab
+	Game.state["cash"] = maxi(int(Game.state["cash"]), World.FINE + 2000)
+	var c0 := int(Game.state["cash"])
+	w().dock(w().stations[0])
+	await wait(1.0)
+	main._clear_overlay()
+	main.station_ui.show_tab("bounties")
+	await wait(0.4)
+	var fb: Button = main.station_ui.fine_btn
+	check(fb != null and not fb.disabled, "Bounties tab: the fine for a wanted pilot")
+	await shot("63_fine")
+	if fb:
+		fb.pressed.emit()
+	await wait(0.4)
+	check(not bool(Game.state.get("wanted", false)) and int(Game.state["cash"]) == c0 - World.FINE, "fine paid: no longer wanted")
+	check(main.station_ui.fine_btn == null, "the fine card is gone")
+	Game.state["wanted"] = true
+	check(w().pardon("base") and not bool(Game.state.get("wanted", false)), "a pirate base clears it")
+	check(not w().pardon("fine"), "no pardon for a pilot who is not wanted")
+	w().sys["security"] = sec0
+
+
 ## Marta's urgent errand in a system 3+ jumps out: offer, take, fly, hand over; then ambush, deadline and leaving.
 func _marta_errand() -> void:
 	var sid := -1
@@ -957,10 +1011,14 @@ func _marta_errand() -> void:
 	var cash0 := int(Game.state["cash"])
 	teleport_true(w().true_pos(dest) + dest.axis_out() * 900.0, w().true_pos(dest))
 	await wait(0.5)
+	Game.state["wanted"] = true     # 0.2.55: Marta gets a wanted pilot off the hook
 	w().dock(dest)
 	await wait(1.0)
 	check(int(Game.state["cash"]) == cash0 + int(o["reward"]) and Contracts.errand().is_empty(), "errand paid on arrival")
 	check(ui.marta_dlg != null and str(ui.marta_dlg.get_meta("marta")) == "thanks", "Marta says thanks")
+	check(not bool(Game.state.get("wanted", false)) and ui.marta_dlg != null
+		and (ui.marta_dlg.get_meta("text") as Label).text.contains("розыск" if Game.lang() == "ru" else "wanted"),
+		"Marta's errand clears the wanted pilot, and she says so")
 	await shot("16f_marta_thanks")
 	ui._marta_close()
 	await wait(0.3)
@@ -2348,8 +2406,9 @@ func _run() -> void:
 	var vw: float = main.hud.top_label.get_viewport_rect().size.x
 	check(tl.position.x < vw * 0.06 and (not Game.use_touch() or tl.end.x <= vw * 0.675 + 1.0), "the system line is top-left, clear of the touch buttons (%s)" % str(tl))
 	main.touch._press("view", true)
-	await wait(0.2)
-	check(not p().third_person and not p().model.visible and p().cockpit.visible, "the VIEW button goes back to the cockpit")
+	# a slow frame on a busy machine once left 0.2 s too short: wait for the view itself (0.2.55)
+	check(await until(func(): return not p().third_person and not p().model.visible and p().cockpit.visible, 2.0),
+		"the VIEW button goes back to the cockpit")
 	# power distribution from the touch buttons
 	p().pips = Vector3(2, 2, 2)
 	main.touch._press("pip0", true)

@@ -270,6 +270,16 @@ wss.on('connection', (ws, req) => {
         }
         return;
       }
+      // the pilot paid a fine, did Marta's errand or destroyed a pirate base: no longer wanted (0.2.55)
+      case 'pardon': {
+        if (limited(c, 'pardon', 1)) return;
+        if (c.wanted) {
+          c.wanted = false;
+          toAll({ t: 'clear', id: c.id });
+          console.log(`pardon ${JSON.stringify(c.name)}`);
+        }
+        return;
+      }
       // shared pirates: the pilot whose game spawned them simulates them and sends their state to the room;
       // the others see copies, their hits go back to the owner, the owner reports the kill (and who earned it)
       case 'npc': {

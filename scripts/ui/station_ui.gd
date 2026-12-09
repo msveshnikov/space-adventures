@@ -38,6 +38,7 @@ var _left_h := 0.0
 var marta_no: Button
 var _offer: Dictionary = {}
 var marta_dlg: Control
+var fine_btn: Button      # "Pay the fine" on the Bounties tab while wanted (0.2.55)
 var _toast_id := 0
 # finger scrolling of the tab content (see _input)
 var _sc: ScrollContainer
@@ -2855,6 +2856,9 @@ func _bounties() -> void:
 	head.add_child(em)
 	head.add_child(_payout_card(ru))
 	content.add_child(hp)
+	fine_btn = null
+	if bool(Game.state.get("wanted", false)):
+		content.add_child(_fine_card(ru))
 	# --- ranks
 	var ranks := UiKit.hbox(12)
 	ranks.add_child(_rank_card("combat", ru))
@@ -2881,6 +2885,48 @@ func _bounties() -> void:
 
 
 const GOLD := Color(1.0, 0.8, 0.28)
+
+
+## 0.2.55: a wanted pilot's red card - the ways out (the fine here and now, Marta's errand, a pirate base) and the
+## button that pays the fine.
+func _fine_card(ru: bool) -> Control:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UiKit.glow_style(Color(0.2, 0.03, 0.03, 0.94), UiKit.RED, 2, 9, 0.45))
+	var h := UiKit.hbox(16)
+	pc.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = UiKit.pictogram("cuffs", UiKit.px(58), UiKit.RED)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	var v := UiKit.vbox(4)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var tl := UiKit.label("ВЫ В РОЗЫСКЕ" if ru else "YOU ARE WANTED", 24, UiKit.RED)
+	tl.add_theme_font_override("font", UiKit.bold())
+	v.add_child(tl)
+	v.add_child(_note("Полиция нападает на вас во всех системах с законом. Розыск снимут, если заплатить штраф здесь, выполнить срочное поручение Марты или уничтожить пиратскую базу." if ru else
+		"The police attack you in every lawful system. You are cleared if you pay the fine here, finish one of Marta's urgent errands or destroy a pirate base.", 16, UiKit.TEXT))
+	var can := int(Game.state["cash"]) >= World.FINE
+	var bv := UiKit.vbox(4)
+	bv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(bv)
+	fine_btn = UiKit.button(("Заплатить штраф %s" if ru else "Pay the %s fine") % UiKit.money(World.FINE), _pay_fine, 20)
+	fine_btn.custom_minimum_size.y = UiKit.px(48 if not Game.use_touch() else 56)
+	fine_btn.disabled = not can
+	bv.add_child(fine_btn)
+	if not can:
+		bv.add_child(_note("не хватает денег" if ru else "not enough cash", 14, UiKit.DIM))
+	return pc
+
+
+func _pay_fine() -> void:
+	if int(Game.state["cash"]) < World.FINE or World.inst == null:
+		return
+	Game.add_cash(-World.FINE)
+	World.inst.pardon("fine")
+	Sfx.play("ui_buy")
+	Game.save_game()
+	show_tab("bounties")
 
 
 ## The header's right card: the bounties the station just paid (they are paid on docking), or the ones still to collect
