@@ -369,6 +369,33 @@ func _text(pos: Vector2, s: String, size: int, col: Color, align := HORIZONTAL_A
 	_cv.draw_string(_font, pos, s, align, w, size, col)
 
 
+## The stations that get a name and an edge arrow on the glass (0.2.56). Up to three in the system: all of them.
+## More: those with a job or Marta's errand here, and then the first station of every planet that has none of those.
+func labelled_stations() -> Array:
+	var all: Array = world.stations.filter(func(s): return is_instance_valid(s))
+	if all.size() <= 3:
+		return all
+	var want := {}
+	for c in Contracts.active():
+		if str(c["type"]) == "delivery" and int(c["sys"]) == world.sys_id:
+			want[int(c["station"])] = true
+	var er := Contracts.errand()
+	if not er.is_empty() and int(er["sys"]) == world.sys_id:
+		want[int(er["to_st"])] = true
+	var out := []
+	var planets := {}
+	for st in all:
+		if want.has((st as Station).id):
+			out.append(st)
+			planets[int(st.data.get("planet", -1))] = true
+	for st in all:
+		var pl := int(st.data.get("planet", -1))
+		if not out.has(st) and not planets.has(pl):
+			out.append(st)
+			planets[pl] = true
+	return out
+
+
 func _arrow_or_marker(cam: Camera3D, pos: Vector3, col: Color, label: String, shape: String, small := false) -> void:
 	var vp := draw.size
 	var behind := cam.is_position_behind(pos)
@@ -836,11 +863,22 @@ func _draw_space_marks(cam: Camera3D, c: Vector2, p: PlayerShip) -> void:
 	if nav_pos != Vector3.INF:
 		_arrow_or_marker(cam, nav_pos, UiKit.GREEN, "%s  %s" % [nav_name, _fmt_dist(p.global_position.distance_to(nav_pos))], "diamond")
 	# --- every other station and spaceport (0.2.42): a smaller green marker, at any range and behind a planet too,
-	# so a second station (an errand or a job there) can be found without hunting round the planet
+	# so a second station (an errand or a job there) can be found without hunting round the planet.
+	# 0.2.56: in a system with more than three, only one per planet and the job stations get a name and an edge
+	# arrow; the rest (a second dock or works round the same planet) are a bare small diamond when on screen.
+	var named := labelled_stations()
 	for st in world.stations:
 		if st != nav_node and is_instance_valid(st):
-			_arrow_or_marker(cam, st.global_position, PORT_COL if st is Spaceport else Color(UiKit.GREEN, 0.8),
-				"%s  %s" % [Game.name_of(st.data), _fmt_dist(p.global_position.distance_to(st.global_position))], "diamond", true)
+			var col := PORT_COL if st is Spaceport else Color(UiKit.GREEN, 0.8)
+			if named.has(st):
+				_arrow_or_marker(cam, st.global_position, col,
+					"%s  %s" % [Game.name_of(st.data), _fmt_dist(p.global_position.distance_to(st.global_position))], "diamond", true)
+			elif not cam.is_position_behind(st.global_position):
+				var q := cam.unproject_position(st.global_position)
+				if Rect2(Vector2(40, 40), draw.size - Vector2(80, 80)).has_point(q):
+					var s := 7.0
+					draw.draw_polyline(PackedVector2Array([q + Vector2(0, -s), q + Vector2(s, 0), q + Vector2(0, s), q + Vector2(-s, 0),
+						q + Vector2(0, -s)]), Color(col, 0.55), 1.5)
 	# --- distress signals (derelicts in the deep)
 	for d in world.derelicts:
 		if not d["active"]:

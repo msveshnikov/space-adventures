@@ -82,7 +82,7 @@
 - **A tutorial with an instructor.** Marta Kell walks you through undocking, the beacon, a training drone, your
   first jump and your first sale. Later, three or more jumps from home, she calls with urgent errands: a window
   with her portrait, the story, Take it / Tell me more / Not now, and the reward (fee, clock, the load, the route,
-  the risk of an ambush).
+  the risk of an ambush). Jobs paid on docking show first, in a window of their own, and her call comes after it.
 - **Phone, gamepad, mouse, Android TV.** The game has touch controls with an optional gyro, a full gamepad layout
   (every menu works with the D-pad and A/B), mouse flight with a virtual stick, and an Android TV build with a
   launcher banner that also flies with the plain TV remote. The interface is in English and Russian.
@@ -150,7 +150,7 @@ of the slot, the Dock button calls traffic control. The docking computer, sold a
 from 20 km.
 
 **Landing on a planet.** A pulsing green light on a planet marks its spaceport. The HUD shows a green diamond with
-the name and distance on every station and spaceport of the system, at any range and behind planets, and the galaxy map lists a system's spaceports. Point the nose at the spaceport and press Dock: the
+the name and distance on every station and spaceport of the system, at any range and behind planets, and the galaxy map lists a system's spaceports. In a system with more than three (0.2.56), only the stations with a job or Marta's errand and one station per planet get a name; a second dock round the same planet is a small bare diamond. Point the nose at the spaceport and press Dock: the
 docking computer flies to the spaceport and down. Without it, dive into the atmosphere yourself. You come out 9 km
 from the runway. Fly through the cyan gates. The ILS cross next to the crosshair shows where the glide path is: steer
 toward the needles until they cross in the middle. Keep to the landing speed (SPD x / y) and a sink rate below about

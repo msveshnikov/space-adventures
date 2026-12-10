@@ -448,6 +448,7 @@ func _jobs_and_deep() -> void:
 	await wait(0.3)
 	await shot("16d_far_station")
 	await _pardons()
+	await _jobs_and_marks()
 	await _marta_errand()
 	await _autodock_planet()
 	await _oddities()
@@ -960,6 +961,70 @@ func _pardons() -> void:
 	check(w().pardon("base") and not bool(Game.state.get("wanted", false)), "a pirate base clears it")
 	check(not w().pardon("fine"), "no pardon for a pilot who is not wanted")
 	w().sys["security"] = sec0
+
+
+## 0.2.56: a crowded system names one station per planet plus the job stations; a delivery paid on docking shows
+## its own window before Marta's call, and "Great!" goes on to her.
+func _jobs_and_marks() -> void:
+	var sid := -1
+	for s in Game.galaxy["systems"]:
+		var i := int(s["id"])
+		var sts: Array = Game.system_data(i).get("stations", [])
+		if Contracts.hops_from_home(i) >= Contracts.ERRAND_HOPS and sts.size() >= 4 and Game.space_stations(i).size() == sts.size() \
+				and int(sts[0].get("planet", -1)) == int(sts[1].get("planet", -2)):
+			sid = i
+			break
+	check(sid >= 0, "a far system with 4+ stations, two round one planet")
+	if sid < 0:
+		return
+	var n: int = Game.system_data(sid)["stations"].size()
+	var planets := {}
+	for s in Game.system_data(sid)["stations"]:
+		planets[int(s.get("planet", -1))] = true
+	Game.state["contracts"] = []
+	Game.state["errand"] = {}
+	Game.state["errand_cool"] = {}
+	Game.state["cargo"] = {}
+	w().load_system(sid, "docked", 0)
+	main._on_docked(w().docked_at)
+	await wait(0.5)
+	main.station_ui._marta_close()
+	var hud = main.hud
+	var named: Array = hud.labelled_stations()
+	check(named.size() == planets.size() and named.has(w().stations[0]) and not named.has(w().stations[1]),
+		"%d stations: %d named, one per planet" % [n, named.size()])
+	var good: String = Game.goods_by_id.keys()[0]
+	Game.state["contracts"] = [{"id": "at_jobwin", "type": "delivery", "sys": sid, "station": 1, "good": good, "qty": 2, "reward": 1234}]
+	named = hud.labelled_stations()
+	check(named.has(w().stations[1]) and not named.has(w().stations[0]) and named.size() == planets.size(),
+		"the job's station is named instead of its planet's first one")
+	main.launch()
+	await wait(1.0)
+	await shot("64_station_marks")
+	# dock at the job's station with the goods aboard: the job window first, then Marta
+	Game.state["cargo"] = {good: 2}
+	Game.cargo_changed.emit()
+	var c0 := int(Game.state["cash"])
+	w().load_system(sid, "docked", 1)
+	Game.state["jobs_paid"] = []
+	Contracts.on_dock(sid, 1)
+	main._on_docked(w().docked_at)
+	await wait(1.0)
+	var ui: StationUi = main.station_ui
+	check(int(Game.state["cash"]) == c0 + 1234 and Contracts.active().is_empty(), "the delivery is paid")
+	check(ui.marta_dlg != null and main.overlay == ui.marta_dlg and str(ui.marta_dlg.get_meta("marta")) == "jobs",
+		"the job window comes before Marta")
+	await shot("65_jobs_done")
+	if ui.marta_dlg != null and ui.marta_dlg.has_meta("ok"):
+		(ui.marta_dlg.get_meta("ok") as Button).pressed.emit()
+	await wait(0.5)
+	check(ui.marta_dlg != null and main.overlay == ui.marta_dlg and str(ui.marta_dlg.get_meta("marta")) == "offer",
+		"then Marta calls with her errand")
+	if ui.marta_dlg:
+		(ui.marta_dlg.get_meta("on_cancel") as Callable).call()
+	await wait(0.3)
+	check(main.overlay == null, "and her window closes")
+	Game.state["errand_cool"] = {}
 
 
 ## Marta's urgent errand in a system 3+ jumps out: offer, take, fly, hand over; then ambush, deadline and leaving.

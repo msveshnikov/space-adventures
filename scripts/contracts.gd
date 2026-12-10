@@ -197,6 +197,11 @@ static func _complete(c: Dictionary, paid_now: bool) -> void:
 			a.remove_at(i)
 			break
 	_done(str(c["id"]))
+	if paid_now:   # the station shows what this docking paid before Marta's window (0.2.56)
+		var pd: Array = Game.state.get("jobs_paid", [])
+		pd.append({"type": str(c["type"]), "sys": int(c["sys"]), "station": int(c.get("station", -1)),
+			"good": str(c.get("good", "")), "qty": int(c.get("qty", 0)), "reward": r})
+		Game.state["jobs_paid"] = pd
 
 
 ## Docking: hand over deliveries for this station, close scouting jobs for this system.

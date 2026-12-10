@@ -368,24 +368,37 @@ func open(st: Station) -> void:
 
 ## Marta calls in far systems: her thanks for a finished errand, or a new urgent one - since 0.2.41 in a window of
 ## its own (Screens.marta, after concept/ui/dialogue.png) instead of the strip over the tabs.
+## Since 0.2.56 the jobs this docking paid come first, in a window of their own: Marta's call used to cover the
+## "Job done!" toasts, and a pilot who brought 20 t somewhere never saw that it counted.
 func _marta() -> void:
+	var jobs: Array = Game.state.get("jobs_paid", [])
+	Game.state.erase("jobs_paid")
 	var says := str(Game.state.get("marta_says", ""))
+	var next := Callable()
 	if says != "":
 		Game.state["marta_says"] = ""
 		var paid: Dictionary = Game.state.get("marta_paid", {})
 		Game.state.erase("marta_paid")
-		_show_marta(Screens.marta(paid, 0, true, says, func(): pass, _marta_close))
+		next = func(): _show_marta(Screens.marta(paid, 0, true, says, func(): pass, _marta_close))
+	elif station != null:
+		_offer = Contracts.errand_offer(int(Game.state["system"]), station.id)
+		if not _offer.is_empty():
+			var o := _offer
+			next = func():
+				_show_marta(Screens.marta(o, int(o["qty"]) - Game.cargo_free(), false, Contracts.errand_story(o), _marta_take, func():
+					Contracts.errand_decline(o)
+					_marta_close()))
+				Sfx.play("ui_click")
+	if not next.is_valid():
 		return
-	if station == null:
+	if jobs.is_empty():
+		next.call()
 		return
-	_offer = Contracts.errand_offer(int(Game.state["system"]), station.id)
-	if _offer.is_empty():
-		return
-	var need := int(_offer["qty"]) - Game.cargo_free()
-	_show_marta(Screens.marta(_offer, need, false, Contracts.errand_story(_offer), _marta_take, func():
-		Contracts.errand_decline(_offer)
-		_marta_close()))
-	Sfx.play("ui_click")
+	var go_on := func():
+		_marta_close()
+		next.call()
+	_show_marta(Screens.jobs_done(jobs, int(Game.state.get("bounty_paid_here", 0)), go_on))
+	Sfx.play("ui_buy")
 
 
 func _show_marta(c: Control) -> void:

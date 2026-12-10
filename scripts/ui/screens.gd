@@ -589,6 +589,54 @@ static func marta(o: Dictionary, need: int, paid: bool, text: String, on_take: C
 	return root
 
 
+## What this docking paid (0.2.56): the delivered and scouting jobs, the pirate bounties. It comes before Marta's
+## window, which used to cover the "Job done!" toasts. on_ok goes on to her.
+static func jobs_done(jobs: Array, bounty: int, on_ok: Callable) -> Control:
+	var ru := Game.lang() == "ru"
+	var root := _modal(Color(0, 0.02, 0.05, 0.55))
+	root.set_meta("marta", "jobs")
+	root.set_meta("on_cancel", on_ok)
+	var v := root.get_meta("box") as VBoxContainer
+	var hb := UiKit.hbox(UiKit.px(10))
+	hb.add_child(_stripes(26))
+	var one := jobs.size() == 1
+	var tl := UiKit.label((("ЗАДАНИЕ ВЫПОЛНЕНО" if one else "ЗАДАНИЯ ВЫПОЛНЕНЫ") if ru else ("JOB DONE" if one else "JOBS DONE")), 28, UiKit.GREEN)
+	tl.add_theme_font_override("font", UiKit.bold())
+	hb.add_child(tl)
+	v.add_child(hb)
+	v.add_child(_hline(UiKit.TEAL))
+	var gold := Color(1.0, 0.84, 0.35)
+	var tons := "т" if ru else "t"
+	var total := bounty
+	var rows := UiKit.vbox(UiKit.px(6))
+	rows.custom_minimum_size.x = UiKit.px(560)
+	v.add_child(rows)
+	for j in jobs:
+		var r := int(j.get("reward", 0))
+		total += r
+		var line := ""
+		var icon: Texture2D
+		if str(j.get("type", "")) == "delivery":
+			icon = StationUi.good_icon(str(j["good"]))
+			line = ("Доставка: %d %s «%s» → %s" if ru else "Delivery: %d %s of %s → %s") % [int(j["qty"]), tons,
+				Contracts.good_name(str(j["good"])), Contracts.station_name(int(j["sys"]), int(j["station"]))]
+		else:
+			icon = UiKit.pictogram("route", UiKit.px(30), UiKit.TEAL)
+			line = ("Разведка: карты системы %s" if ru else "Scouting: charts of %s") % Game.sys_name(int(j["sys"]))
+		rows.add_child(_reward_row(icon, "%s   +%s" % [line, UiKit.money(r)], UiKit.TEXT))
+	if bounty > 0:
+		rows.add_child(_reward_row(UiKit.pictogram("skull", UiKit.px(30), UiKit.ORANGE), ("Награды за пиратов   +%s" if ru else
+			"Pirate bounties   +%s") % UiKit.money(bounty), UiKit.TEXT))
+	rows.add_child(_reward_row(UiKit.pictogram("coins", UiKit.px(30), gold), ("Итого: +%s" if ru else "Total: +%s") % UiKit.money(total),
+		UiKit.GREEN, 23))
+	var ok := UiKit.accent_button("Отлично!" if ru else "Great!", on_ok, 24)
+	ok.name = "Ok"
+	v.add_child(ok)
+	root.set_meta("ok", ok)
+	root.set_meta("focus", ok)
+	return root
+
+
 ## The orange "///" in front of a title.
 static func _stripes(size: int) -> Label:
 	var l := UiKit.label("///", size, UiKit.ORANGE)

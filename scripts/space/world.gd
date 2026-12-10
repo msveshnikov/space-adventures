@@ -885,6 +885,7 @@ func dock(st: Station) -> void:
 		Game.state["pending_bounty"] = 0
 		Game.state["bounty_total"] = int(Game.state.get("bounty_total", 0)) + b
 		Game.notify(_t("bounty_paid") % b, "reward")
+	Game.state["jobs_paid"] = []
 	Contracts.on_dock(sys_id, st.id)
 	odd.on_dock()
 	var thanks := Contracts.errand_dock(sys_id, st.id)
