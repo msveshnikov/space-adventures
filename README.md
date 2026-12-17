@@ -187,7 +187,7 @@ most 8 pirates within 20 km. Job pirates (a hunted ace, ambushes) still come, an
 sends an SOS to everyone online.
 
 Server: `server/relay.js` (Node 22+, `ws`, built-in `node:sqlite`). To deploy it, run `bash server/deploy.sh`.
-It runs as the systemd service `space-relay` on 127.0.0.1:8092 behind nginx at `wss://severance.lol/space-ws`,
+It runs as the systemd service `space-relay` on 127.0.0.1:8092 behind nginx at `wss://maxims.top/space-ws`,
 and keeps its data in `~/space-relay/data`. For debugging, use `-- --server=ws://127.0.0.1:8092` or `--offline`.
 To check with two clients, run `godot --path . -- --fresh --pilot=TestA --mptest=A` and, 4 s later,
 `... --pilot=TestB --mptest=B`. B shoots A, so A's shield drops and B becomes wanted. The test writes

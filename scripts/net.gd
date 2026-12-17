@@ -1,5 +1,5 @@
 extends Node
-## Autoload "Net": the shared galaxy (server/relay.js at wss://severance.lol/space-ws).
+## Autoload "Net": the shared galaxy (server/relay.js at wss://maxims.top/space-ws).
 ## Account = pilot name + secret device key (user://account.json); progress lives on the server; a room per star
 ## system; ship state 5 times a second; PvP hits, the law (wanted pilots), shared prices and the leaderboard.
 ## Shared pirates: the game that spawned them simulates them and sends them to the room (npc), the others show copies
@@ -25,7 +25,7 @@ signal npc_died(owner: int, m: Dictionary)
 signal pirate_hit(from_id: int, n: int, dmg: float)
 signal base_hit(from_id: int, i: int, dmg: float)
 
-const DEFAULT_SERVER := "wss://severance.lol/space-ws"
+const DEFAULT_SERVER := "wss://maxims.top/space-ws"
 var ACCOUNT := "user://account.json"
 
 var server := DEFAULT_SERVER

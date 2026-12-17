@@ -8,7 +8,7 @@
 // others in the system see copies, can shoot them and earn the bounty (messages npc*, phit, distress).
 //
 //   PORT=8092 HOST=127.0.0.1 node relay.js
-//   clients connect to wss://severance.lol/space-ws
+//   clients connect to wss://maxims.top/space-ws
 //
 // Logs: readable lines to stdout (journalctl -u space-relay). Data: data/space.sqlite, data/prices.json.
 // Usage log: every finished pilot session is appended as one JSON line to data/sessions.jsonl (see stats.js).
