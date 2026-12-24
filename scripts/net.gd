@@ -1,7 +1,7 @@
 extends Node
 ## Autoload "Net": the shared galaxy (server/relay.js at wss://maxims.top/space-ws).
 ## Account = pilot name + secret device key (user://account.json); progress lives on the server; a room per star
-## system; ship state 5 times a second; PvP hits, the law (wanted pilots), shared prices and the leaderboard.
+## system; ship state 10 times a second, stamped with our simulation clock (NetTrack plays it back smoothly); PvP hits, the law (wanted pilots), shared prices and the leaderboard.
 ## Shared pirates: the game that spawned them simulates them and sends them to the room (npc), the others show copies
 ## and send their hits to the owner (npchit), pirates' hits on other pilots go to them (phit), the owner reports the
 ## kill with the killer and helpers (npcdie); a pirate attack sends an SOS to everybody online (distress).
@@ -18,7 +18,7 @@ signal player_fire(id: int, m: Dictionary)
 signal got_hit(from_id: int, dmg: float, from_name: String)
 signal top_changed
 signal where_changed
-signal npc_state(owner: int, list: Array)
+signal npc_state(owner: int, list: Array, ts: float)
 signal npc_fire(owner: int, m: Dictionary)
 signal npc_hit(from_id: int, n: int, dmg: float)
 signal npc_died(owner: int, m: Dictionary)
@@ -152,6 +152,12 @@ func _process(dt: float) -> void:
 	_npc_t -= dt
 
 
+## The sender's clock in a message, -1 from builds before 0.2.58.
+func ts_of(m: Dictionary) -> float:
+	var t = m.get("ts")
+	return float(t) if t is float or t is int else -1.0
+
+
 func _send(m: Dictionary) -> void:
 	if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		ws.send_text(JSON.stringify(m))
@@ -230,7 +236,7 @@ func _on_message(m: Dictionary) -> void:
 		"killfeed":
 			Game.notify(("%s сбил %s" if Game.lang() == "ru" else "%s shot down %s") % [str(m.get("killer", "")), str(m.get("victim", ""))], "info")
 		"npc":
-			npc_state.emit(int(m["id"]), m.get("l", []))
+			npc_state.emit(int(m["id"]), m.get("l", []), ts_of(m))
 		"npcfire":
 			npc_fire.emit(int(m["id"]), m)
 		"npchit":
@@ -295,9 +301,9 @@ func join(sys: int, docked: bool) -> void:
 func send_state(true_pos: Vector3, q: Quaternion, vel: Vector3, shield: float, hull: float, docked: bool, thr: float) -> void:
 	if not online or _send_t > 0.0:
 		return
-	_send_t = 0.2
-	_send({"t": "s", "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
-		"q": [snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001)],
+	_send_t = 0.2 if docked else maxf(0.1 + _send_t, 0.05)
+	_send({"t": "s", "ts": NetTrack.stamp(), "p": [snappedf(true_pos.x, 0.01), snappedf(true_pos.y, 0.01), snappedf(true_pos.z, 0.01)],
+		"q": [snappedf(q.x, 0.0001), snappedf(q.y, 0.0001), snappedf(q.z, 0.0001), snappedf(q.w, 0.0001)],
 		"v": [snappedf(vel.x, 0.1), snappedf(vel.y, 0.1), snappedf(vel.z, 0.1)], "sh": int(shield), "hu": int(hull), "dk": docked,
 		"ship": Game.state.get("ship", "sparrow"), "th": snappedf(thr, 0.01), "pt": Game.paint()})
 
@@ -306,7 +312,7 @@ func send_fire(true_pos: Vector3, dir: Vector3) -> void:
 	if not online or _fire_t > 0.0:
 		return
 	_fire_t = 0.15
-	_send({"t": "fire", "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
+	_send({"t": "fire", "ts": NetTrack.stamp(), "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
 		"d": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001), snappedf(dir.z, 0.001)]})
 
 
@@ -326,17 +332,17 @@ func send_pardon() -> void:
 		_send({"t": "pardon"})
 
 
-## Our pirates near us, 5 times a second: [[n, ship, ace, px, py, pz, qx, qy, qz, qw, vx, vy, vz, sh, hu, msh, mhu], ...]
+## Our pirates near us, 10 times a second (a big gang 5 times): [[n, ship, ace, px, py, pz, qx, qy, qz, qw, vx, vy, vz, sh, hu, msh, mhu], ...]
 func send_npcs(l: Array) -> void:
 	if not online or _npc_t > 0.0:
 		return
-	_npc_t = 0.2
-	_send({"t": "npc", "l": l})
+	_npc_t = 0.1 if l.size() <= 6 else 0.2
+	_send({"t": "npc", "ts": NetTrack.stamp(), "l": l})
 
 
 func send_npc_fire(n: int, true_pos: Vector3, dir: Vector3) -> void:
 	if online:
-		_send({"t": "npcfire", "n": n, "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
+		_send({"t": "npcfire", "ts": NetTrack.stamp(), "n": n, "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
 			"d": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001), snappedf(dir.z, 0.001)]})
 
 

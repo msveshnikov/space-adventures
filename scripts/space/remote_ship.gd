@@ -1,17 +1,11 @@
 class_name RemoteShip
 extends Ship
-## Another pilot in the shared galaxy. Its owner simulates it; we interpolate the received state, show a name tag,
-## and our hits are sent to the server (the owner applies the damage).
+## Another pilot in the shared galaxy. Its owner simulates it; NetTrack plays the received states back
+## smoothly whatever the ping; we show a name tag, and our hits are sent to the server (the owner applies the damage).
 
 var net_id := -1
 var pilot := ""
-var _from_p := Vector3.ZERO
-var _to_p := Vector3.ZERO
-var _from_q := Quaternion.IDENTITY
-var _to_q := Quaternion.IDENTITY
-var _vel := Vector3.ZERO
-var _t := 1.0
-var _last := 0.0
+var track := NetTrack.new()
 var tag: Label3D
 var net_throttle := 0.5
 
@@ -47,29 +41,29 @@ func apply_state(m: Dictionary, world: World) -> void:
 	var p: Array = m.get("p", [0, 0, 0])
 	var q: Array = m.get("q", [0, 0, 0, 1])
 	var v: Array = m.get("v", [0, 0, 0])
-	var tp := Vector3(p[0], p[1], p[2])
-	_vel = Vector3(v[0], v[1], v[2])
-	_from_p = position if _t < 1.0 or _last > 0.0 else tp
-	_to_p = tp + _vel * 0.2
-	_from_q = quaternion if _last > 0.0 else Quaternion(q[0], q[1], q[2], q[3]).normalized()
-	_to_q = Quaternion(q[0], q[1], q[2], q[3]).normalized()
-	_t = 0.0
-	_last = 0.001
+	track.push(Time.get_ticks_msec(), Net.ts_of(m), Vector3(p[0], p[1], p[2]), Quaternion(q[0], q[1], q[2], q[3]).normalized(),
+		Vector3(v[0], v[1], v[2]))
+	_show_track()
 	shield = float(m.get("sh", shield))
 	hull = float(m.get("hu", hull))
 	net_throttle = float(m.get("th", 0.5))
 	var pt := str(m.get("pt", "factory"))
 	if pt != paint_id:
 		apply_paint(pt)
-	velocity = _vel
 	_refresh_tag()
 
 
+func _show_track() -> void:
+	position = track.pos
+	quaternion = track.rot
+	velocity = track.vel
+
+
 func _physics_process(dt: float) -> void:
-	_last += dt
-	_t = minf(1.0, _t + dt / 0.2)
-	position = _from_p.lerp(_to_p, _t) if _t < 1.0 else _to_p + _vel * (_t - 1.0)
-	quaternion = _from_q.slerp(_to_q, _t)
+	track.advance(Time.get_ticks_msec(), dt)
+	_show_track()
+	for d in track.due_shots():
+		_show_shot(d)
 	for e in engines:
 		var pl: MeshInstance3D = e[1]
 		var k := clampf(net_throttle, 0.08, 1.6)
@@ -98,8 +92,8 @@ func take_damage(amount: float, by: Node, at: Vector3, collision := false) -> vo
 		World.inst.fx.shield_flash(at, radius * 1.4)
 
 
-func show_fire(true_from: Vector3, dir: Vector3) -> void:
-	var from := World.inst.to_global_from_true(true_from)
+func _show_shot(dir: Vector3) -> void:
+	var from := lasers[0].global_position if not lasers.is_empty() else global_position
 	World.inst.proj.bolt(from, dir * 1700.0 + velocity, self, 0.0, Color(0.3, 1.0, 0.9))
 	Sfx.play_at("laser_enemy", from, -4.0)
 

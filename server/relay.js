@@ -1,7 +1,7 @@
 // Space Adventures multiplayer server.
 //
-// One shared galaxy: a room per star system. Clients send their ship state ~5 times a second; the server forwards
-// it to everyone else in the same system. It also keeps accounts (pilot name + secret device key, unique names),
+// One shared galaxy: a room per star system. Clients send their ship state ~10 times a second, stamped with their own
+// clock (ts); the server forwards it to everyone else in the same system. It also keeps accounts (pilot name + secret device key, unique names),
 // server-side progress, shared market prices (sales push a price down for everyone, it drifts back to normal),
 // PvP law (attacking a lawful pilot in a core/frontier system makes you wanted, with a bounty) and the global
 // leaderboard (pirate kills, trade profit). Pirates are shared: the game that spawned them simulates them and the
@@ -157,6 +157,21 @@ function toRoom(sys, obj, except) {
   for (const c of room) if (c !== except && c.ws.readyState === c.ws.OPEN) c.ws.send(text);
 }
 
+// Ship states: a newer one follows in 0.1 s, so whoever cannot keep up (a slow phone link) skips some instead of
+// getting an ever longer queue and seeing everybody further and further in the past.
+const MAX_QUEUE = 24 * 1024;
+function stateToRoom(sys, obj, except) {
+  const room = rooms.get(sys);
+  if (!room) return;
+  const text = JSON.stringify(obj);
+  for (const c of room) if (c !== except && c.ws.readyState === c.ws.OPEN && c.ws.bufferedAmount < MAX_QUEUE) c.ws.send(text);
+}
+
+// The sender's clock; left out (undefined) for clients before 0.2.58.
+function stamp(m) {
+  return Number.isFinite(m.ts) ? m.ts : undefined;
+}
+
 function toAll(obj) {
   const text = JSON.stringify(obj);
   for (const c of clients.values()) if (c.account && c.ws.readyState === c.ws.OPEN) c.ws.send(text);
@@ -224,22 +239,23 @@ wss.on('connection', (ws, req) => {
         }
         return;
       }
+      // the limits leave room for the burst that comes in one go after a lost packet on a long link
       case 's': {
-        if (c.sys == null || limited(c, 's', 12)) return;
+        if (c.sys == null || limited(c, 's', 40)) return;
         c.docked = !!m.dk;
         c.ship = String(m.ship || 'sparrow').slice(0, 24);
         if (!c.ships.includes(c.ship) && c.ships.length < 8) c.ships.push(c.ship);
         c.paint = String(m.pt || 'factory').slice(0, 16);
-        toRoom(c.sys, { t: 's', id: c.id, p: m.p, q: m.q, v: m.v, sh: m.sh, hu: m.hu, dk: c.docked, th: m.th, ship: c.ship, pt: c.paint }, c);
+        stateToRoom(c.sys, { t: 's', id: c.id, ts: stamp(m), p: m.p, q: m.q, v: m.v, sh: m.sh, hu: m.hu, dk: c.docked, th: m.th, ship: c.ship, pt: c.paint }, c);
         return;
       }
       case 'fire': {
-        if (c.sys == null || limited(c, 'fire', 15)) return;
-        toRoom(c.sys, { t: 'fire', id: c.id, p: m.p, d: m.d, k: m.k }, c);
+        if (c.sys == null || limited(c, 'fire', 30)) return;
+        toRoom(c.sys, { t: 'fire', id: c.id, ts: stamp(m), p: m.p, d: m.d, k: m.k }, c);
         return;
       }
       case 'hit': {
-        if (c.sys == null || limited(c, 'hit', 20)) return;
+        if (c.sys == null || limited(c, 'hit', 40)) return;
         const target = clients.get(Number(m.to));
         if (!target || target.sys !== c.sys || target.docked) return;
         const dmg = Math.max(0, Math.min(Number(m.dmg) || 0, 70));
@@ -283,13 +299,13 @@ wss.on('connection', (ws, req) => {
       // shared pirates: the pilot whose game spawned them simulates them and sends their state to the room;
       // the others see copies, their hits go back to the owner, the owner reports the kill (and who earned it)
       case 'npc': {
-        if (c.sys == null || limited(c, 'npc', 8) || !Array.isArray(m.l)) return;
-        toRoom(c.sys, { t: 'npc', id: c.id, l: m.l.slice(0, 16) }, c);
+        if (c.sys == null || limited(c, 'npc', 40) || !Array.isArray(m.l)) return;
+        stateToRoom(c.sys, { t: 'npc', id: c.id, ts: stamp(m), l: m.l.slice(0, 16) }, c);
         return;
       }
       case 'npcfire': {
-        if (c.sys == null || limited(c, 'npcfire', 20)) return;
-        toRoom(c.sys, { t: 'npcfire', id: c.id, n: Number(m.n), p: m.p, d: m.d }, c);
+        if (c.sys == null || limited(c, 'npcfire', 40)) return;
+        toRoom(c.sys, { t: 'npcfire', id: c.id, ts: stamp(m), n: Number(m.n), p: m.p, d: m.d }, c);
         return;
       }
       case 'npchit': {

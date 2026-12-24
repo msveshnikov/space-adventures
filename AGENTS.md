@@ -46,6 +46,10 @@ curl -sI https://maxims.top/space/index.pck
 <url> 2> log.txt` (локально `python -m http.server` в build/web), строки `AUTOTEST HITCH` / `warm-up:` в логе.
 Встроенный браузер для этого не годится: при свёрнутом окне Claude страница не рисуется.
 
+Плавность чужих кораблей при плохой связи: `"$G" --headless --path . -s tools/net_smooth_check.gd` (модель сети) или
+живьём: релей на 8092, `node tools/lag_proxy.js 8093 ws://127.0.0.1:8092 125 40 0.03` и два клиента
+`-- --fresh --server=ws://127.0.0.1:8093 --pilot=A --mptest=FA` / `--pilot=B --mptest=FB`.
+
 Перед релизом поднимать `config/version` (project.godot) и `version/code`, `version/name` (Android в export_presets.cfg).
 **После каждого релиза — карточка на портале:** строка `<span class="size">vX.Y.Z · ≈ N MB …</span>` у Space Adventures
 в `C:\My-progs\Godot\maxims\index.html` должна показывать последнюю версию и размер APK. Ту же правку — в живом

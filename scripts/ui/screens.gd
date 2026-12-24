@@ -719,12 +719,40 @@ static func crashed(cargo_lost: int, on_continue: Callable) -> Control:
 	return root
 
 
-## First start: the pilot's name in the shared galaxy (or play offline).
+## First start: the pilot's name in the shared galaxy (or play offline). The field and its button come first and, where
+## the system brings up an on-screen keyboard, the window sits at the very top: the keyboard takes the lower half of a
+## phone's screen, and pilots had to type their name blind under it (before 0.2.58).
 static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable, error: String = "") -> Control:
 	var root := _modal()
 	var v := root.get_meta("box") as VBoxContainer
 	var ru := Game.lang() == "ru"
-	v.add_child(UiKit.label("Общая галактика" if ru else "Shared galaxy", 32, UiKit.ORANGE))
+	if Game.use_touch() or Game.is_mobile() or DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		var cc := root.get_meta("center") as CenterContainer
+		cc.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		root.ready.connect(func(): cc.offset_top = UiKit.safe_insets(root).y + UiKit.px(6))
+	v.add_child(UiKit.label("Ваш позывной в галактике" if ru else "Your pilot call sign", 28, UiKit.ORANGE))
+	var row := UiKit.hbox(12)
+	var le := LineEdit.new()
+	le.max_length = 20
+	le.placeholder_text = "Орёл-7" if ru else "Hawk-7"
+	le.custom_minimum_size = Vector2(UiKit.px(330), UiKit.px(48))
+	le.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	le.add_theme_font_size_override("font_size", UiKit.px(24))
+	row.add_child(le)
+	var err := UiKit.label(error, 18, UiKit.RED)
+	err.visible = error != ""
+	var go := func():
+		var n := le.text.strip_edges()
+		if n.length() >= 2:
+			DisplayServer.virtual_keyboard_hide()
+			on_ok.call(n)
+		else:
+			err.text = "Введите имя: хотя бы 2 символа" if ru else "Type a name: at least 2 characters"
+			err.visible = true
+	le.text_submitted.connect(func(_t: String): go.call())
+	row.add_child(UiKit.accent_button("В галактику" if ru else "Fly online", go, 24))
+	v.add_child(row)
+	v.add_child(err)
 	var info := UiKit.label(("Другие пилоты летают рядом с вами: можно торговать на общем рынке, охотиться на пиратов "
 		+ "и попадать в рейтинги. Напасть на мирного пилота в защищённой системе — значит попасть в розыск "
 		+ "(снять его можно штрафом на станции, поручением Марты или уничтожив пиратскую базу).") if ru else
@@ -734,28 +762,13 @@ static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable,
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size.x = UiKit.px(520)
 	v.add_child(info)
-	v.add_child(UiKit.label("Позывной пилота:" if ru else "Pilot call sign:", 20, UiKit.TEAL))
-	var le := LineEdit.new()
-	le.max_length = 20
-	le.placeholder_text = "Орёл-7" if ru else "Hawk-7"
-	le.custom_minimum_size = Vector2(UiKit.px(520), UiKit.px(48))
-	le.add_theme_font_size_override("font_size", UiKit.px(24))
-	v.add_child(le)
-	if error != "":
-		v.add_child(UiKit.label(error, 18, UiKit.RED))
-	var go := func():
-		var n := le.text.strip_edges()
-		if n.length() >= 2:
-			on_ok.call(n)
-	le.text_submitted.connect(func(_t: String): go.call())
 	var h := UiKit.hbox(12)
-	var fly := UiKit.accent_button("В галактику" if ru else "Fly online", go, 24)
-	h.add_child(fly)
 	h.add_child(UiKit.button("Играть офлайн" if ru else "Play offline", on_offline, 20))
 	h.add_child(UiKit.button(Game.t("back"), on_back, 20))
 	v.add_child(h)
 	root.ready.connect(func(): le.grab_focus.call_deferred())
 	root.set_meta("focus", le)
+	root.set_meta("field", le)
 	root.set_meta("on_cancel", on_back)
 	return root
 
@@ -828,4 +841,5 @@ static func _modal(shade: Color = Color(0, 0.02, 0.05, 0.75)) -> Control:
 	root.resized.connect(func(): fit.call_deferred())
 	root.ready.connect(func(): fit.call_deferred())
 	root.set_meta("box", v)
+	root.set_meta("center", cc)
 	return root

@@ -44,7 +44,9 @@ func _ready() -> void:
 	show_title()
 	if Game.arg_value("--pilot") != "":
 		var role := Game.arg_value("--mptest", "A")
-		if role.begins_with("P"):
+		if role.begins_with("F"):
+			_mp_smooth(Game.arg_value("--pilot"), role)
+		elif role.begins_with("P"):
 			_mp_pirates(Game.arg_value("--pilot"), role)
 		else:
 			_mp_test(Game.arg_value("--pilot"), role)
@@ -87,6 +89,74 @@ func _mp_test(pilot: String, role: String) -> void:
 	print("MPTEST %s online=%s id=%d remotes=%d hull=%d shield=%d wanted=%s pilots=%d" % [role, Net.online, Net.my_id,
 		world.remotes.size(), int(p.hull), int(p.shield), str(Game.state.get("wanted", false)), Net.players_online])
 	await _wait(2.0)
+	get_tree().quit()
+
+
+## How smoothly we see another pilot over a bad link (0.2.58): `node tools/lag_proxy.js 8093 ws://127.0.0.1:8092 125 40
+## 0.03`, then `-- --fresh --server=ws://127.0.0.1:8093 --pilot=Name --mptest=FA` and `... --mptest=FB`. B flies loops
+## and shoots; A stands 600 m away with two pirates and measures how B's ship moves on its screen; B watches the copies
+## of the pirates.
+func _mp_smooth(pilot: String, role: String) -> void:
+	await get_tree().process_frame
+	await _connect_then_play(pilot)
+	await _wait(1.0)
+	launch()
+	mouse_flight = false
+	await _wait(3.0)
+	var p := world.player
+	p.autopilot = ""
+	p.auto_input = false
+	p.set_physics_process(false)          # flown by hand below, without the ship's own physics
+	var base := world.true_pos(world.stations[0]) + Vector3(0, 900, 14000)
+	if role == "FA":
+		p.global_position = world.to_global_from_true(base + Vector3(0, 0, 900))
+		p.velocity = Vector3.ZERO
+		world.spawn_pirates(false, base + Vector3(0, 400, -1500))
+	var last := {}
+	var still := 0
+	var leap := 0
+	var worst := 0.0
+	var n := 0
+	var lag := 0.0
+	var shots := 0
+	var t := 0.0
+	while t < 28.0:
+		await get_tree().physics_frame
+		var dt := get_physics_process_delta_time()
+		t += dt
+		p.hull = p.max_hull
+		p.shield = p.max_shield
+		if role == "FB":
+			var at := func(x: float) -> Vector3: return base + Vector3(sin(x * 0.55) * 420.0, sin(x * 0.9) * 160.0, cos(x * 0.4) * 380.0)
+			var a: Vector3 = at.call(t)
+			p.velocity = ((at.call(t + 0.01) as Vector3) - a) / 0.01
+			p.global_position = world.to_global_from_true(a)
+			p.global_basis = Basis.looking_at(p.velocity.normalized(), Vector3.UP)
+			if fmod(t, 3.0) < 1.0:
+				p.heat = 0.0
+				p.energy = p.max_energy
+				p._fire_cd -= dt
+				if p.fire_lasers(p.forward()):
+					shots += 1
+		var seen: Array = world.remotes.values() if role == "FA" else world.npcs.values()
+		for s in seen:
+			if not is_instance_valid(s):
+				continue
+			var tr: NetTrack = s.track
+			var id: int = s.get_instance_id()
+			if t > 6.0 and last.has(id):
+				var v: Vector3 = (tr.pos - (last[id][0] as Vector3)) / dt
+				var want := tr.vel.length()
+				n += 1
+				lag += tr.lag_ms
+				still += int(want > 30.0 and v.length() < want * 0.25)
+				leap += int(want > 30.0 and v.length() > want * 2.0)
+				worst = maxf(worst, (v - (last[id][1] as Vector3)).length())
+				last[id] = [tr.pos, v]
+			else:
+				last[id] = [tr.pos, tr.vel]
+	print("MPSMOOTH %s online=%s frames=%d still=%d leaps=%d worst speed jump=%.1f m/s lag=+%d ms shots=%d" % [role, Net.online, n,
+		still, leap, worst, int(lag / maxi(n, 1)), shots])
 	get_tree().quit()
 
 

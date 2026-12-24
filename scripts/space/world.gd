@@ -1190,9 +1190,8 @@ func _on_net_left(id: int) -> void:
 func _on_net_fire(id: int, m: Dictionary) -> void:
 	var r: RemoteShip = remotes.get(id)
 	if r and is_instance_valid(r):
-		var p: Array = m.get("p", [0, 0, 0])
 		var d: Array = m.get("d", [0, 0, -1])
-		r.show_fire(Vector3(p[0], p[1], p[2]), Vector3(d[0], d[1], d[2]).normalized())
+		r.track.push_shot(Net.ts_of(m), Vector3(d[0], d[1], d[2]).normalized())
 
 
 func _on_net_hit(from_id: int, dmg: float, from_name: String) -> void:
@@ -1242,7 +1241,7 @@ func _rolls_pirates() -> bool:
 	return true
 
 
-## Five times a second: our pirates go to the others in the system; copies nobody updates any more are removed.
+## Up to ten times a second: our pirates go to the others in the system; copies nobody updates any more are removed.
 func _share_pirates() -> void:
 	for k in npcs.keys():
 		var np: NetPirate = npcs[k]
@@ -1261,8 +1260,8 @@ func _share_pirates() -> void:
 		var tp := true_pos(ai)
 		var q := ai.global_basis.get_rotation_quaternion()
 		var v := ai.velocity
-		l.append([ai.net_n, ai.ship_id, str(ai.get_meta("ace", "")), snappedf(tp.x, 0.1), snappedf(tp.y, 0.1), snappedf(tp.z, 0.1),
-			snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001),
+		l.append([ai.net_n, ai.ship_id, str(ai.get_meta("ace", "")), snappedf(tp.x, 0.01), snappedf(tp.y, 0.01), snappedf(tp.z, 0.01),
+			snappedf(q.x, 0.0001), snappedf(q.y, 0.0001), snappedf(q.z, 0.0001), snappedf(q.w, 0.0001),
 			snappedf(v.x, 0.1), snappedf(v.y, 0.1), snappedf(v.z, 0.1), int(ai.shield), int(ai.hull), int(ai.max_shield), int(ai.max_hull)])
 		if l.size() >= 16:
 			break
@@ -1274,7 +1273,7 @@ func _share_pirates() -> void:
 var _npcs_sent := false
 
 
-func _on_npc_state(owner: int, l: Array) -> void:
+func _on_npc_state(owner: int, l: Array, ts: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var seen := {}
@@ -1291,7 +1290,7 @@ func _on_npc_state(owner: int, l: Array) -> void:
 			npcs[key] = np
 			_pass_through_ai(np)
 			ships.append(np)
-		np.apply_net(a)
+		np.apply_net(a, ts)
 	for k in npcs.keys():
 		if (k as String).begins_with("%d:" % owner) and not seen.has(k):
 			_remove_npc(k)
@@ -1314,9 +1313,8 @@ func _drop_npcs(owner: int) -> void:
 func _on_npc_fire(owner: int, m: Dictionary) -> void:
 	var np = npcs.get("%d:%d" % [owner, int(m.get("n", -1))])
 	if np != null and is_instance_valid(np):
-		var p: Array = m.get("p", [0, 0, 0])
 		var d: Array = m.get("d", [0, 0, -1])
-		(np as NetPirate).show_fire(Vector3(p[0], p[1], p[2]), Vector3(d[0], d[1], d[2]).normalized())
+		(np as NetPirate).track.push_shot(Net.ts_of(m), Vector3(d[0], d[1], d[2]).normalized())
 
 
 ## Another pilot hit one of our pirates.

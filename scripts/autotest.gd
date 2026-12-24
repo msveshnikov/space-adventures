@@ -1331,6 +1331,49 @@ func _features_034() -> void:
 	Game.news_override = []
 
 
+## 0.2.58: the name field stays above an on-screen keyboard (it covers up to 60 % of a phone's screen).
+func _name_screen() -> void:
+	var got := {"n": ""}
+	main._set_overlay(Screens.pilot_name(func(n: String): got["n"] = n, main._clear_overlay, main._clear_overlay, "This name is taken by another pilot"))
+	await wait(0.4)
+	await shot("22_pilot_name")
+	var le := main.overlay.get_meta("field") as LineEdit
+	if Game.use_touch() or Game.is_mobile():
+		var end := (le.get_global_transform() * le.size).y / get_viewport().get_visible_rect().size.y
+		check(end < 0.38, "the name field is above an on-screen keyboard (its lower edge at %d %% of the screen)" % int(end * 100))
+	check(_on_screen(le), "the name field is on the screen")
+	le.text = "A"
+	le.text_submitted.emit("A")
+	check(got["n"] == "", "a one-letter name is not sent")
+	le.text = "Hawk"
+	le.text_submitted.emit("Hawk")
+	check(got["n"] == "Hawk", "Done on the keyboard signs the pilot in")
+	main._clear_overlay()
+
+
+## 0.2.58: another pilot 250 ms away with late and bunched packets flies without stops and leaps (NetTrack).
+func _smooth_remote() -> void:
+	var tr := NetTrack.new()
+	var path := func(ms: float) -> Vector3: return Vector3(sin(ms * 0.0006) * 400.0, 0, cos(ms * 0.0006) * 400.0)
+	var late := [250, 262, 255, 700, 600, 500, 400, 300, 251, 270, 258, 266, 320, 252, 259, 261, 254, 280, 257, 263]
+	var sent := 0
+	var ok := true
+	var last := Vector3.ZERO
+	for i in 1200:
+		var now := i * 1000.0 / 60.0
+		while sent * 100.0 + late[sent % 20] <= now:
+			var ts := sent * 100.0
+			var p0: Vector3 = path.call(ts)
+			tr.push(now, ts, p0, Quaternion.IDENTITY, ((path.call(ts + 1.0) as Vector3) - p0) * 1000.0)
+			sent += 1
+		tr.advance(now, 1.0 / 60.0)
+		var v := (tr.pos - last).length() * 60.0
+		last = tr.pos
+		if i > 300 and (v < 240.0 * 0.6 or v > 240.0 * 1.5):
+			ok = false
+	check(ok and sent > 150, "a pilot on a bad 250 ms link flies smoothly (steady speed, no stops or leaps)")
+
+
 func _ship_shop() -> void:
 	say("ship shop")
 	w().load_system(0, "docked")
@@ -1440,6 +1483,8 @@ func _ship_shop() -> void:
 	su._buy_ship("sparrow", net)
 	await wait(0.3)
 	check(p().ship_id == "sparrow" and int(Game.state["cash"]) == cash0 - net and net < 0, "back to the Sparrow: the yard pays the difference")
+	await _name_screen()
+	_smooth_remote()
 	# a newer version on the server: the update offer
 	Net.latest = "9.9.9"
 	check(Net.update_available(), "a newer version is offered")
@@ -2240,6 +2285,12 @@ func _run() -> void:
 		await _aim(w().true_pos(far_st))
 		await shot("55b_station_markers_aim")
 		get_tree().quit()
+		return
+	if Game.has_arg("--nettest"):   # 0.2.58: the name screen and the smooth motion of other pilots
+		await _name_screen()
+		_smooth_remote()
+		say("done, fails=%d" % fails)
+		get_tree().quit(1 if fails else 0)
 		return
 	if Game.arg_value("--sysperf") != "":   # e.g. --sysperf=56,50: frame times on arrival and after a spaceport take-off
 		await wait(1.5)
