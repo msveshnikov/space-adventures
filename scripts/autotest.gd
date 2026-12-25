@@ -2930,10 +2930,11 @@ func _bounty_shots() -> void:
 	Net.pilot = "Maxim"
 	var kills: Array = []
 	var profit: Array = []
-	var names := ["Kestrel", "Orlov", "Vega", "Rourke", "Space Cow", "Julka", "Maxim"]
+	var names := ["Kestrel", "Orlov", "Vega", "Rourke", "Space Cow", "Julka", "Maxim",
+		"ريان", "qaswedftgvcxzsdfrop.", "крутая бомба", "Harrison b.", "Joe", "fenix", "alaca", "hawk7", "Kanishak lamba", "avatar premium", "wwwwwwwwwwww", "Nova", "Pike"]
 	for i in names.size():
-		kills.append({"name": names[i], "v": 142 - i * 19})
-		profit.append({"name": names[names.size() - 1 - i], "v": 980000 - i * 120000})
+		kills.append({"name": names[i], "v": 142 - i * 7})
+		profit.append({"name": names[names.size() - 1 - i], "v": 1980000 - i * 98000})
 	Net.top = {"kills": kills, "profit": profit}
 	Net.pilots_total = 23
 	Game.state["bounty_paid_here"] = 39400

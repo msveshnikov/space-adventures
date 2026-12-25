@@ -51,7 +51,6 @@ var _hyper: Node3D
 var tutorial_drone: Ship = null
 var in_tunnel := false
 var remotes: Dictionary = {}    # net id -> RemoteShip
-var _names: Dictionary = {}      # net id -> pilot name
 var _law_t := 0.0
 var _squad_due := -1.0     # seconds until a police squad arrives for a wanted player
 var _squad_cd := 0.0
@@ -160,11 +159,7 @@ func _ready() -> void:
 	Net.player_left.connect(_on_net_left)
 	Net.player_fire.connect(_on_net_fire)
 	Net.got_hit.connect(_on_net_hit)
-	Net.roster.connect(func(players: Array):
-		_on_net_left(-1)
-		for p in players:
-			_names[int(p["id"])] = str(p.get("name", "")))
-	Net.player_joined.connect(func(p: Dictionary): _names[int(p["id"])] = str(p.get("name", "")))
+	Net.roster.connect(func(_players: Array): _on_net_left(-1))
 	Net.npc_state.connect(_on_npc_state)
 	Net.npc_fire.connect(_on_npc_fire)
 	Net.npc_hit.connect(_on_npc_hit)
@@ -1162,14 +1157,13 @@ func _on_net_state(id: int, m: Dictionary) -> void:
 		universe.add_child(r)
 		r.setup_remote(id, _pilot_name(id), str(m.get("ship", "sparrow")))
 		remotes[id] = r
-	if r.pilot == "":
-		r.pilot = _pilot_name(id)
+	r.pilot = _pilot_name(id)
 	r.apply_state(m, self)
 
 
 func _pilot_name(id: int) -> String:
-	if _names.has(id):
-		return str(_names[id])
+	if str(Net.names.get(id, "")) != "":
+		return str(Net.names[id])
 	return ("Пилот #%d" if Game.lang() == "ru" else "Pilot #%d") % id
 
 

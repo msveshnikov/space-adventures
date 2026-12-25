@@ -48,6 +48,8 @@ func _ready() -> void:
 			_mp_smooth(Game.arg_value("--pilot"), role)
 		elif role.begins_with("P"):
 			_mp_pirates(Game.arg_value("--pilot"), role)
+		elif role.begins_with("N"):
+			_mp_names(Game.arg_value("--pilot"), role)
 		else:
 			_mp_test(Game.arg_value("--pilot"), role)
 
@@ -89,6 +91,60 @@ func _mp_test(pilot: String, role: String) -> void:
 	print("MPTEST %s online=%s id=%d remotes=%d hull=%d shield=%d wanted=%s pilots=%d" % [role, Net.online, Net.my_id,
 		world.remotes.size(), int(p.hull), int(p.shield), str(Game.state.get("wanted", false)), Net.players_online])
 	await _wait(2.0)
+	get_tree().quit()
+
+
+## Do we keep the other pilots' names (0.2.59)? `-- --fresh --server=ws://127.0.0.1:8092 --pilot=Name --mptest=NB`, 2 s
+## later `... --mptest=NA`. B docks, launches again and is shot down; A watches the name on B's ship, then goes to the
+## title and back into the game, then loses the connection and gets it back.
+func _mp_names(pilot: String, role: String) -> void:
+	await get_tree().process_frame
+	await _connect_then_play(pilot)
+	await _wait(1.0)
+	launch()
+	mouse_flight = false
+	var bad := [0]
+	var look := func(what: String) -> void:
+		var seen: Array = []
+		for k in 20:                 # B is not seen while docked (1 s)
+			for r in world.remotes.values():
+				if is_instance_valid(r):
+					seen.append((r as RemoteShip).pilot)
+			if not seen.is_empty():
+				break
+			await _wait(0.1)
+		if seen.is_empty() or str(seen).contains("#"):
+			bad[0] += 1
+		print("MPNAMES %s %s: %s" % [role, what, str(seen)])
+	if role == "NB":
+		for i in 9:
+			await _wait(4.0)
+			world.load_system(world.sys_id, "docked", 0)      # docked, or back at the station after a death
+			_on_docked(world.docked_at)
+			await _wait(1.0)
+			launch()
+			mouse_flight = false
+		get_tree().quit()
+		return
+	await _wait(2.0)
+	for i in 4:
+		await look.call("in flight %d" % i)
+		await _wait(1.75)
+	show_title()
+	await _wait(1.0)
+	_play()
+	await _wait(1.0)
+	launch()
+	mouse_flight = false
+	for i in 3:
+		await _wait(1.75)
+		await look.call("after the title %d" % i)
+	Net.ws.close()
+	await _wait(6.0)
+	for i in 3:
+		await _wait(1.75)
+		await look.call("after a reconnect %d" % i)
+	print("MPNAMES %s online=%s fails=%d" % [role, Net.online, bad[0]])
 	get_tree().quit()
 
 

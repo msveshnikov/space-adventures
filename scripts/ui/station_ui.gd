@@ -2890,11 +2890,9 @@ func _bounties() -> void:
 	grid.add_child(_stat_tile("%d / %d" % [Game.state["visited"].size(), Game.galaxy["systems"].size()], "систем посещено" if ru else "systems visited", UiKit.TEAL, "pin"))
 	grid.add_child(_stat_tile(str(Game.state.get("deaths", 0)), "раз в плену" if ru else "times captured", UiKit.DIM, "cuffs"))
 	content.add_child(grid)
-	# --- wanted | leaderboard
-	var low := UiKit.hbox(12)
-	low.add_child(_wanted(ru))
-	low.add_child(_leaderboard(ru))
-	content.add_child(low)
+	# --- wanted, then the leaderboard, each across the whole width (0.2.59: twenty places)
+	content.add_child(_wanted(ru))
+	content.add_child(_leaderboard(ru, cw))
 
 
 const GOLD := Color(1.0, 0.8, 0.28)
@@ -2990,7 +2988,6 @@ func _payout_card(ru: bool) -> Control:
 func _wanted(ru: bool) -> Control:
 	var pc := PanelContainer.new()
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pc.size_flags_stretch_ratio = 1.5
 	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.88), Color(UiKit.TEAL, 0.5), 2, 9))
 	var v := UiKit.vbox(8)
 	pc.add_child(v)
@@ -3079,9 +3076,12 @@ var _lb_key := "profit"   # 0.2.49: trade first - more pilots trade than hunt pi
 const MEDALS := [Color(1.0, 0.8, 0.25), Color(0.8, 0.85, 0.9), Color(0.85, 0.55, 0.3)]
 
 
-## The galaxy leaderboard: trade profit or pirates destroyed (two chips, trade by default), the top five, and the player's own place in
-## orange (under a gap if lower down).
-func _leaderboard(ru: bool) -> Control:
+## The galaxy leaderboard: trade profit or pirates destroyed (two chips, trade by default), the top twenty in two
+## columns (one on a narrow screen), the player's own place in orange.
+const TOP_N := 20
+
+
+func _leaderboard(ru: bool, cw: float) -> Control:
 	var pc := PanelContainer.new()
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pc.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.06, 0.1, 0.88), Color(UiKit.TEAL, 0.5), 2, 9))
@@ -3098,6 +3098,7 @@ func _leaderboard(ru: bool) -> Control:
 	ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hh.add_child(ht)
 	v.add_child(hh)
+	var two := cw >= UiKit.px(620)
 	if not Net.online:
 		v.add_child(_note("Нет связи с сервером — рейтинги недоступны." if ru else "Offline - the leaderboard is unavailable.", 16, UiKit.DIM))
 		return pc
@@ -3112,12 +3113,31 @@ func _leaderboard(ru: bool) -> Control:
 			_lb_key = key
 			show_tab("bounties"), 16)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = UiKit.px(36 if not Game.use_touch() else 44)
+		b.custom_minimum_size = Vector2(UiKit.px(130), UiKit.px(36 if not Game.use_touch() else 44))
 		if key == _lb_key:
 			b.add_theme_stylebox_override("normal", UiKit.panel_style(Color(0.3, 0.13, 0.02, 0.95), UiKit.ORANGE, 2))
 			b.add_theme_color_override("font_color", Color(1, 0.85, 0.6))
 		chips.add_child(b)
-	v.add_child(chips)
+	(hh if two else v).add_child(chips)   # next to the title when there is room
+	var rows: Array = (Net.top.get(_lb_key, []) as Array).slice(0, TOP_N)
+	if rows.is_empty():
+		v.add_child(UiKit.label("—", 17, UiKit.DIM))
+	var half := ceili(rows.size() / 2.0) if two and rows.size() > 5 else rows.size()
+	var cols := UiKit.hbox(14)
+	v.add_child(cols)
+	for from in range(0, rows.size(), maxi(half, 1)):
+		var col := UiKit.vbox(5)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(_lb_head(ru))
+		for i in range(from, mini(from + half, rows.size())):
+			col.add_child(_lb_row(i, rows[i], str(rows[i]["name"]) == Net.pilot, ru))
+		cols.add_child(col)
+	v.add_child(_note(("Вы — %s · пилотов: %d · в игре: %d" if ru else "You are %s · pilots: %d · online: %d") %
+		[Net.pilot, Net.pilots_total, Net.players_online], 14, UiKit.DIM))
+	return pc
+
+
+func _lb_head(ru: bool) -> Control:
 	var ch := UiKit.hbox(8)
 	var c0 := UiKit.label("#", 14, UiKit.DIM)
 	c0.custom_minimum_size.x = UiKit.px(26)
@@ -3126,22 +3146,7 @@ func _leaderboard(ru: bool) -> Control:
 	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ch.add_child(c1)
 	ch.add_child(UiKit.label(("СБИТО" if ru else "KILLS") if _lb_key == "kills" else ("ПРИБЫЛЬ" if ru else "PROFIT"), 14, UiKit.DIM))
-	v.add_child(ch)
-	var rows: Array = Net.top.get(_lb_key, [])
-	if rows.is_empty():
-		v.add_child(UiKit.label("—", 17, UiKit.DIM))
-	var mine := -1
-	for i in rows.size():
-		if str(rows[i]["name"]) == Net.pilot:
-			mine = i
-	for i in rows.size():
-		if i < 5 or i == mine:
-			if i == mine and i > 5:
-				v.add_child(UiKit.label("…", 15, UiKit.DIM))
-			v.add_child(_lb_row(i, rows[i], i == mine, ru))
-	v.add_child(_note(("Вы — %s · пилотов: %d · в игре: %d" if ru else "You are %s · pilots: %d · online: %d") %
-		[Net.pilot, Net.pilots_total, Net.players_online], 14, UiKit.DIM))
-	return pc
+	return ch
 
 
 func _lb_row(i: int, r: Dictionary, me: bool, ru: bool) -> Control:

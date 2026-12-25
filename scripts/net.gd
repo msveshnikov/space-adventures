@@ -35,6 +35,8 @@ var my_id := -1
 var pilot := ""
 var key := ""
 var wanted_ids: Dictionary = {}
+var names: Dictionary = {}  # net id -> pilot name in our system. Here, not in World: the server sends the names only when
+                            # we enter a system, and a new World (title -> Play, a change of language) joins no room again
 var top: Dictionary = {}
 var pilots_total := 0
 var players_online := 0
@@ -132,8 +134,7 @@ func _process(dt: float) -> void:
 					"This pilot signed in on another device - offline here", "warn")
 			elif online:
 				Game.notify("Связь с галактикой потеряна — летаем в одиночку" if Game.lang() == "ru" else "Lost connection - flying solo", "warn")
-			online = false
-			_sys = -1
+			online = false        # _sys stays: `welcome` brings us back into the system's room
 			player_left.emit(-1)
 			if _want:
 				_retry = _backoff
@@ -200,12 +201,15 @@ func _on_message(m: Dictionary) -> void:
 			name_error.emit(code)
 		"roster":
 			wanted_ids.clear()
+			names.clear()
 			for p in m.get("players", []):
+				names[int(p["id"])] = str(p.get("name", ""))
 				if bool(p.get("wanted", false)):
 					wanted_ids[int(p["id"])] = true
 			_apply_prices(int(m.get("sys", -1)), m.get("prices", {}))
 			roster.emit(m.get("players", []))
 		"joined":
+			names[int(m["id"])] = str(m.get("name", ""))
 			player_joined.emit(m)
 			Game.notify(("Пилот %s в системе" if Game.lang() == "ru" else "Pilot %s entered the system") % str(m.get("name", "")), "info")
 		"left":

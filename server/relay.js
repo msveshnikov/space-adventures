@@ -52,8 +52,8 @@ const q = {
   save: db.prepare('UPDATE accounts SET profile = ?, kills = ?, profit = ?, updated = ? WHERE id = ?'),
   rename: db.prepare('UPDATE accounts SET name = ?, name_lc = ? WHERE id = ?'),
   pvp: db.prepare('UPDATE accounts SET pvp = pvp + 1 WHERE id = ?'),
-  topKills: db.prepare('SELECT name, kills AS v FROM accounts WHERE kills > 0 ORDER BY kills DESC, id LIMIT 10'),
-  topProfit: db.prepare('SELECT name, profit AS v FROM accounts WHERE profit > 0 ORDER BY profit DESC, id LIMIT 10'),
+  topKills: db.prepare('SELECT name, kills AS v FROM accounts WHERE kills > 0 ORDER BY kills DESC, id LIMIT 20'),
+  topProfit: db.prepare('SELECT name, profit AS v FROM accounts WHERE profit > 0 ORDER BY profit DESC, id LIMIT 20'),
   count: db.prepare('SELECT COUNT(*) AS n FROM accounts'),
 };
 
