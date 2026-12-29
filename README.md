@@ -163,7 +163,11 @@ the hangar, down the runway and up. The sky darkens to black as you climb, and y
 
 The first time you press Play, the game asks for your call sign. You can choose Play offline instead and switch
 later in Settings. Your account is the call sign plus a secret device key (`user://account.json`). Progress is
-kept on the server, so it follows you to any device that has the same key. Each star system is a room. Other
+kept on the server. To go on with the same pilot on another device (0.2.60), open Settings → Code for another device
+where you already play, and type the 8 digits on the new device: Play → I already have a pilot, or Settings → Sign in
+with a code. The code works once and for 30 minutes. It replaces the pilot and the progress that were on the new device
+(their key stays in `account.json` under `previous`, the save in `save_before_code.json`). Both devices then have the
+pilot, but only one flies online at a time. Each star system is a room. Other
 pilots there are shown with their names and cyan radar marks. You see their shots, and hits on their ships count:
 the server forwards them and the owner's game applies the damage.
 
@@ -190,7 +194,8 @@ Server: `server/relay.js` (Node 22+, `ws`, built-in `node:sqlite`). To deploy it
 It runs as the systemd service `space-relay` on 127.0.0.1:8092 behind nginx at `wss://maxims.top/space-ws`,
 and keeps its data in `~/space-relay/data`. For debugging, use `-- --server=ws://127.0.0.1:8092` or `--offline`.
 To check with two clients, run `godot --path . -- --fresh --pilot=TestA --mptest=A` and, 4 s later,
-`... --pilot=TestB --mptest=B`. B shoots A, so A's shield drops and B becomes wanted. The test writes
+`... --pilot=TestB --mptest=B`. For signing in with a code, run `node tools/link_check.js` (the server alone) and
+`bash tools/link_check.sh` (real clients on a local relay). B shoots A, so A's shield drops and B becomes wanted. The test writes
 `renders/game/mp_*.png`. For shared pirates, use `--mptest=PA` and, 4 s later, `--mptest=PB`: A calls a gang on
 itself, and B sees the copies, shoots them down and gets the bounty. Delete the test accounts afterwards. Test modes (`--autotest`, `--shots`, `--pilot`)
 save to `user://save_test.json`.
@@ -237,7 +242,7 @@ scripts that build every asset in headless Blender. Godot then assembles each st
 ## Tools
 
 - Blender 5.2: `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`
-- Godot 4.7.2: `C:\Users\msves\OneDrive\Рабочий стол\Godot_v4.7.2-stable_win64.exe`
+- Godot 4.7.2: `C:\My-progs\Godot\Godot_v4.7.2-stable_win64.exe`
 - Python 3.12 with numpy, scipy and Pillow (textures, planets, sky, sound), ffmpeg (OGG)
 
 ## Folders

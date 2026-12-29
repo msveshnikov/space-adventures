@@ -19,7 +19,7 @@
 
 ## Инструменты
 
-- Godot 4.7.2: `C:\Users\msves\OneDrive\Рабочий стол\Godot_v4.7.2-stable_win64.exe`
+- Godot 4.7.2: `C:\My-progs\Godot\Godot_v4.7.2-stable_win64.exe`
 - Blender 5.2: `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`
 - Python 3.12 + numpy/scipy/Pillow (текстуры, планеты, небо, звук), ffmpeg (OGG)
 - GitHub CLI: `C:\Program Files\GitHub CLI\gh.exe`
@@ -28,7 +28,7 @@
 ## Сборка и выкладка
 
 ```
-G="/c/Users/msves/OneDrive/Рабочий стол/Godot_v4.7.2-stable_win64.exe"
+G="/c/My-progs/Godot/Godot_v4.7.2-stable_win64.exe"
 "$G" --headless --path . --import
 "$G" --path . -- --autotest --fresh                      # должно быть fails=0
 "$G" --headless --path . --export-release "Windows Desktop" build/windows/SpaceAdventures.exe
@@ -49,6 +49,8 @@ curl -sI https://maxims.top/space/index.pck
 Плавность чужих кораблей при плохой связи: `"$G" --headless --path . -s tools/net_smooth_check.gd` (модель сети) или
 живьём: релей на 8092, `node tools/lag_proxy.js 8093 ws://127.0.0.1:8092 125 40 0.03` и два клиента
 `-- --fresh --server=ws://127.0.0.1:8093 --pilot=A --mptest=FA` / `--pilot=B --mptest=FB`.
+Вход по коду с другого устройства (0.2.60): `node tools/link_check.js` (сервер) и `bash tools/link_check.sh` (релей на 8096 и
+три запуска клиента) — везде `fails=0`; окна — `--autotest --nettest [--touch]`.
 Имена пилотов и возврат в систему после обрыва связи: релей на 8092 и `--mptest=NB`, через 2 с `--mptest=NA` (в конце `fails=0`).
 
 Перед релизом поднимать `config/version` (project.godot) и `version/code`, `version/name` (Android в export_presets.cfg).

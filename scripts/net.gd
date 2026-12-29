@@ -5,11 +5,14 @@ extends Node
 ## Shared pirates: the game that spawned them simulates them and sends them to the room (npc), the others show copies
 ## and send their hits to the owner (npchit), pirates' hits on other pilots go to them (phit), the owner reports the
 ## kill with the killer and helpers (npcdie); a pirate attack sends an SOS to everybody online (distress).
+## Another device of the same pilot signs in with a one-time code (request_link_code / start_with_code, 0.2.60).
 ## Without a server the game simply stays single-player.
 ## Overrides: desktop `-- --server=ws://127.0.0.1:8092`, web `?server=...`, `--offline`.
 
 signal welcomed(first_time: bool)
 signal name_error(code: String)
+signal link_code(code: String, seconds: int)   # 0.2.60: our one-time code for another device
+signal replaced                                # this pilot signed in on another device
 signal roster(players: Array)
 signal player_joined(p: Dictionary)
 signal player_left(id: int)
@@ -34,6 +37,7 @@ var online := false
 var my_id := -1
 var pilot := ""
 var key := ""
+var previous: Array = []    # pilots this device had before signing in with a code: [{name, key}]
 var wanted_ids: Dictionary = {}
 var names: Dictionary = {}  # net id -> pilot name in our system. Here, not in World: the server sends the names only when
                             # we enter a system, and a new World (title -> Play, a change of language) joins no room again
@@ -48,6 +52,7 @@ var _retry := 0.0
 var _backoff := 2.0
 var _want := false
 var _pending_name := ""
+var _link := ""             # signing in with a code from another device: the code until the server answers
 var _sys := -1
 var _send_t := 0.0
 var _fire_t := 0.0
@@ -77,6 +82,8 @@ func _ready() -> void:
 		if d is Dictionary:
 			pilot = str(d.get("name", ""))
 			key = str(d.get("key", ""))
+			if d.get("previous") is Array:
+				previous = d["previous"]
 
 
 func disabled() -> bool:
@@ -96,6 +103,33 @@ func start(name_: String = "") -> void:
 	_retry = 0.0
 	if ws == null or _state == WebSocketPeer.STATE_CLOSED:
 		_connect()
+
+
+## Sign in with the one-time code shown on the pilot's other device. This device's own account stays untouched until the
+## server accepts the code (`welcomed`); a refusal or no connection comes as `name_error`.
+func start_with_code(code: String) -> void:
+	if disabled():
+		return
+	if ws:
+		ws.close()
+	online = false
+	_sys = -1
+	_want = false
+	_link = code
+	_connect()
+
+
+func cancel_link() -> void:
+	if _link != "":
+		_link = ""
+		stop()
+
+
+## Ask for a code for another device; the answer comes as `link_code`. The progress goes first, so it is up to date there.
+func request_link_code() -> void:
+	if online:
+		save_progress()
+		_send({"t": "linkcode"})
 
 
 func stop() -> void:
@@ -125,17 +159,24 @@ func _process(dt: float) -> void:
 		if st == WebSocketPeer.STATE_OPEN:
 			_backoff = 2.0
 			var os := "web" if OS.has_feature("web") else OS.get_name()
-			_send({"t": "hello", "name": _pending_name if _pending_name != "" else pilot, "key": key,
-				"v": str(ProjectSettings.get_setting("application/config/version", "")), "os": os})
+			var ver := str(ProjectSettings.get_setting("application/config/version", ""))
+			if _link != "":
+				_send({"t": "link", "code": _link, "v": ver, "os": os})
+			else:
+				_send({"t": "hello", "name": _pending_name if _pending_name != "" else pilot, "key": key, "v": ver, "os": os})
 		elif st == WebSocketPeer.STATE_CLOSED:
 			if ws.get_close_code() == 4000:     # the same pilot signed in from another device
 				_want = false
-				Game.notify("Этот пилот вошёл в игру с другого устройства — здесь офлайн" if Game.lang() == "ru" else
-					"This pilot signed in on another device - offline here", "warn")
+				Game.notify("Этот пилот вошёл в игру с другого устройства — здесь офлайн. Вернуться сюда: главное меню → «Играть»" if Game.lang() == "ru" else
+					"This pilot signed in on another device - offline here. To come back: main menu, then Play", "warn")
+				replaced.emit()
 			elif online:
 				Game.notify("Связь с галактикой потеряна — летаем в одиночку" if Game.lang() == "ru" else "Lost connection - flying solo", "warn")
 			online = false        # _sys stays: `welcome` brings us back into the system's room
 			player_left.emit(-1)
+			if _link != "":
+				_link = ""
+				name_error.emit("link_offline")
 			if _want:
 				_retry = _backoff
 				_backoff = minf(_backoff * 2.0, 30.0)
@@ -167,14 +208,29 @@ func _send(m: Dictionary) -> void:
 func _save_account() -> void:
 	var f := FileAccess.open(ACCOUNT, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"name": pilot, "key": key}))
+		f.store_string(JSON.stringify({"name": pilot, "key": key, "previous": previous}))
+
+
+## Signing in with a code replaces this device's pilot and progress: both are kept in files, in case it was a mistake.
+func _keep_previous() -> void:
+	if key != "":
+		previous.append({"name": pilot, "key": key})
+	if Game.has_save():
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH),
+			ProjectSettings.globalize_path(Game.SAVE_PATH.replace(".json", "_before_code.json")))
 
 
 # ------------------------------------------------------------------ incoming
 func _on_message(m: Dictionary) -> void:
 	match str(m.get("t", "")):
 		"welcome":
-			_first = key == ""
+			var linked := _link != ""
+			if linked:
+				_link = ""
+				_want = true
+				upload_local = false
+				_keep_previous()
+			_first = key == "" and not linked
 			my_id = int(m["id"])
 			pilot = str(m["name"])
 			key = str(m["key"])
@@ -186,6 +242,8 @@ func _on_message(m: Dictionary) -> void:
 			if prof is Dictionary and not (prof as Dictionary).is_empty() and not upload_local:
 				Game.adopt_server_state(prof)
 			else:
+				if linked:
+					Game.wipe_save()     # never this device's own progress under the other pilot's name
 				save_progress()      # a new pilot (or a new game) carries the local progress to the server
 			upload_local = false
 			welcomed.emit(_first)
@@ -198,7 +256,12 @@ func _on_message(m: Dictionary) -> void:
 			if code in ["name_taken", "name_short"]:
 				_want = false
 				ws.close()
+			elif code in ["link_bad", "link_limit"]:
+				_link = ""
+				stop()
 			name_error.emit(code)
+		"linkcode":
+			link_code.emit(str(m.get("code", "")), int(m.get("left", 0)))
 		"roster":
 			wanted_ids.clear()
 			names.clear()

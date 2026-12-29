@@ -50,6 +50,8 @@ func _ready() -> void:
 			_mp_pirates(Game.arg_value("--pilot"), role)
 		elif role.begins_with("N"):
 			_mp_names(Game.arg_value("--pilot"), role)
+		elif role.begins_with("L"):
+			_mp_link(Game.arg_value("--pilot"), role)
 		else:
 			_mp_test(Game.arg_value("--pilot"), role)
 
@@ -92,6 +94,62 @@ func _mp_test(pilot: String, role: String) -> void:
 		world.remotes.size(), int(p.hull), int(p.shield), str(Game.state.get("wanted", false)), Net.players_online])
 	await _wait(2.0)
 	get_tree().quit()
+
+
+## Signing in with a code (0.2.60), run by tools/link_check.sh: `--fresh --pilot=A --mptest=LA` prints a code and waits;
+## `--fresh --pilot=B --mptest=LB --code=12345678` has a pilot of its own, tries a wrong code, then A's code;
+## `--pilot=B --mptest=LC` starts again without a code and must still be A.
+func _mp_link(pilot: String, role: String) -> void:
+	await get_tree().process_frame
+	var bad := [0]
+	var ok := func(cond: bool, what: String) -> void:
+		if not cond:
+			bad[0] += 1
+		print("MPLINK %s %s %s" % [role, "PASS" if cond else "FAIL", what])
+	if role == "LA":
+		await _connect_then_play(pilot)
+		await _wait(1.0)
+		Game.state["cash"] = 77777
+		Game.state["ship"] = "cobra"
+		launch()
+		await _wait(1.0)
+		open_pause()
+		await _wait(0.3)
+		_settings(false)
+		await _wait(0.3)
+		_show_link_code(func(): _settings(false))
+		await _wait(1.0)
+		var code := str(overlay.get_meta("code", ""))
+		ok.call(code.length() == 8, "the pause menu shows a code (offline=%s online=%s)" % [Game.settings.get("offline"), Net.online])
+		_show_link_code(func(): _settings(false))
+		await _wait(1.0)
+		ok.call(str(overlay.get_meta("code", "")) == code, "the window opened again shows the same code")
+		print("MPLINK CODE ", code)
+		var t := 0.0
+		while Net.online and t < 90.0:
+			await _wait(0.5)
+			t += 0.5
+		ok.call((overlay.get_meta("label") as Label).text == "✓", "the window says the pilot is on the other device")
+	elif role == "LB":
+		await _connect_then_play(pilot)
+		await _wait(1.0)
+		show_title()
+		await _wait(0.5)
+		await _connect_with_code("00000000")
+		ok.call(state == "title" and overlay.has_meta("error") and (overlay.get_meta("error") as Label).visible, "a wrong code is refused")
+		ok.call(Net.pilot == pilot, "a wrong code leaves this device's pilot alone")
+		await _connect_with_code(Game.arg_value("--code"))
+		await _wait(1.0)
+		ok.call(state == "docked" and Net.online, "the code signs in and the game starts")
+		ok.call(Net.previous.size() > 0 and str(Net.previous[-1]["name"]) == pilot, "the old pilot's key is kept in the file")
+	if role == "LC":
+		await _connect_then_play("")
+		await _wait(1.0)
+	if role != "LA":
+		ok.call(Net.pilot != pilot, "the pilot is %s" % Net.pilot)
+		ok.call(int(Game.state["cash"]) == 77777 and str(Game.state["ship"]) == "cobra", "with the progress: %d cr, %s" % [int(Game.state["cash"]), str(Game.state["ship"])])
+	print("MPLINK %s fails=%d" % [role, bad[0]])
+	get_tree().quit(1 if bad[0] else 0)
 
 
 ## Do we keep the other pilots' names (0.2.59)? `-- --fresh --server=ws://127.0.0.1:8092 --pilot=Name --mptest=NB`, 2 s
@@ -312,13 +370,59 @@ func _play() -> void:
 		_set_overlay(Screens.pilot_name(func(n: String): _connect_then_play(n), func():
 			Game.settings["offline"] = true
 			Game.save_settings()
-			_enter_game(), _clear_overlay))
+			_enter_game(), _clear_overlay, "", _login_by_code))
 
 
-## Connect to the shared galaxy before the world loads (the server keeps the pilot's progress).
-func _connect_then_play(pilot: String) -> void:
+## 0.2.60: the pilot from another device. From the pause menu it goes to the title first: the world must not run while
+## the pilot and the whole state change under it.
+func _login_by_code() -> void:
+	if state != "title":
+		Game.save_game()
+		show_title()
+	_set_overlay(Screens.enter_code(_connect_with_code, _clear_overlay))
+
+
+func _connect_with_code(code: String) -> void:
 	var box := Screens.connecting()
 	_set_overlay(box)
+	var err := await _sign_in(func(): Net.start_with_code(code), box, 12.0)
+	if not is_instance_valid(box) or state != "title":
+		Net.cancel_link()
+		return
+	if err != "" or not Net.online:
+		Net.cancel_link()
+		var ru := Game.lang() == "ru"
+		var msg := {"link_bad": "Код не подошёл: он действует 30 минут и только один раз" if ru else "This code does not work: it is valid for 30 minutes and only once",
+			"link_limit": "Слишком много попыток — подождите 10 минут" if ru else "Too many tries - wait 10 minutes"}
+		_set_overlay(Screens.enter_code(_connect_with_code, _clear_overlay, str(msg.get(err,
+			"Нет связи с сервером — попробуйте ещё раз" if ru else "No connection to the server - try again"))))
+		return
+	Game.settings["offline"] = false
+	Game.save_settings()
+	_enter_game()
+	Game.notify(("С возвращением, %s! Прогресс загружен" if Game.lang() == "ru" else "Welcome back, %s! Your progress is loaded") % Net.pilot, "good")
+
+
+## The code for another device. On the title we may not be connected yet; in the game a lost connection comes back by itself.
+func _show_link_code(on_back: Callable) -> void:
+	var ru := Game.lang() == "ru"
+	var dlg := Screens.link_code(on_back)
+	_set_overlay(dlg)
+	if bool(Game.settings.get("offline", false)):
+		(dlg.get_meta("fail") as Callable).call("Включите «Онлайн» в настройках: код выдаёт сервер" if ru else "Switch Online on in Settings: the server gives the code")
+		return
+	if not Net.online and state == "title":
+		await _sign_in(func(): Net.start(), dlg, 8.0)
+		if not is_instance_valid(dlg):
+			return
+	if Net.online:
+		Net.request_link_code()
+	else:
+		(dlg.get_meta("fail") as Callable).call("Нет связи с сервером — попробуйте позже" if ru else "No connection to the server - try later")
+
+
+## Run `begin` and wait for the server's answer while `box` is on the screen. Returns the error code, "" if there is none.
+func _sign_in(begin: Callable, box: Control, timeout: float) -> String:
 	var res := {"done": false, "err": ""}
 	var ok_cb := func(_first: bool): res["done"] = true
 	var err_cb := func(code: String):
@@ -326,20 +430,29 @@ func _connect_then_play(pilot: String) -> void:
 		res["err"] = code
 	Net.welcomed.connect(ok_cb)
 	Net.name_error.connect(err_cb)
-	Net.start(pilot)
+	begin.call()
 	var t := 0.0
-	while not bool(res["done"]) and t < 6.0 and is_instance_valid(box):
+	while not bool(res["done"]) and t < timeout and is_instance_valid(box):
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	Net.welcomed.disconnect(ok_cb)
 	Net.name_error.disconnect(err_cb)
+	return str(res["err"])
+
+
+## Connect to the shared galaxy before the world loads (the server keeps the pilot's progress).
+func _connect_then_play(pilot: String) -> void:
+	var box := Screens.connecting()
+	_set_overlay(box)
+	var err := await _sign_in(func(): Net.start(pilot), box, 6.0)
 	if not is_instance_valid(box) or state != "title":
 		return
-	if str(res["err"]) != "":
-		var msg := {"name_taken": "Это имя уже занято другим пилотом" if Game.lang() == "ru" else "This name is taken by another pilot",
+	if err != "":
+		var msg := {"name_taken": "Это имя уже занято. Если это ваш пилот — нажмите «У меня уже есть пилот»" if Game.lang() == "ru" else
+				"This name is taken. If it is your pilot, press \"I already have a pilot\"",
 			"name_short": "Имя слишком короткое" if Game.lang() == "ru" else "The name is too short"}
 		_set_overlay(Screens.pilot_name(func(n: String): _connect_then_play(n), func(): _enter_game(), _clear_overlay,
-			str(msg.get(str(res["err"]), res["err"]))))
+			str(msg.get(err, err)), _login_by_code))
 		return
 	if not Net.online:
 		Game.notify("Сервер недоступен — играем офлайн, переподключимся сами" if Game.lang() == "ru" else
@@ -592,7 +705,7 @@ func _settings(from_title: bool) -> void:
 		if from_title:
 			return
 		if state == "pause":
-			open_pause_again()))
+			open_pause_again(), func(): _show_link_code(func(): _settings(from_title)), _login_by_code))
 
 
 func open_pause_again() -> void:

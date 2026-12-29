@@ -1351,6 +1351,49 @@ func _name_screen() -> void:
 	main._clear_overlay()
 
 
+## 0.2.60: signing in with a code from another device (the server side: tools/link_check.sh).
+func _link_screens() -> void:
+	var got := {"n": "", "login": false}
+	main._set_overlay(Screens.pilot_name(func(_n: String): pass, main._clear_overlay, main._clear_overlay, "", func(): got["login"] = true))
+	await wait(0.4)
+	var lb := main.overlay.get_meta("login") as Button
+	check(_on_screen(lb), "the name window offers to sign in with a code")
+	await shot("22b_name_login")
+	lb.pressed.emit()
+	check(got["login"], "the button opens the code window")
+	main._set_overlay(Screens.enter_code(func(n: String): got["n"] = n, main._clear_overlay))
+	await wait(0.4)
+	await shot("22c_enter_code")
+	var le := main.overlay.get_meta("field") as LineEdit
+	check(_on_screen(le), "the code field is on the screen")
+	if Game.use_touch() or Game.is_mobile():
+		var end := (le.get_global_transform() * le.size).y / get_viewport().get_visible_rect().size.y
+		check(end < 0.38, "the code field is above an on-screen keyboard (%d %%)" % int(end * 100))
+	le.text_submitted.emit("")
+	le.text = "1234 567"
+	le.text_submitted.emit(le.text)
+	check(got["n"] == "" and (main.overlay.get_meta("error") as Label).visible, "a short code is not sent")
+	le.text = "1234 5678"
+	le.text_submitted.emit(le.text)
+	check(got["n"] == "12345678", "the code is sent as 8 digits")
+	main._set_overlay(Screens.link_code(main._clear_overlay))
+	Net.link_code.emit("04829175", 1800)
+	await wait(0.8)
+	check((main.overlay.get_meta("label") as Label).text == "0482 9175", "the code is shown in two groups")
+	check(_on_screen(main.overlay.get_meta("focus")), "the code window fits the screen")
+	await shot("22d_link_code")
+	Net.link_code.emit("04829175", 0)
+	await wait(0.8)
+	check((main.overlay.get_meta("label") as Label).text == "—", "an expired code disappears")
+	var had := Net.key
+	Net.key = "x"
+	main._set_overlay(Screens.settings(main._clear_overlay, func(): pass, func(): pass))
+	await wait(0.4)
+	await shot("22e_settings_link")
+	Net.key = had
+	main._clear_overlay()
+
+
 ## 0.2.58: another pilot 250 ms away with late and bunched packets flies without stops and leaps (NetTrack).
 func _smooth_remote() -> void:
 	var tr := NetTrack.new()
@@ -1484,6 +1527,7 @@ func _ship_shop() -> void:
 	await wait(0.3)
 	check(p().ship_id == "sparrow" and int(Game.state["cash"]) == cash0 - net and net < 0, "back to the Sparrow: the yard pays the difference")
 	await _name_screen()
+	await _link_screens()
 	_smooth_remote()
 	# a newer version on the server: the update offer
 	Net.latest = "9.9.9"
@@ -2288,6 +2332,7 @@ func _run() -> void:
 		return
 	if Game.has_arg("--nettest"):   # 0.2.58: the name screen and the smooth motion of other pilots
 		await _name_screen()
+		await _link_screens()
 		_smooth_remote()
 		say("done, fails=%d" % fails)
 		get_tree().quit(1 if fails else 0)

@@ -36,6 +36,12 @@ const GALAXY = JSON.parse(fs.readFileSync(path.join(__dirname, 'galaxy.json'), '
 const SECURITY = Object.fromEntries(GALAXY.systems.map((s) => [s.id, s.security]));
 const RULES = { k: 0.35, halfLifeMs: 900_000, maxOff: 0.5 };
 const MAX_PROFILE = 96 * 1024;
+// One-time sign-in codes (0.2.60): a signed-in pilot asks for one, another device sends it and gets the same account.
+// Kept in memory only. 8 digits, so guessing is limited per address and in total.
+const LINK_MS = Number(process.env.LINK_MS) || 30 * 60_000;
+const LINK_WINDOW_MS = 10 * 60_000;
+const LINK_TRIES = 10;          // wrong codes per address in the window
+const LINK_TRIES_ALL = 2000;    // wrong codes from everybody in the window
 const WANTED_BOUNTY = 2500;
 
 // ------------------------------------------------------------------ storage
@@ -47,6 +53,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS accounts (
   created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
 const q = {
   byKey: db.prepare('SELECT * FROM accounts WHERE key = ?'),
+  byId: db.prepare('SELECT * FROM accounts WHERE id = ?'),
   byName: db.prepare('SELECT id FROM accounts WHERE name_lc = ?'),
   create: db.prepare('INSERT INTO accounts (name, name_lc, key, created, updated) VALUES (?, ?, ?, ?, ?)'),
   save: db.prepare('UPDATE accounts SET profile = ?, kills = ?, profit = ?, updated = ? WHERE id = ?'),
@@ -196,6 +203,50 @@ function cleanName(s) {
   return String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
 }
 
+// ------------------------------------------------------------------ sign-in codes
+const linkCodes = new Map(); // code -> { id: account id, until }
+const linkFails = new Map(); // visitor hash (or '*') -> { t, n }
+
+function sweepLinks() {
+  const now = Date.now();
+  for (const [code, l] of linkCodes) if (l.until <= now) linkCodes.delete(code);
+  for (const [who, f] of linkFails) if (now - f.t > LINK_WINDOW_MS) linkFails.delete(who);
+}
+
+// The pilot's current code while it has some life left (reopening the window shows the same one), else a new one.
+function linkCodeFor(accountId) {
+  sweepLinks();
+  for (const [code, l] of linkCodes) {
+    if (l.id !== accountId) continue;
+    if (l.until - Date.now() > LINK_MS / 6) return { code, left: l.until - Date.now() };
+    linkCodes.delete(code);
+  }
+  let code;
+  do code = String(crypto.randomInt(0, 100_000_000)).padStart(8, '0'); while (linkCodes.has(code));
+  linkCodes.set(code, { id: accountId, until: Date.now() + LINK_MS });
+  return { code, left: LINK_MS };
+}
+
+function link(c, m) {
+  sweepLinks();
+  const fails = (who) => linkFails.get(who)?.n || 0;
+  if (fails(c.visitor) >= LINK_TRIES || fails('*') >= LINK_TRIES_ALL) return send(c, { t: 'err', code: 'link_limit' });
+  const code = String(m.code || '').replace(/\D/g, '');
+  const l = linkCodes.get(code);
+  const acc = l ? q.byId.get(l.id) : null;
+  if (!acc) {
+    for (const who of [c.visitor, '*']) {
+      const f = linkFails.get(who) || { t: Date.now(), n: 0 };
+      f.n++;
+      linkFails.set(who, f);
+    }
+    return send(c, { t: 'err', code: 'link_bad' });
+  }
+  linkCodes.delete(code);     // works once
+  console.log(`link ${JSON.stringify(acc.name)} signed in with a code (${c.country || '?'})`);
+  signIn(c, m, acc);
+}
+
 function limited(c, kind, perSec) {
   const now = Date.now();
   const b = (c.rate[kind] ||= { t: now, n: 0 });
@@ -220,9 +271,18 @@ wss.on('connection', (ws, req) => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m.t !== 'string') return;
-    if (m.t !== 'hello' && !c.account) return;
+    if (c.replaced) return;     // the pilot flies on another device now: a late save must not overwrite it
+    if (!c.account) {
+      if (m.t === 'hello') hello(c, m);
+      else if (m.t === 'link') link(c, m);
+      return;
+    }
     switch (m.t) {
-      case 'hello': return hello(c, m);
+      case 'linkcode': {
+        if (limited(c, 'linkcode', 2)) return;
+        const l = linkCodeFor(c.account.id);
+        return send(c, { t: 'linkcode', code: l.code, left: Math.floor(l.left / 1000) });
+      }
       case 'join': {
         const sys = Number(m.sys);
         if (!(sys in SECURITY)) return;
@@ -419,9 +479,16 @@ function hello(c, m) {
     console.log(`new pilot ${JSON.stringify(name)} (${c.country || '?'})`);
     c.fresh = true;
   }
+  signIn(c, m, acc);
+}
+
+function signIn(c, m, acc) {
   // one connection per account: an older one is dropped
   for (const other of clients.values()) {
-    if (other !== c && other.account && other.account.id === acc.id) other.ws.close(4000, 'replaced');
+    if (other !== c && other.account && other.account.id === acc.id) {
+      other.replaced = true;
+      other.ws.close(4000, 'replaced');
+    }
   }
   c.account = acc;
   c.name = acc.name;

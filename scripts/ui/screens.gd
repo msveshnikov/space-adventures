@@ -75,7 +75,7 @@ static func title(on_play: Callable, on_new: Callable, on_settings: Callable, on
 	return root
 
 
-static func settings(on_back: Callable) -> Control:
+static func settings(on_back: Callable, on_code := Callable(), on_login := Callable()) -> Control:
 	var root := _modal()
 	var v := root.get_meta("box") as VBoxContainer
 	var ru := Game.lang() == "ru"
@@ -156,6 +156,15 @@ static func settings(on_back: Callable) -> Control:
 		elif Net.has_account():
 			Net.start())
 	right.add_child(onl)
+	# 0.2.60: the same pilot on another device
+	if Net.has_account() and on_code.is_valid():
+		right.add_child(UiKit.button("Код для другого устройства" if ru else "Code for another device", func():
+			Game.save_settings()
+			on_code.call(), 20))
+	if on_login.is_valid():
+		right.add_child(UiKit.button("Войти по коду" if ru else "Sign in with a code", func():
+			Game.save_settings()
+			on_login.call(), 20))
 	var back := UiKit.accent_button(Game.t("back"), close, 22)
 	right.add_child(back)
 	if Game.pad_mode or Game.is_tv:
@@ -722,14 +731,11 @@ static func crashed(cargo_lost: int, on_continue: Callable) -> Control:
 ## First start: the pilot's name in the shared galaxy (or play offline). The field and its button come first and, where
 ## the system brings up an on-screen keyboard, the window sits at the very top: the keyboard takes the lower half of a
 ## phone's screen, and pilots had to type their name blind under it (before 0.2.58).
-static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable, error: String = "") -> Control:
+static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable, error: String = "", on_login := Callable()) -> Control:
 	var root := _modal()
 	var v := root.get_meta("box") as VBoxContainer
 	var ru := Game.lang() == "ru"
-	if Game.use_touch() or Game.is_mobile() or DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
-		var cc := root.get_meta("center") as CenterContainer
-		cc.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		root.ready.connect(func(): cc.offset_top = UiKit.safe_insets(root).y + UiKit.px(6))
+	_above_keyboard(root)
 	v.add_child(UiKit.label("Ваш позывной в галактике" if ru else "Your pilot call sign", 28, UiKit.ORANGE))
 	var row := UiKit.hbox(12)
 	var le := LineEdit.new()
@@ -763,12 +769,152 @@ static func pilot_name(on_ok: Callable, on_offline: Callable, on_back: Callable,
 	info.custom_minimum_size.x = UiKit.px(520)
 	v.add_child(info)
 	var h := UiKit.hbox(12)
+	if on_login.is_valid():
+		var lb := UiKit.button("У меня уже есть пилот" if ru else "I already have a pilot", on_login, 20)
+		h.add_child(lb)
+		root.set_meta("login", lb)
 	h.add_child(UiKit.button("Играть офлайн" if ru else "Play offline", on_offline, 20))
 	h.add_child(UiKit.button(Game.t("back"), on_back, 20))
 	v.add_child(h)
 	root.ready.connect(func(): le.grab_focus.call_deferred())
 	root.set_meta("focus", le)
 	root.set_meta("field", le)
+	root.set_meta("on_cancel", on_back)
+	return root
+
+
+## A window with a text field sits at the top where the system brings up an on-screen keyboard.
+static func _above_keyboard(root: Control) -> void:
+	if Game.use_touch() or Game.is_mobile() or DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		var cc := root.get_meta("center") as CenterContainer
+		cc.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		root.ready.connect(func(): cc.offset_top = UiKit.safe_insets(root).y + UiKit.px(6))
+
+
+## 0.2.60: the one-time code that opens this pilot on another device. The code comes from the server (Net.link_code).
+static func link_code(on_back: Callable) -> Control:
+	var root := _modal()
+	var v := root.get_meta("box") as VBoxContainer
+	var ru := Game.lang() == "ru"
+	v.add_child(UiKit.label("Код для другого устройства" if ru else "Code for another device", 28, UiKit.ORANGE))
+	v.add_child(UiKit.label(("Пилот: %s" if ru else "Pilot: %s") % Net.pilot, 20, UiKit.TEAL))
+	var row := UiKit.hbox(20)
+	var big := UiKit.label("…", 54, UiKit.TEXT)
+	big.add_theme_font_override("font", UiKit.bold())
+	row.add_child(big)
+	var copy := UiKit.button("Скопировать" if ru else "Copy", func(): DisplayServer.clipboard_set(str(root.get_meta("code", ""))), 20)
+	copy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	copy.visible = false
+	row.add_child(copy)
+	v.add_child(row)
+	var left := UiKit.label("Получаем код…" if ru else "Getting the code…", 18, UiKit.DIM)
+	v.add_child(left)
+	var info := UiKit.label(("На другом устройстве откройте игру, нажмите «Играть» → «У меня уже есть пилот» "
+		+ "(или «Настройки» → «Войти по коду») и введите эти цифры. Там откроется этот же пилот со всем прогрессом.\n"
+		+ "Код работает один раз. Не показывайте его другим: кто его введёт, получит вашего пилота.") if ru else
+		("On the other device open the game, press Play, then \"I already have a pilot\" (or Settings, \"Sign in with a code\") "
+		+ "and type these digits. The same pilot opens there with all the progress.\n"
+		+ "The code works once. Do not show it to others: whoever types it gets your pilot."), 18, UiKit.TEXT)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = UiKit.px(560)
+	v.add_child(info)
+	var back := UiKit.accent_button(Game.t("back"), on_back, 22)
+	v.add_child(back)
+	var fail := func(text: String):
+		big.text = "—"
+		copy.visible = false
+		root.set_meta("code", "")
+		left.text = text
+		left.add_theme_color_override("font_color", UiKit.RED)
+	root.set_meta("fail", fail)
+	var show_left := func():
+		var s := int((int(root.get_meta("until")) - Time.get_ticks_msec()) / 1000.0)
+		if s > 0:
+			left.text = ("Действует ещё %d:%02d" if ru else "Valid for %d:%02d") % [s / 60, s % 60]
+		else:
+			fail.call("Код устарел — откройте это окно ещё раз" if ru else "The code has expired - open this window again")
+	var on_code := func(code: String, seconds: int):
+		root.set_meta("code", code)
+		root.set_meta("until", Time.get_ticks_msec() + seconds * 1000)
+		big.text = code.substr(0, 4) + " " + code.substr(4)
+		copy.visible = true
+		show_left.call()
+	var on_replaced := func():
+		root.set_meta("code", "")
+		copy.visible = false
+		big.text = "✓"
+		left.text = "Готово: пилот открыт на другом устройстве" if ru else "Done: the pilot is open on the other device"
+		left.add_theme_color_override("font_color", UiKit.GREEN)
+	Net.link_code.connect(on_code)
+	Net.replaced.connect(on_replaced)
+	root.tree_exiting.connect(func():
+		Net.link_code.disconnect(on_code)
+		Net.replaced.disconnect(on_replaced))
+	var tick := Timer.new()
+	tick.wait_time = 0.5
+	tick.autostart = true
+	tick.timeout.connect(func():
+		if str(root.get_meta("code", "")) != "":
+			show_left.call())
+	root.add_child(tick)
+	root.set_meta("label", big)
+	root.set_meta("focus", back)
+	root.set_meta("on_cancel", on_back)
+	return root
+
+
+## 0.2.60: sign in with the code from the pilot's other device.
+static func enter_code(on_ok: Callable, on_back: Callable, error: String = "") -> Control:
+	var root := _modal()
+	var v := root.get_meta("box") as VBoxContainer
+	var ru := Game.lang() == "ru"
+	_above_keyboard(root)
+	v.add_child(UiKit.label("Вход по коду" if ru else "Sign in with a code", 28, UiKit.ORANGE))
+	var row := UiKit.hbox(12)
+	var le := LineEdit.new()
+	le.max_length = 12          # 8 digits, with room for pasted spaces
+	le.placeholder_text = "1234 5678"
+	le.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	le.custom_minimum_size = Vector2(UiKit.px(330), UiKit.px(48))
+	le.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	le.add_theme_font_size_override("font_size", UiKit.px(24))
+	row.add_child(le)
+	var err := UiKit.label(error, 18, UiKit.RED)
+	err.visible = error != ""
+	var go := func():
+		var digits := ""
+		for ch in le.text:
+			if ch >= "0" and ch <= "9":
+				digits += ch
+		if digits.length() == 8:
+			DisplayServer.virtual_keyboard_hide()
+			on_ok.call(digits)
+		else:
+			err.text = "В коде 8 цифр" if ru else "The code has 8 digits"
+			err.visible = true
+	le.text_submitted.connect(func(_t: String): go.call())
+	row.add_child(UiKit.accent_button("Войти" if ru else "Sign in", go, 24))
+	v.add_child(row)
+	v.add_child(err)
+	var info := UiKit.label(("Код показывает игра на устройстве, где вы уже играете: «Настройки» → «Код для другого устройства». "
+		+ "Обновите игру там, если такой кнопки нет.") if ru else
+		("The game shows the code on the device you already play on: Settings, then \"Code for another device\". "
+		+ "Update the game there if it has no such button."), 18, UiKit.TEXT)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = UiKit.px(520)
+	v.add_child(info)
+	if Net.has_account() or Game.has_save():
+		var who := (" (%s)" % Net.pilot) if Net.pilot != "" else ""
+		var warn := UiKit.label(("Внимание: пилот и прогресс, которые сейчас на этом устройстве%s, будут заменены." if ru else
+			"Note: the pilot and progress now on this device%s will be replaced.") % who, 18, UiKit.ORANGE)
+		warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		warn.custom_minimum_size.x = UiKit.px(520)
+		v.add_child(warn)
+	v.add_child(UiKit.button(Game.t("back"), on_back, 20))
+	root.ready.connect(func(): le.grab_focus.call_deferred())
+	root.set_meta("focus", le)
+	root.set_meta("field", le)
+	root.set_meta("error", err)
 	root.set_meta("on_cancel", on_back)
 	return root
 

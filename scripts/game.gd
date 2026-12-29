@@ -763,6 +763,8 @@ func _load_settings() -> void:
 
 
 func save_settings() -> void:
+	if arg_value("--pilot") != "":     # test clients leave the player's own settings alone
+		return
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(settings))
