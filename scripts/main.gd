@@ -36,6 +36,10 @@ func _ready() -> void:
 		_start_world()
 		add_child(load("res://scripts/trailer.gd").new())
 		return
+	if Game.has_arg("--storeshots"):
+		_start_world()
+		add_child(load("res://scripts/store_shots.gd").new())
+		return
 	if Game.has_arg("--autotest"):
 		_start_world()
 		var at: Node = load("res://scripts/autotest.gd").new()
@@ -50,6 +54,8 @@ func _ready() -> void:
 			_mp_pirates(Game.arg_value("--pilot"), role)
 		elif role.begins_with("N"):
 			_mp_names(Game.arg_value("--pilot"), role)
+		elif role.begins_with("C"):
+			_mp_chat(Game.arg_value("--pilot"), role)
 		elif role.begins_with("L"):
 			_mp_link(Game.arg_value("--pilot"), role)
 		else:
@@ -155,6 +161,29 @@ func _mp_link(pilot: String, role: String) -> void:
 ## Do we keep the other pilots' names (0.2.59)? `-- --fresh --server=ws://127.0.0.1:8092 --pilot=Name --mptest=NB`, 2 s
 ## later `... --mptest=NA`. B docks, launches again and is shot down; A watches the name on B's ship, then goes to the
 ## title and back into the game, then loses the connection and gets it back.
+## The phrases over a real relay (0.2.62): `--mptest=CA` and, 2 s later, `--mptest=CB --lang=en`: each says three and
+## must hear the other's three.
+func _mp_chat(pilot: String, role: String) -> void:
+	await get_tree().process_frame
+	await _connect_then_play(pilot)
+	await _wait(1.0)
+	launch()
+	mouse_flight = false
+	var heard: Array = []
+	Net.said.connect(func(id: int, phrase: String): heard.append("%s=%s" % [Net.names.get(id, "?"), Chat.text(phrase)]))
+	for i in 100:
+		if Net.others() > 0:
+			break
+		await _wait(0.2)
+	await _wait(4.0)
+	for id in ["hello", "follow", "thanks"]:
+		Net.say(id)
+		await _wait(1.0)
+	await _wait(4.0)
+	print("MPCHAT %s online=%s heard=%s fails=%d" % [role, Net.online, str(heard), 0 if heard.size() == 3 else 1])
+	get_tree().quit()
+
+
 func _mp_names(pilot: String, role: String) -> void:
 	await get_tree().process_frame
 	await _connect_then_play(pilot)
@@ -499,6 +528,9 @@ func _start_world() -> void:
 	hud.add_child(touch)
 	touch.map_pressed.connect(func(): open_map(true))
 	touch.pause_pressed.connect(open_pause)
+	hud.chat = ChatPanel.new()
+	hud.add_child(hud.chat)      # after the touch controls: it gets the fingers first
+	touch.chat_pressed.connect(hud.chat.toggle)
 	station_ui = StationUi.new()
 	ui.add_child(station_ui)
 	station_ui.visible = false
@@ -566,6 +598,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			open_map(true)
 		elif e.is_action_pressed("pause"):
 			open_pause()
+		elif e.is_action_pressed("chat"):
+			get_viewport().set_input_as_handled()
+			hud.chat.toggle()
 	elif state == "map" and (e.is_action_pressed("map") or e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		close_map()
 	elif state == "pause" and e.is_action_pressed("pause"):
@@ -600,7 +635,10 @@ func _on_back() -> void:
 		"title":
 			get_tree().quit()
 		"flight":
-			open_pause()
+			if ChatPanel.is_open:
+				hud.chat.close()
+			else:
+				open_pause()
 		"pause":
 			_resume()
 		"map":
@@ -661,7 +699,14 @@ func open_pause() -> void:
 		show_title(), func():
 		Game.state["tutorial_done"] = true
 		hud.tut_panel.visible = false
-		_resume(), _tv_actions()))
+		_resume(), _tv_actions(), _open_phrases if Net.others() > 0 else Callable()))
+
+
+## The phrases from the pause menu: the way for the gamepad and the TV remote.
+func _open_phrases() -> void:
+	_set_overlay(Screens.phrases(func(id: String):
+		_resume()
+		Net.say(id), open_pause_again))
 
 
 ## The TV remote has only arrows, OK and Back: the pause menu carries the flight commands of the other buttons.

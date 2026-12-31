@@ -167,6 +167,9 @@ function toRoom(sys, obj, except) {
 // Ship states: a newer one follows in 0.1 s, so whoever cannot keep up (a slow phone link) skips some instead of
 // getting an ever longer queue and seeing everybody further and further in the past.
 const MAX_QUEUE = 24 * 1024;
+// Phrases: a little more than the game itself allows (4 in 10 s), so network delay never eats one.
+const SAY_MAX = 6;
+const SAY_MS = 10_000;
 function stateToRoom(sys, obj, except) {
   const room = rooms.get(sys);
   if (!room) return;
@@ -261,7 +264,7 @@ wss.on('connection', (ws, req) => {
     rate: {}, since: Date.now(), country: header(req, 'x-country-code'), countryName: header(req, 'x-country-name'),
     visitor: visitorHash(header(req, 'x-real-ip') || req.socket.remoteAddress || ''), ua: header(req, 'user-agent'),
     os: '?', version: '', fresh: false, systems: [], ships: [], maxOnline: 1, hits: 0, kills: 0, deaths: 0,
-    crimes: 0, trades: 0, coop: 0, lastDistress: 0 };
+    crimes: 0, trades: 0, coop: 0, lastDistress: 0, said: [], says: 0 };
   c.seen = Date.now();
   clients.set(c.id, c);
   ws.on('pong', () => { c.seen = Date.now(); });
@@ -404,6 +407,18 @@ wss.on('connection', (ws, req) => {
         for (const x of clients.values()) if (x.account && x.sys != null && x !== c) (out[x.sys] ||= []).push(x.name);
         return send(c, { t: 'where', sys: out });
       }
+      // a ready-made phrase (0.2.62): only its id, the games know the words; the pilots in the system get it
+      case 'say': {
+        const phrase = String(m.p || '');
+        if (c.sys == null || !/^[a-z]{2,12}$/.test(phrase)) return;
+        const now = Date.now();
+        c.said = c.said.filter((t) => now - t < SAY_MS);
+        if (c.said.length >= SAY_MAX) return;
+        c.said.push(now);
+        c.says++;
+        toRoom(c.sys, { t: 'say', id: c.id, name: c.name, p: phrase }, c);
+        return;
+      }
       case 'distress': {
         const now = Date.now();
         if (c.sys == null || now - c.lastDistress < 60_000) return;
@@ -460,7 +475,7 @@ wss.on('connection', (ws, req) => {
       start: new Date(c.since).toISOString(), end: new Date().toISOString(), seconds: Math.round(ms / 1000),
       name: c.name, fresh: c.fresh, country: c.country || '??', countryName: c.countryName, visitor: c.visitor,
       os: c.os, version: c.version, systems: c.systems, ships: c.ships, maxOnline: c.maxOnline, hits: c.hits,
-      kills: c.kills, deaths: c.deaths, crimes: c.crimes, trades: c.trades, coop: c.coop, code,
+      kills: c.kills, deaths: c.deaths, crimes: c.crimes, trades: c.trades, coop: c.coop, says: c.says, code,
     });
   });
 });

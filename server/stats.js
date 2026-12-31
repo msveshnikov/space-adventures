@@ -99,6 +99,8 @@ const kills = top(sessions, (s) => s.name, (s) => s.kills || 0, 10).filter(([, n
 if (kills.length) console.log(`pvp kills  ${fmt(kills)}`);
 const trades = top(sessions, (s) => s.name, (s) => s.trades || 0, 10).filter(([, n]) => n > 0);
 if (trades.length) console.log(`trades     ${fmt(trades)}`);
+const says = top(sessions, (s) => s.name, (s) => s.says || 0, 10).filter(([, n]) => n > 0);
+if (says.length) console.log(`phrases    ${fmt(says)}`);
 const visitors = new Set(sessions.filter((s) => s.visitor).map((s) => s.visitor));
 if (visitors.size) console.log(`\nunique devices/addresses (salted hash): ${visitors.size}`);
 const old = sessions.filter((s) => s.backfill).length;

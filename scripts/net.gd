@@ -27,7 +27,10 @@ signal npc_hit(from_id: int, n: int, dmg: float)
 signal npc_died(owner: int, m: Dictionary)
 signal pirate_hit(from_id: int, n: int, dmg: float)
 signal base_hit(from_id: int, i: int, dmg: float)
+signal said(id: int, phrase: String)           # 0.2.62: a ready-made phrase (Chat) from a pilot in our system
 
+const SAY_MAX := 4
+const SAY_MS := 10000
 const DEFAULT_SERVER := "wss://maxims.top/space-ws"
 var ACCOUNT := "user://account.json"
 
@@ -58,6 +61,7 @@ var _send_t := 0.0
 var _fire_t := 0.0
 var _npc_t := 0.0
 var _first := false
+var _said: Array = []       # when we spoke last (ms): at most SAY_MAX phrases in SAY_MS
 var upload_local := false   # "new game": the fresh local state replaces the server profile
 
 
@@ -276,11 +280,18 @@ func _on_message(m: Dictionary) -> void:
 			player_joined.emit(m)
 			Game.notify(("Пилот %s в системе" if Game.lang() == "ru" else "Pilot %s entered the system") % str(m.get("name", "")), "info")
 		"left":
+			names.erase(int(m["id"]))
 			player_left.emit(int(m["id"]))
 			if str(m.get("name", "")) != "":
 				Game.notify(("Пилот %s покинул систему" if Game.lang() == "ru" else "Pilot %s left the system") % str(m["name"]), "info")
 		"s":
 			player_state.emit(int(m["id"]), m)
+		"say":
+			var words := Chat.text(str(m.get("p", "")))
+			if words != "":      # a phrase of a newer version: we have no words for it
+				said.emit(int(m["id"]), str(m["p"]))
+				Sfx.play("pickup", -6.0)
+				Game.notify("%s: %s" % [str(m.get("name", "")), words], "chat")
 		"fire":
 			player_fire.emit(int(m["id"]), m)
 		"hit":
@@ -381,6 +392,27 @@ func send_fire(true_pos: Vector3, dir: Vector3) -> void:
 	_fire_t = 0.15
 	_send({"t": "fire", "ts": NetTrack.stamp(), "p": [snappedf(true_pos.x, 0.1), snappedf(true_pos.y, 0.1), snappedf(true_pos.z, 0.1)],
 		"d": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001), snappedf(dir.z, 0.001)]})
+
+
+## The other pilots in our system, docked ones too.
+func others() -> int:
+	return names.size() if online else 0
+
+
+## A ready-made phrase (Chat.PHRASES) to everybody in our system; false if it was not sent.
+func say(phrase: String) -> bool:
+	if not online:
+		return false
+	var ru := Game.lang() == "ru"
+	var now := Time.get_ticks_msec()
+	_said = _said.filter(func(t): return now - int(t) < SAY_MS)
+	if _said.size() >= SAY_MAX:
+		Game.notify("Не так часто: подождите пару секунд" if ru else "Not so fast: wait a couple of seconds", "info")
+		return false
+	_said.append(now)
+	_send({"t": "say", "p": phrase})
+	Game.notify(("Вы: %s" if ru else "You: %s") % Chat.text(phrase), "chat")
+	return true
 
 
 func send_hit(to: int, dmg: float) -> void:

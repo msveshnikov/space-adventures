@@ -51,6 +51,7 @@ curl -sI https://maxims.top/space/index.pck
 `-- --fresh --server=ws://127.0.0.1:8093 --pilot=A --mptest=FA` / `--pilot=B --mptest=FB`.
 Вход по коду с другого устройства (0.2.60): `node tools/link_check.js` (сервер) и `bash tools/link_check.sh` (релей на 8096 и
 три запуска клиента) — везде `fails=0`; окна — `--autotest --nettest [--touch]`.
+Фразы пилотам (0.2.62): `--autotest --fresh --chattest [--touch]`; через релей — `--mptest=CA`, через 2 с `--mptest=CB` (`fails=0`).
 Имена пилотов и возврат в систему после обрыва связи: релей на 8092 и `--mptest=NB`, через 2 с `--mptest=NA` (в конце `fails=0`).
 
 Перед релизом поднимать `config/version` (project.godot) и `version/code`, `version/name` (Android в export_presets.cfg).
@@ -86,7 +87,7 @@ populate → make_fx → make_audio. После новых файлов — `god
   Типы устройств → Android TV» (добавлен 2026-12-07), баннер `store/play/tv_banner_1280x720.png`, TV-скриншоты —
   те же en_*/ru_* 1920×1080 (выбираются чекбоксами в библиотеке объектов → «Добавить на страницу приложения»; у ru-RU
   по умолчанию подставляются en_*, их надо заменить). Узкая панель браузера обрезает библиотеку — `resize_window` 1400×900.
-- Графика: `python tools/play_store.py` → `store/play/` (кадры трейлера + автотест в 1080p на en/ru). Тексты: `store/listing.md`.
+- Графика: `--resolution 1920x1080 -- --storeshots --fresh --lang=en` (и ru) → `python tools/play_store.py` → `store/play/`. Тексты: `store/listing.md`.
 - Загрузка из встроенного браузера: CORS-сервер на 127.0.0.1:8765; Play Console читает localhost (AAB — подмена
   `HTMLInputElement.prototype.click`), YouTube Studio — нет (куски по 1.4 МБ через hash → IndexedDB). Панель браузера
   должна быть видна: скрытая панель не рисует формы Play и стопорит публикацию на YouTube.

@@ -139,7 +139,7 @@ func _ready() -> void:
 	Game.message.connect(func(text: String, kind: String):
 		if kind == "tutorial":
 			_refresh_tutor()
-		elif kind in ["reward", "warn", "danger"]:
+		elif kind in ["reward", "warn", "danger", "chat"]:
 			_show_toast(text, kind)
 		elif kind == "tutorial_bye":
 			tut_text.text = text
@@ -238,7 +238,7 @@ func _show_toast(text: String, kind: String) -> void:
 	lines.append(text)
 	_toast.text = "
 ".join(lines.slice(maxi(0, lines.size() - 3)))
-	_toast.add_theme_color_override("font_color", UiKit.GREEN if kind == "reward" else (UiKit.ORANGE if kind == "warn" else UiKit.RED))
+	_toast.add_theme_color_override("font_color", UiKit.GREEN if kind in ["reward", "chat"] else (UiKit.ORANGE if kind == "warn" else UiKit.RED))
 	_toast.visible = true
 	_toast_id += 1
 	var id := _toast_id
@@ -1485,8 +1485,8 @@ func _ship_ids() -> Array:
 func _ship_line(id: String, ru: bool) -> String:
 	var guns := int(Game.SHIPS[id].get("lasers", 1))
 	var dps := float(Game.SHIPS[id]["laser_dmg"]) * guns * Game.stat("laser_mult")
-	return "%s %d т · %s %d/%d · %s %d · %s %.0f %s · %s %d, %s %.0f · %s %d" % [
-		"трюм" if ru else "hold", int(Game.stat_for(id, "cargo")),
+	return "%s %d %s · %s %d/%d · %s %d · %s %.0f %s · %s %d, %s %.0f · %s %d" % [
+		"трюм" if ru else "hold", int(Game.stat_for(id, "cargo")), "т" if ru else "t",
 		"щит/корпус" if ru else "shield/hull", int(Game.stat_for(id, "shield")), int(Game.stat_for(id, "hull")),
 		"скорость" if ru else "speed", int(Game.stat_for(id, "speed")),
 		"прыжок" if ru else "jump", Game.stat_for(id, "jump"), Game.t("ly"),

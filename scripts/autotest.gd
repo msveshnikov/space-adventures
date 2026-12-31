@@ -1447,6 +1447,150 @@ func _name_screen() -> void:
 
 
 ## 0.2.60: signing in with a code from another device (the server side: tools/link_check.sh).
+func _finger(i: int, at: Vector2, down: bool) -> void:
+	var t := InputEventScreenTouch.new()
+	t.index = i
+	t.position = get_viewport().get_screen_transform() * at
+	t.pressed = down
+	Input.parse_input_event(t)
+	await wait(0.15)
+
+
+func _press_key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.1)
+
+
+func _last_message() -> String:
+	return (main.hud._msgs[-1][0] as Label).text if not main.hud._msgs.is_empty() else ""
+
+
+## 0.2.62: the ready-made phrases: the CHAT button, the panel, what the others see, the pause menu for the gamepad.
+func _phrases() -> void:
+	var skip: bool = bool(Game.state.get("tutorial_done", false))
+	Game.state["tutorial_done"] = true
+	if main.state == "title":
+		main._start_world()
+		await wait(1.0)
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	main.hud.tut_panel.visible = false
+	main.mouse_flight = false
+	var pl := p()
+	var auto := pl.auto_input
+	pl.auto_input = false
+	pl.autopilot = ""
+	pl.throttle_target = 0.0
+	var st: Station = w().stations[0]
+	teleport_true(w().true_pos(st) + st.axis_out() * 2200.0 + Vector3(500, 300, 0), w().true_pos(st))
+	pl.velocity = Vector3.ZERO
+	await wait(0.6)
+	var panel: ChatPanel = main.hud.chat
+	var ru := Game.lang() == "ru"
+	Net.names = {}
+	panel.toggle()
+	check(not ChatPanel.is_open, "phrases: nobody to talk to, the panel stays closed")
+	Net.online = true
+	Net.names = {9998: "Капитан Александр 77"}
+	Net._said = []
+	var q := pl.global_basis.get_rotation_quaternion()
+	var at := w().true_pos(pl) + pl.forward() * 160.0 + pl.global_basis.x * 28.0 + pl.global_basis.y * 12.0
+	var state := {"t": "s", "id": 9998, "p": [at.x, at.y, at.z], "q": [q.x, q.y, q.z, q.w], "v": [0, 0, 0], "sh": 100, "hu": 100, "dk": false, "th": 0.3, "ship": "cobra", "pt": "factory"}
+	w()._on_net_state(9998, state)
+	await wait(0.4)
+	if Game.use_touch():
+		var tc: TouchControls = main.touch
+		var cr := Rect2()
+		for b in tc._buttons:
+			if b[0] == "chat":
+				cr = tc._rect(b[1])
+		for b in tc._buttons:
+			if b[0] != "chat":
+				check(not cr.intersects(tc._rect(b[1])), "CHAT is clear of %s" % b[0])
+			check(b[0] in ["view", "map", "pause"] or not panel._panel().intersects(tc._rect(b[1])), "the phrases are clear of %s" % b[0])
+		await _finger(0, tc.size * Vector2(0.4, 0.5), true)      # the thumb steers, over what will be the panel
+		check(tc._stick_id == 0, "a finger on the stick")
+		await _finger(1, cr.get_center(), true)
+		await _finger(1, cr.get_center(), false)
+		check(ChatPanel.is_open, "CHAT opens the phrases")
+		await shot("71_chat_panel")
+		await _finger(1, panel._cell(1).get_center(), true)
+		await _finger(1, panel._cell(1).get_center(), false)
+		check(not ChatPanel.is_open and _last_message().ends_with(Chat.text("follow")), "the second finger picks a phrase (%s)" % _last_message())
+		check(tc._stick_id == 0, "the thumb still steers")
+		await _finger(0, tc.size * Vector2(0.4, 0.5), false)
+	else:
+		await _press_key(KEY_ENTER)
+		check(ChatPanel.is_open, "Enter opens the phrases")
+		await shot("71_chat_panel")
+		var pips: Vector3 = pl.pips
+		await _press_key(KEY_2)
+		check(not ChatPanel.is_open and _last_message().ends_with(Chat.text("follow")), "key 2 says the second phrase (%s)" % _last_message())
+		check(pl.pips == pips, "the key did not move the power")
+		await _press_key(KEY_ENTER)
+		var heat: float = pl.heat
+		for down in [true, false]:
+			var mb := InputEventMouseButton.new()
+			mb.button_index = MOUSE_BUTTON_LEFT
+			mb.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+			mb.position = get_viewport().get_screen_transform() * panel._cell(4).get_center()
+			mb.global_position = mb.position
+			mb.pressed = down
+			Input.parse_input_event(mb)
+			await wait(0.25)
+		check(not ChatPanel.is_open and _last_message().ends_with(Chat.text("coming")), "a click says a phrase (%s)" % _last_message())
+		check(pl.heat <= heat, "the click did not fire the lasers")
+		await _press_key(KEY_ENTER)
+		await _press_key(KEY_ESCAPE)
+		check(not ChatPanel.is_open and main.state == "flight", "Esc closes the phrases, not the game")
+	for i in Chat.PHRASES.size():
+		check(panel.phrase_size(i) >= 13, "the phrase %s is readable (%d)" % [Chat.PHRASES[i][0], panel.phrase_size(i)])
+	Net._on_message({"t": "say", "id": 9998, "name": "Капитан Александр 77", "p": "follow"})
+	w()._on_net_state(9998, state)
+	await wait(0.4)
+	var r: RemoteShip = w().remotes.get(9998)
+	check(r != null and r.bubble.visible and r.bubble.text.contains(Chat.text("follow")), "the phrase stands over the ship of the pilot")
+	check(_last_message() == "Капитан Александр 77: " + Chat.text("follow"), "and in the news (%s)" % _last_message())
+	await shot("71b_chat_heard")
+	var n: int = main.hud._msgs.size()
+	Net._on_message({"t": "say", "id": 9998, "name": "X", "p": "future"})
+	check(main.hud._msgs.size() == n, "a phrase of a newer version is left out")
+	Net._said = []
+	var sent := 0
+	for i in 6:
+		sent += int(Net.say("hello"))
+	check(sent == Net.SAY_MAX, "no more than %d phrases in a row (%d)" % [Net.SAY_MAX, sent])
+	Net._said = []
+	main.open_pause()
+	await wait(0.4)
+	await shot("71c_chat_pause")
+	check(_on_screen(main.overlay.get_meta("box")), "the pause menu fits the screen")
+	var pad := Game.pad_mode
+	Game.pad_mode = true
+	main._open_phrases()
+	await wait(0.4)
+	var fo := get_viewport().gui_get_focus_owner()
+	check(fo is Button and (fo as Button).text == Chat.text("hello"), "the gamepad starts on the first phrase")
+	check(_on_screen(main.overlay.get_meta("box")), "the phrases in the pause menu fit the screen")
+	await shot("71d_chat_pad")
+	await _pad(JOY_BUTTON_A)
+	await wait(0.3)
+	check(main.state == "flight" and not get_tree().paused and _last_message().ends_with(Chat.text("hello")), "A says it and flies on (%s)" % _last_message())
+	Game.pad_mode = pad
+	Net._on_message({"t": "left", "id": 9998, "name": ""})
+	check(Net.others() == 0, "the pilot left: nobody to talk to")
+	Net.online = false
+	Net._said = []
+	pl.auto_input = auto
+	Game.state["tutorial_done"] = skip
+
+
 func _link_screens() -> void:
 	var got := {"n": "", "login": false}
 	main._set_overlay(Screens.pilot_name(func(_n: String): pass, main._clear_overlay, main._clear_overlay, "", func(): got["login"] = true))
@@ -1621,6 +1765,7 @@ func _ship_shop() -> void:
 	su._buy_ship("sparrow", net)
 	await wait(0.3)
 	check(p().ship_id == "sparrow" and int(Game.state["cash"]) == cash0 - net and net < 0, "back to the Sparrow: the yard pays the difference")
+	await _phrases()
 	await _name_screen()
 	await _link_screens()
 	_smooth_remote()
@@ -2425,6 +2570,12 @@ func _run() -> void:
 		await _aim(w().true_pos(far_st))
 		await shot("55b_station_markers_aim")
 		get_tree().quit()
+		return
+	if Game.has_arg("--chattest"):   # 0.2.62: the phrases for other pilots
+		await wait(1.5)
+		await _phrases()
+		say("DONE fails=%d" % fails)
+		get_tree().quit(1 if fails else 0)
 		return
 	if Game.has_arg("--nettest"):   # 0.2.58: the name screen and the smooth motion of other pilots
 		await _name_screen()

@@ -8,6 +8,8 @@ var pilot := ""
 var track := NetTrack.new()
 var tag: Label3D
 var net_throttle := 0.5
+var bubble: Label3D          # what the pilot said (0.2.62), above the name
+var _bubble_t := 0.0
 
 
 func setup_remote(id: int, name_: String, ship: String) -> void:
@@ -24,7 +26,19 @@ func setup_remote(id: int, name_: String, ship: String) -> void:
 	tag.outline_size = 8
 	tag.position = Vector3(0, radius * 0.8 + 3.0, 0)
 	add_child(tag)
+	bubble = tag.duplicate()
+	bubble.font_size = 36
+	bubble.outline_size = 12
+	bubble.modulate = Color(1.0, 0.95, 0.75)
+	bubble.offset = Vector2(0, 46)      # pixels: above the name at any distance
+	bubble.visible = false
+	add_child(bubble)
 	_refresh_tag()
+
+
+func show_phrase(words: String) -> void:
+	bubble.text = "«%s»" % words if Game.lang() == "ru" else "“%s”" % words
+	_bubble_t = 7.0
 
 
 func _refresh_tag() -> void:
@@ -72,6 +86,10 @@ func _physics_process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and tag:
 		tag.visible = cam.global_position.distance_to(global_position) < 8000.0
+	_bubble_t = maxf(0.0, _bubble_t - dt)
+	bubble.visible = _bubble_t > 0.0 and tag.visible
+	bubble.modulate.a = minf(1.0, _bubble_t)
+	bubble.outline_modulate.a = bubble.modulate.a
 
 
 func take_damage(amount: float, by: Node, at: Vector3, collision := false) -> void:

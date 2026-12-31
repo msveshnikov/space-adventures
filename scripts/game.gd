@@ -151,7 +151,7 @@ func _ready() -> void:
 		get_tree().quit_on_go_back = false
 	_load_settings()
 	_build_input_map()
-	if has_arg("--autotest") or has_arg("--shots") or has_arg("--trailer") or arg_value("--pilot") != "":
+	if has_arg("--autotest") or has_arg("--shots") or has_arg("--trailer") or has_arg("--storeshots") or arg_value("--pilot") != "":
 		SAVE_PATH = "user://save_test.json"
 	if has_arg("--fresh") or not load_game():
 		new_game()
@@ -869,6 +869,7 @@ func _build_input_map() -> void:
 	_key("pip_reset", [KEY_4], [JOY_BUTTON_RIGHT_STICK])
 	_key("free_look", [KEY_C], [])
 	_key("view", [KEY_V], [])
+	_key("chat", [] if is_tv else [KEY_ENTER, KEY_KP_ENTER])
 	# Godot's own ui_accept / ui_cancel know only keys: A presses the focused button, B goes back
 	_key("ui_accept", [], [JOY_BUTTON_A])
 	_key("ui_cancel", [], [JOY_BUTTON_B])

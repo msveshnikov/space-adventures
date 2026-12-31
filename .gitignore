@@ -13,3 +13,6 @@ override.cfg
 android/
 renders/flicker/
 blender/scripts/__pycache__/build_ships.cpython-313.pyc
+
+# raw scenes for the store pictures: made again with --storeshots (scripts/store_shots.gd)
+renders/play/raw_*/

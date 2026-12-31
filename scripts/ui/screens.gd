@@ -174,9 +174,9 @@ static func settings(on_back: Callable, on_code := Callable(), on_login := Calla
 		v.add_child(ph)
 	elif not (Game.is_mobile() or Game.use_touch()):
 		var help := UiKit.label(("Управление: мышь — поворот (виртуальный джойстик от центра), W/S — газ, A/D — крен, стрелки — тангаж/рыскание, " +
-			"ЛКМ/Пробел — огонь, ПКМ/R — ракета, T — цель, J — маршевый, H — прыжок, M — карта, F — стыковка, 1/2/3 — энергия в щиты/двигатели/оружие, 4 — поровну, V — вид из кабины / сзади, Esc — пауза.") if ru else
+			"ЛКМ/Пробел — огонь, ПКМ/R — ракета, T — цель, J — маршевый, H — прыжок, M — карта, F — стыковка, Enter — фразы пилотам, 1/2/3 — энергия в щиты/двигатели/оружие, 4 — поровну, V — вид из кабины / сзади, Esc — пауза.") if ru else
 			("Controls: mouse steers (virtual stick from the centre), W/S throttle, A/D roll, arrows pitch/yaw, LMB/Space fire, RMB/R missile, " +
-			"T target, J cruise, H jump, M map, F dock, 1/2/3 power to shields/engines/weapons, 4 even, V cockpit / outside view, Esc pause."), 15, UiKit.DIM)
+			"T target, J cruise, H jump, M map, F dock, Enter phrases to pilots, 1/2/3 power to shields/engines/weapons, 4 even, V cockpit / outside view, Esc pause."), 15, UiKit.DIM)
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		help.custom_minimum_size.x = UiKit.px(620)
 		v.add_child(help)
@@ -198,7 +198,8 @@ static func pad_help() -> String:
 		+ ("\nTV remote: arrows steer, OK fires, Back opens the pause menu with every command." if Game.is_tv else ""))
 
 
-static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable, on_skip_tut: Callable, actions: Array = []) -> Control:
+static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable, on_skip_tut: Callable, actions: Array = [],
+		on_chat := Callable()) -> Control:
 	var root := _modal()
 	var v := root.get_meta("box") as VBoxContainer
 	v.add_child(UiKit.label(Game.t("pause"), 32, UiKit.ORANGE))
@@ -216,6 +217,8 @@ static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable,
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			grid.add_child(b)
 		v.add_child(grid)
+	if on_chat.is_valid():
+		v.add_child(UiKit.button("Сказать пилотам" if Game.lang() == "ru" else "Talk to pilots", on_chat, 22))
 	v.add_child(UiKit.button(Game.t("settings"), on_settings, 22))
 	if not bool(Game.state.get("tutorial_done", false)):
 		v.add_child(UiKit.button(Game.t("skip_tutorial"), on_skip_tut, 20))
@@ -227,6 +230,27 @@ static func pause(on_resume: Callable, on_settings: Callable, on_menu: Callable,
 		v.add_child(ph)
 	root.set_meta("on_cancel", on_resume)
 	root.set_meta("focus", res)
+	return root
+
+
+## The ready-made phrases as buttons (0.2.62), for the gamepad and the TV remote. on_pick gets the phrase id.
+static func phrases(on_pick: Callable, on_back: Callable) -> Control:
+	var root := _modal()
+	var v := root.get_meta("box") as VBoxContainer
+	v.add_child(UiKit.label("Сказать пилотам в системе" if Game.lang() == "ru" else "Tell the pilots in this system", 28, UiKit.ORANGE))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", UiKit.px(8))
+	grid.add_theme_constant_override("v_separation", UiKit.px(8))
+	for p in Chat.PHRASES:
+		var id := str(p[0])
+		var b := UiKit.button(Chat.text(id), func(): on_pick.call(id), 22, 210)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(b)
+	v.add_child(grid)
+	v.add_child(UiKit.button(Game.t("back"), on_back, 22))
+	root.set_meta("on_cancel", on_back)
+	root.set_meta("focus", grid.get_child(0))
 	return root
 
 

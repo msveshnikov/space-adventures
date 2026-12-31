@@ -10,6 +10,8 @@ var msg_box: VBoxContainer
 var tut_panel: PanelContainer
 var tut_text: Label
 var top_label: Label
+var chat: ChatPanel
+var marks := true          # the names of the stations and other places; off in the store pictures
 var _msgs: Array = []   # [label, time]
 var _screens: Dictionary = {}
 var _flash := 0.0
@@ -179,6 +181,7 @@ func _on_message(text: String, kind: String) -> void:
 		"danger": col = UiKit.RED
 		"warn": col = UiKit.ORANGE
 		"good", "reward": col = UiKit.GREEN
+		"chat": col = Color(1.0, 0.95, 0.75)
 	var l := UiKit.label(text, 26 if kind == "reward" else 22, col)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # long news wrap inside the message column instead of running off-screen
@@ -186,7 +189,7 @@ func _on_message(text: String, kind: String) -> void:
 	l.add_theme_constant_override("outline_size", 6)
 	msg_box.add_child(l)
 	# rewards stay up longer and are pushed out last (scooping the loot right after a kill used to bury the bounty line)
-	_msgs.append([l, 9.0 if kind == "reward" else 5.0, kind])
+	_msgs.append([l, 9.0 if kind == "reward" else (8.0 if kind == "chat" else 5.0), kind])
 	while _msgs.size() > 4:
 		var drop := 0
 		for i in _msgs.size():
@@ -397,6 +400,8 @@ func labelled_stations() -> Array:
 
 
 func _arrow_or_marker(cam: Camera3D, pos: Vector3, col: Color, label: String, shape: String, small := false) -> void:
+	if not marks and shape == "diamond":
+		return
 	var vp := draw.size
 	var behind := cam.is_position_behind(pos)
 	var sp := cam.unproject_position(pos)

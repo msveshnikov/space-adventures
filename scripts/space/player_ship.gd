@@ -230,7 +230,7 @@ func _read_input(dt: float) -> void:
 	var mp := get_viewport().get_mouse_position()
 	var mouse_in := mp.x >= 0.0 and mp.y >= 0.0 and mp.x <= vp.x and mp.y <= vp.y
 	# the gamepad in hand (pad_mode): a mouse left off-centre must not steer; moving it switches it back on
-	if Main.mouse_flight and Game.mouse_steering() and not Game.pad_mode and mouse_in and DisplayServer.window_is_focused():
+	if Main.mouse_flight and not ChatPanel.is_open and Game.mouse_steering() and not Game.pad_mode and mouse_in and DisplayServer.window_is_focused():
 		var m := mp - reticle_screen()
 		var full := vp.y * 0.32
 		var dz := vp.y * 0.03
@@ -465,6 +465,8 @@ func _aim_and_fire(dt: float) -> void:
 	var want_fire := Input.is_action_pressed("fire") or bool(touch["fire"])
 	if auto_input:
 		want_fire = bool(touch["fire"])
+	elif ChatPanel.is_open and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_key_pressed(KEY_SPACE):
+		want_fire = bool(touch["fire"])     # the click picks a phrase
 	if want_fire and cruise <= 0.05 and autopilot == "" and not World.inst.in_tunnel:
 		fire_lasers(aim_dir)
 

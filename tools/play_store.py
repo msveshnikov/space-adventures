@@ -1,10 +1,9 @@
 """Google Play store graphics -> store/play/.
 
 Sources (1920x1080):
-  renders/trailer/raw.avi            Movie Maker footage of `--trailer` (frames picked by number below)
-  renders/play/raw_{en,ru}/at_*.png  autotest shots in each language, recorded with a temporary 1920x1080 override.cfg:
-      printf '[display]\\nwindow/size/window_width_override=1920\\nwindow/size/window_height_override=1080\\n' > override.cfg
-      godot --path . -- --autotest --fresh --lang=en   (then copy renders/game/at_*.png; same for ru; rm override.cfg)
+  renders/trailer/raw.avi            Movie Maker footage of `--trailer`, only for the feature graphic and the banner
+  renders/play/raw_{en,ru}/*.png     the staged scenes of scripts/store_shots.gd (0.2.62), for each language:
+      godot --path . --resolution 1920x1080 -- --storeshots --fresh --lang=en      (and --lang=ru)
 python tools/play_store.py ->
   {en,ru}_N.png                 8 landscape phone screenshots 1920x1080 with a caption band
   feature_{en,ru}_1024x500.png  feature graphic (game render + logo cut from the title art)
@@ -26,26 +25,26 @@ ORANGE = (255, 170, 60)
 CYAN = (110, 235, 255)
 W, H = 1920, 1080
 
-# name -> trailer frame number, or "at:<autotest shot>" (language specific)
+# caption key, renders/play/raw_<lang>/<file>.png, True = a menu: the caption goes above it, not over it
 SHOTS = [
-    ("opening", 200),
-    ("cockpit", "at:at_10_combat"),
-    ("together", 1080),
-    ("belt", 330),
-    ("market", "at:at_13_kordit_market"),
-    ("police", 791),
-    ("docking", "at:at_12_docking_approach"),
-    ("map", "at:at_06_galaxy_map"),
+    ("hero", "hero_0", False),
+    ("combat", "combat_0", False),
+    ("landing", "landing_jungle_1", False),
+    ("together", "together", False),
+    ("map", "map_125", True),
+    ("docking", "docking_1", False),
+    ("market", "market", True),
+    ("ship", "ship", True),
 ]
 CAPTIONS = {
-    "en": {"opening": "Your own ship. 20 star systems", "cockpit": "Dogfight pirates from a real cockpit",
-           "together": "Fly and fight together online", "belt": "Thread the asteroid belts",
-           "market": "Buy low, sell high", "police": "Attack the innocent and the police come",
-           "docking": "Dock inside rotating stations", "map": "Hyperjump between worlds"},
-    "ru": {"opening": "Свой корабль и 20 звёздных систем", "cockpit": "Бои с пиратами из кабины пилота",
-           "together": "Летайте и сражайтесь вместе онлайн", "belt": "Лавируйте в поясах астероидов",
-           "market": "Покупайте дёшево, продавайте дорого", "police": "Напали на мирного — ждите полицию",
-           "docking": "Стыковка во вращающийся шлюз", "map": "Гиперпрыжки между мирами"},
+    "en": {"hero": "Your own ship. 100 star systems", "combat": "Dogfight pirates from a real cockpit",
+           "landing": "Land on alien planets", "together": "Fly and talk with other pilots",
+           "map": "100 systems: pick your next jump", "docking": "Dock inside rotating stations",
+           "market": "Buy low, sell high", "ship": "From a Sparrow to the Titan flagship"},
+    "ru": {"hero": "Свой корабль и 100 звёздных систем", "combat": "Бои с пиратами из кабины пилота",
+           "landing": "Садитесь на чужие планеты", "together": "Летайте и общайтесь с пилотами",
+           "map": "100 систем: выбирайте, куда прыгнуть", "docking": "Стыковка во вращающийся шлюз",
+           "market": "Покупайте дёшево, продавайте дорого", "ship": "От «Воробья» до флагмана «Титан»"},
 }
 TAGLINE = {"en": "Cockpit space sim: trade, fight, explore", "ru": "Космосим из кабины: торговля, бои, открытия"}
 
@@ -60,9 +59,7 @@ def frame(n):
 
 
 def source(src, lang):
-    if isinstance(src, int):
-        return frame(src)
-    return Image.open(os.path.join(RAW, f"raw_{lang}", src[3:] + ".png")).convert("RGBA")
+    return Image.open(os.path.join(RAW, f"raw_{lang}", src + ".png")).convert("RGBA").resize((W, H), Image.LANCZOS)
 
 
 def band(im, text):
@@ -159,9 +156,9 @@ def tv_banner(w, h):
 def main():
     os.makedirs(OUT, exist_ok=True)
     for lang in ("en", "ru"):
-        for i, (name, src) in enumerate(SHOTS, 1):
+        for i, (name, src, menu) in enumerate(SHOTS, 1):
             im = source(src, lang)
-            if isinstance(src, int):
+            if not menu:
                 band(im, CAPTIONS[lang][name])
             else:
                 im = framed(im, CAPTIONS[lang][name])

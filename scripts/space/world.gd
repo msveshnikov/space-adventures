@@ -115,7 +115,7 @@ func _ready() -> void:
 	far.name = "Far"
 	add_child(far)
 	odd = Oddities.new(self)
-	odd.quiet = Game.has_arg("--autotest") or Game.has_arg("--trailer") or Game.has_arg("--shots")
+	odd.quiet = Game.has_arg("--autotest") or Game.has_arg("--trailer") or Game.has_arg("--storeshots") or Game.has_arg("--shots")
 	add_child(odd)
 	egg = Easter.new(self)
 	add_child(egg)
@@ -159,6 +159,10 @@ func _ready() -> void:
 	Net.player_left.connect(_on_net_left)
 	Net.player_fire.connect(_on_net_fire)
 	Net.got_hit.connect(_on_net_hit)
+	Net.said.connect(func(id: int, phrase: String):
+		var r = remotes.get(id)
+		if r and is_instance_valid(r):
+			(r as RemoteShip).show_phrase(Chat.text(phrase)))
 	Net.roster.connect(func(_players: Array): _on_net_left(-1))
 	Net.npc_state.connect(_on_npc_state)
 	Net.npc_fire.connect(_on_npc_fire)

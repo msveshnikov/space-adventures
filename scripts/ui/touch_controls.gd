@@ -6,6 +6,7 @@ extends Control
 
 signal map_pressed
 signal pause_pressed
+signal chat_pressed
 
 var player: PlayerShip
 var _stick_id := -1
@@ -26,6 +27,7 @@ func _ready() -> void:
 		["fire", Rect2(0.80, 0.64, 0.13, 0.24), "ОГОНЬ" if ru else "FIRE"],
 		["missile", Rect2(0.80, 0.48, 0.13, 0.13), "РАКЕТА" if ru else "MISSILE"],
 		["target", Rect2(0.80, 0.34, 0.13, 0.11), "ЦЕЛЬ" if ru else "TARGET"],
+		["chat", Rect2(0.80, 0.17, 0.13, 0.1), "ЧАТ" if ru else "CHAT"],
 		["cruise", Rect2(0.665, 0.14, 0.11, 0.1), "МАРШ" if ru else "CRUISE"],
 		["jump", Rect2(0.665, 0.26, 0.11, 0.1), "ПРЫЖОК" if ru else "JUMP"],
 		["dock", Rect2(0.665, 0.38, 0.11, 0.1), "СТЫКОВКА" if ru else "DOCK"],
@@ -84,6 +86,8 @@ func _input(e: InputEvent) -> void:
 		var t := e as InputEventScreenTouch
 		if t.pressed:
 			for b in _buttons:
+				if not _shown(b[0]):
+					continue
 				if _rect(b[1]).has_point(t.position):
 					_held[t.index] = b[0]
 					_press(b[0], true)
@@ -115,6 +119,11 @@ func _input(e: InputEvent) -> void:
 		elif d.index == _thr_id:
 			_set_throttle(d.position.y)
 		queue_redraw()
+
+
+## CHAT is there only while somebody else is in the system.
+func _shown(n: String) -> bool:
+	return n != "chat" or Net.others() > 0
 
 
 func _release_all() -> void:
@@ -155,6 +164,8 @@ func _press(n: String, down: bool) -> void:
 			if down: player.reset_pips()
 		"map":
 			if down: map_pressed.emit()
+		"chat":
+			if down: chat_pressed.emit()
 		"pause":
 			if down: pause_pressed.emit()
 
@@ -180,6 +191,8 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	var f := ThemeDB.fallback_font
 	for b in _buttons:
+		if not _shown(b[0]):
+			continue
 		var r := _rect(b[1])
 		var held := _held.values().has(b[0])
 		var pip := str(b[0]).begins_with("pip")

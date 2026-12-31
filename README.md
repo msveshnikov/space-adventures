@@ -132,6 +132,7 @@ the stars: drag to turn it, wheel or pinch to zoom. Other pilots see the ship yo
 | Dock (computer or traffic control at the slot) | F | A | DOCK |
 | Power to shields / engines / weapons | 1 / 2 / 3 (4 resets) | d-pad left / L3 / d-pad right (R3 resets) | SHLD / ENG / WPN at the bottom left (= resets) |
 | Outside view | V | — | VIEW |
+| Say a phrase to the pilots in the system | Enter, then 1-9, 0, -, = or a click | pause menu | CHAT (while somebody is there) |
 | Pause | Esc / P | Start | II |
 
 Gamepad in the menus: the D-pad (or left stick) moves the highlighted button, A presses it, B goes back. Docked:
@@ -170,6 +171,9 @@ with a code. The code works once and for 30 minutes. It replaces the pilot and t
 pilot, but only one flies online at a time. Each star system is a room. Other
 pilots there are shown with their names and cyan radar marks. You see their shots, and hits on their ships count:
 the server forwards them and the owner's game applies the damage.
+
+Pilots talk with twelve ready-made phrases (0.2.62): "Follow me", "Help me!", "Don't shoot!" and so on. Everybody in the
+system gets the phrase in the language of their own game, over the ship and in the news. There is no free text.
 
 The law: attack a lawful pilot in a core or frontier system and you become wanted. Wanted pilots get a red
 "[WANTED]" tag and the police come for them: local patrols turn hostile and a Confederation squad (three ships
