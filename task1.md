@@ -6,7 +6,7 @@
 - Не жди подключения Blender MCP, Godot MCP или других инструментов. Работай с тем, что есть: запускай Blender
   из командной строки (`blender -b --factory-startup -P script.py -- args`).
   Blender 5.2: `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`;
-  Godot 4.7.2: `C:\Users\msves\OneDrive\Рабочий стол\Godot_v4.7.2-stable_win64.exe` (оба не в PATH).
+  Godot 4.7.2: `C:\My-progs\Godot\Godot_v4.7.2-stable_win64.exe` (оба не в PATH).
 - Если шаг не удаётся, попробуй другой подход. Если и он не сработал, запиши проблему в issues.md и переходи дальше.
 - Не останавливайся до конца задачи. В конце напиши краткий отчёт в report_task1.md: что сделано, что не получилось.
 - Смотри на результат (превью-рендеры, контактные листы) и сравнивай с концепт-артом, прежде чем считать сделанным.

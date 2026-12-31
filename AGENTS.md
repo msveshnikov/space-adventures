@@ -78,7 +78,7 @@ populate → make_fx → make_audio. После новых файлов — `god
 Промо-видео: https://youtu.be/IsX9w2upAhU (канал Manga TV). Политика: https://maxims.top/space/privacy.html (#delete).
 - AAB: пресет «Android Play» (Gradle, target SDK 36, arm64) → `build/play/SpaceAdventures.aab`; шаблон в `android/`
   (в .gitignore, распакован из export_templates/4.7.2.stable/android_source.zip). Поднимать `version/code` в ОБОИХ Android-пресетах.
-- Ключ загрузки: `~/.android/spaceadventures-upload.jks` (alias `spaceadventures`, пароль в `spaceadventures-upload.txt`),
+- Ключ загрузки: `C:/My-progs/Android/keys/spaceadventures-upload.jks` (alias `spaceadventures`, пароль в `spaceadventures-upload.txt`),
   Godot читает его из `.godot/export_credentials.cfg` (preset.3). Никогда не коммитить.
 - Android TV (с 0.2.20): APK тоже собирается через Gradle (пресет «Android»), armeabi-v7a + arm64 (TV-приставки часто
   32-битные). Перед экспортом — `tools/prepare_android_tv.ps1` (оверлей `store/android_tv/`: баннер 320×180,
