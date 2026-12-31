@@ -81,6 +81,101 @@ func teleport_true(tp: Vector3, look_true: Vector3) -> void:
 	pl.velocity = Vector3.ZERO
 
 
+## The cockpit with the star on different sides (its direction in the ship's own axes).
+func _cockpit_lights(tag: String) -> void:
+	var star: Vector3 = w().sun.global_basis.z.normalized()
+	var dirs := {"front": Vector3(0.45, 0.3, -0.85), "left": Vector3(-0.9, 0.4, 0.15), "right": Vector3(0.9, 0.4, 0.15),
+		"behind": Vector3(0.15, 0.65, 0.75), "below": Vector3(-0.2, -0.85, 0.5)}
+	for k in dirs:
+		p().global_basis = Basis(Quaternion((dirs[k] as Vector3).normalized(), star))
+		p().velocity = Vector3.ZERO
+		await wait(0.5)
+		await shot("70_cockpit_%s_light_%s" % [tag, k])
+
+
+## The cockpit against a station, against the planet and with the alarm on: how much of the view it leaves.
+func _cockpit_shots(tag: String) -> void:
+	await wait(1.5)
+	Game.state["tutorial_done"] = true
+	Game.settings["third_person"] = false
+	if w().docked_at:
+		main.launch()
+		await wait(1.0)
+	main.hud.tut_panel.visible = false
+	main.mouse_flight = false
+	p().autopilot = ""
+	p().throttle_target = 0.0
+	var st: Station = w().stations[0]
+	var st_true := w().true_pos(st)
+	teleport_true(st_true + st.axis_out() * 2200.0 + Vector3(500, 300, 0), st_true)
+	await wait(1.5)
+	await shot("70_cockpit_%s_station" % tag)
+	face(w().to_global_from_true(w().planets[0].true_pos))
+	p().velocity = Vector3.ZERO
+	await wait(1.0)
+	await shot("70_cockpit_%s_planet" % tag)
+	if Game.has_arg("--lights"):
+		await _cockpit_lights(tag)
+		return
+	p().hull = p().max_hull * 0.2
+	await wait(0.4)
+	await shot("70_cockpit_%s_alarm" % tag)
+	p().hull = p().max_hull
+	await _name_shots(tag)
+	Game.settings["third_person"] = true
+	await wait(0.6)
+	await shot("70_cockpit_%s_outside" % tag)
+	Game.settings["third_person"] = false
+
+
+## 0.2.61: the target's name on the right screen is whole, also a pilot's name of 20 characters; the power buttons
+## stay clear of the left screen.
+func _name_shots(tag: String) -> void:
+	var hud: Hud = main.hud
+	if Game.use_touch():
+		var scr := hud._screen_rect(p().cam, hud._screens["SCREEN_left"])
+		for b in main.touch._buttons:
+			if str(b[0]).begins_with("pip"):
+				var br: Rect2 = main.touch._rect(b[1])
+				check(not br.intersects(scr), "power button %s is clear of the left screen" % b[0])
+				# a phone's rounded corner (radius 0.195 of the height; 16:9 displays have smaller ones) must not cut it
+				var sz: Vector2 = main.touch.size
+				var rad := sz.y * (0.195 if sz.x / sz.y > 1.95 else 0.12)
+				var d := Vector2(rad - br.position.x, rad - (sz.y - br.end.y))
+				check(d.x <= 0.0 or d.y <= 0.0 or d.length() <= rad, "power button %s is clear of the rounded display corner" % b[0])
+	var r := Rect2(Vector2.ZERO, Vector2((hud._scr_vp["SCREEN_right"] as SubViewport).size)).grow(-6.0 * hud.SCREEN_SS)
+	var fs := int(maxf(r.size.y * 0.13, 11)) - 2
+	var names := ["W".repeat(20), "Щ".repeat(20), "Капитан Александр 77", "Captain_Alexander_77", "Bo"]
+	for id in Game.SHIPS:
+		names.append(Game.name_of(Game.SHIPS[id]))
+	for n in names:
+		var fit := hud.name_fit(r, n, fs)
+		var end: float = fit.x + ThemeDB.fallback_font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fit.y)).x
+		check(end <= r.position.x + r.size.x * 0.92 and fit.x >= r.position.x + r.size.x * 0.34 and fit.y >= fs * 0.45,
+			"the name %s fits the right screen (size %d of %d)" % [n, int(fit.y), fs])
+	for n in ["Капитан Александр 77", "W".repeat(20)]:
+		var rs := RemoteShip.new()
+		w().universe.add_child(rs)
+		rs.process_mode = Node.PROCESS_MODE_DISABLED
+		rs.setup_remote(9998, n, "cobra")
+		rs.global_position = p().global_position - p().global_basis.z * 300.0 - p().global_basis.x * 60.0
+		p().target = rs
+		await wait(0.4)
+		await shot("70_cockpit_%s_name%d" % [tag, 1 if n[0] == "W" else 0])
+		p().target = null
+		rs.queue_free()
+	var npc := AiShip.new()
+	npc.process_mode = Node.PROCESS_MODE_DISABLED
+	w().universe.add_child(npc)
+	npc.setup_ship("pirate_raider", "pirate")
+	npc.global_position = p().global_position - p().global_basis.z * 300.0 - p().global_basis.x * 60.0
+	p().target = npc
+	await wait(0.4)
+	await shot("70_cockpit_%s_npc" % tag)
+	p().target = null
+	npc.queue_free()
+
+
 ## Drive the player to kill `t`: keep the nose on the lead point, fire when roughly aligned.
 func fight(t: Node3D, timeout: float) -> bool:
 	var pl := p()
@@ -1689,7 +1784,8 @@ func _landing() -> void:
 		await wait(1.0)
 		check(not w()._exit_fade.visible, "the veil clears in orbit")
 		await wait(2.5)
-		check(p()._cine_t < 0.0 and p().model.visible == p().third_person and absf(p().fov_add) < 1.0, "the fly-by ends in the pilot's own view")
+		# slow frames once left these waits 0.05 s short of the shot's 4.2 s: wait for its end (0.2.61)
+		check(await until(func(): return p()._cine_t < 0.0 and p().model.visible == p().third_person and absf(p().fov_add) < 1.0, 2.0), "the fly-by ends in the pilot's own view")
 	if ok:
 		var alt := w().true_pos(p()).distance_to(sp.planet.true_pos) - R
 		check(alt > R * 0.05 and p().autopilot == "", "in orbit above the spaceport (%.0f m up)" % alt)
@@ -2351,6 +2447,11 @@ func _run() -> void:
 		say("DONE fails=%d" % fails)
 		get_tree().quit()
 		return
+	if Game.has_arg("--cockpitshots"):   # the view from the cockpit alone; --tag=name goes into the file names
+		await _cockpit_shots(Game.arg_value("--tag", "now"))
+		say("DONE fails=%d" % fails)
+		get_tree().quit()
+		return
 	if Game.has_arg("--mapshots"):   # 0.2.51: the galaxy map whole and round the current system
 		await wait(1.5)
 		main.open_map(false)
@@ -2570,6 +2671,8 @@ func _run() -> void:
 	# a slow frame on a busy machine once left 0.2 s too short: wait for the view itself (0.2.55)
 	check(await until(func(): return not p().third_person and not p().model.visible and p().cockpit.visible, 2.0),
 		"the VIEW button goes back to the cockpit")
+	await wait(0.3)
+	await _name_shots("full")
 	# power distribution from the touch buttons
 	p().pips = Vector3(2, 2, 2)
 	main.touch._press("pip0", true)
@@ -2632,7 +2735,8 @@ func _run() -> void:
 	await wait(0.35)
 	await shot("08b_drop_out")
 	await wait(1.6)
-	check(w()._hyper == null and absf(p().fov_add) < 1.0, "the arrival tunnel is gone, the view is back to 75 degrees")
+	# a slow first frame in the new system once left 1.6 s too short: wait for the tunnel itself (0.2.61)
+	check(await until(func(): return w()._hyper == null and absf(p().fov_add) < 1.0, 2.0), "the arrival tunnel is gone, the view is back to 75 degrees")
 	await shot("09_kordit_arrival")
 	# ---- 5. pirates
 	Game.state["tutorial_done"] = true   # allow pirates for the test (tutorial resumes below)

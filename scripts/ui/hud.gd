@@ -401,7 +401,7 @@ func _arrow_or_marker(cam: Camera3D, pos: Vector3, col: Color, label: String, sh
 	var behind := cam.is_position_behind(pos)
 	var sp := cam.unproject_position(pos)
 	var margin := 40.0
-	var on := not behind and sp.x > margin and sp.x < vp.x - margin and sp.y > margin and sp.y < vp.y * 0.62
+	var on := not behind and sp.x > margin and sp.x < vp.x - margin and sp.y > margin and sp.y < vp.y * 0.68
 	if on:
 		var s := 9.0 if small else 12.0
 		if shape == "diamond":
@@ -790,13 +790,27 @@ func _draw_right(r: Rect2, p: PlayerShip) -> void:
 	if p.target and is_instance_valid(p.target):
 		var t := p.target as Ship
 		var tx := hx
-		if t is RemoteShip:
-			_text(Vector2(tx, r.position.y + r.size.y * 0.2), (t as RemoteShip).pilot, fs - 2, _faction_color(t))
-			return
 		var ty := r.position.y + r.size.y * 0.2
-		_text(Vector2(tx, ty), _ship_name(t), fs - 2, _faction_color(t))
+		var tname := (t as RemoteShip).pilot if t is RemoteShip else _ship_name(t)
+		var fit := name_fit(r, tname, fs - 2)
+		_text(Vector2(fit.x, ty), tname, int(fit.y), _faction_color(t))
+		if t is RemoteShip:
+			return
 		UiKit.bar(_cv, Rect2(tx, ty + 6 * _k, r.size.x * 0.36, 6 * _k), t.shield / maxf(t.max_shield, 1), UiKit.TEAL, 10)
 		UiKit.bar(_cv, Rect2(tx, ty + 16 * _k, r.size.x * 0.36, 6 * _k), t.hull / maxf(t.max_hull, 1), UiKit.GREEN, 10)
+
+
+## 0.2.61: where the target's name starts on the right screen and its font size. A short name stands over the bars; a
+## long one (a pilot's can have 20 characters) first moves left, up to the speed arc, then gets smaller: it always ends
+## before the throttle bar.
+func name_fit(r: Rect2, s: String, size: int) -> Vector2:
+	var end := r.position.x + r.size.x * 0.915
+	var left := r.position.x + r.size.x * 0.345
+	var w := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	while w > end - left and size > 6:
+		size -= 1
+		w = _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return Vector2(clampf(end - w, left, r.position.x + r.size.x * 0.5), size)
 
 
 ## Holographic glass frame like the concept: bracket arcs around the view, heading ruler on top, pitch ticks.

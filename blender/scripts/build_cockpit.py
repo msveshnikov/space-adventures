@@ -108,6 +108,22 @@ def bbox_(name, size, loc, m, coll, rot=None, bev=0.012):
     return ob
 
 
+SLIDE = 0.21        # how far the console and the screens go down in the picture (1.534 = the whole height)
+SLIDE_TOP = 0.03    # and a little more for the cover above the screens
+
+
+def slide_down(o, s):
+    """z -= s * y in the eye's space: on screen the part moves straight down and keeps its size and shape."""
+    bpy.context.view_layer.update()
+    mw = o.matrix_world.copy()
+    inv = mw.inverted()
+    for v in o.data.vertices:
+        w = mw @ v.co
+        w.z -= s * w.y
+        v.co = inv @ w
+    o.data.update()
+
+
 def build(coll):
     """View space at the eye: u = x/y, v = z/y; vertical FOV 75 deg -> v in [-0.767, 0.767] (16:9: u in [-1.36, 1.36]).
     Like cockpit_flight.png: dashboard top at v ~ -0.14 (about 40% of the height), three big screens in chunky
@@ -117,7 +133,7 @@ def build(coll):
     TILT = 12.0
     # --- console body: a deep slab under the screens + top cover strip + lower face
     geo.append(bbox_("console_top", (3.4, 0.55, 0.07), (0, 1.2, -0.125), "ck_orange", coll, rot=(math.radians(-8), 0, 0)))
-    geo.append(bbox_("console_lip", (3.4, 0.06, 0.09), (0, 0.93, -0.15), "ck_metal", coll))
+    geo.append(bbox_("console_lip", (3.4, 0.05, 0.045), (0, 0.99, -0.137), "ck_metal", coll))
     geo.append(bbox_("console_body", (3.4, 0.6, 0.9), (0, 1.3, -0.62), "ck_worn", coll, bev=0.03))
     geo.append(bbox_("console_lower", (3.0, 0.08, 0.55), (0, 0.86, -0.7), "ck_worn", coll, rot=(math.radians(-28), 0, 0), bev=0.02))
     geo.append(bbox_("console_lower_band", (3.0, 0.085, 0.06), (0, 0.92, -0.47), "ck_orange", coll, rot=(math.radians(-28), 0, 0), bev=0.005))
@@ -165,25 +181,27 @@ def build(coll):
         g.rotation_euler = (math.radians(15), sx * math.radians(12), 0)
         geo.append(g)
     geo.append(bbox_("yoke_bar", (0.3, 0.05, 0.05), (0, 0.54, -0.56), "ck_metal", coll, bev=0.01))
+    for o in geo + glows + screens:
+        slide_down(o, SLIDE + (SLIDE_TOP if o.name.startswith(("console_top", "console_lip", "hood")) else 0.0))
     # --- canopy pillars: heavy, orange-chipped outer face, grey inner face, leaning outward
     for sx in (-1, 1):
-        geo.append(S.beam(f"pillar{sx}", (sx * 0.82, 1.05, -0.13), (sx * 1.0, 0.56, 0.62), 0.13, "ck_orange", coll))
-        geo.append(S.beam(f"pillar_in{sx}", (sx * 0.77, 1.02, -0.12), (sx * 0.95, 0.54, 0.6), 0.06, "ck_metal", coll))
-        geo.append(S.beam(f"pillar_o{sx}", (sx * 1.55, 0.95, -0.3), (sx * 1.42, 0.3, 0.8), 0.16, "ck_worn", coll))
+        geo.append(S.beam(f"pillar{sx}", (sx * 0.86, 1.07, -0.37), (sx * 1.02, 0.56, 0.62), 0.092, "ck_orange", coll))
+        geo.append(S.beam(f"pillar_in{sx}", (sx * 0.822, 1.045, -0.36), (sx * 0.985, 0.54, 0.6), 0.044, "ck_metal", coll))
+        geo.append(S.beam(f"pillar_o{sx}", (sx * 1.6, 0.95, -0.55), (sx * 1.47, 0.3, 0.8), 0.115, "ck_worn", coll))
         for k in range(4):
             t = 0.15 + 0.22 * k
-            p0 = Vector((sx * 0.82, 1.05, -0.13)).lerp(Vector((sx * 1.0, 0.56, 0.62)), t)
-            geo.append(bbox_(f"pclamp{sx}{k}", (0.15, 0.12, 0.025), tuple(p0), "ck_metal", coll, bev=0.006))
-        glows.append(bbox_(f"alarm_lamp{sx}", (0.05, 0.02, 0.035), (sx * 0.83, 0.72, 0.53), "EMITANIM_alarm", coll, bev=0))
-        glows.append(bbox_(f"alarm_lamp_low{sx}", (0.045, 0.02, 0.03), (sx * 0.8, 1.0, -0.08), "EMITANIM_alarm", coll, bev=0))
+            p0 = Vector((sx * 0.86, 1.07, -0.37)).lerp(Vector((sx * 1.02, 0.56, 0.62)), t)
+            geo.append(bbox_(f"pclamp{sx}{k}", (0.108, 0.088, 0.022), tuple(p0), "ck_metal", coll, bev=0.006))
+        glows.append(bbox_(f"alarm_lamp{sx}", (0.06, 0.03, 0.012), (sx * 0.58, 0.735, 0.539), "EMITANIM_alarm", coll, bev=0))
+        glows.append(bbox_(f"alarm_lamp_low{sx}", (0.045, 0.02, 0.03), (sx * 0.8, 1.0, -0.08 - SLIDE - SLIDE_TOP), "EMITANIM_alarm", coll, bev=0))
         # top corner amber lamps like the concept
         geo.append(bbox_(f"corner_lamp_house{sx}", (0.16, 0.1, 0.08), (sx * 0.86, 0.6, 0.6), "ck_metal", coll, bev=0.01))
         glows.append(bbox_(f"corner_lamp{sx}", (0.1, 0.02, 0.045), (sx * 0.86, 0.545, 0.6), "EMIT_lamp_amber", coll, bev=0))
     # --- top frame: thick bar with vents
-    geo.append(S.beam("topbar", (-1.15, 0.72, 0.56), (1.15, 0.72, 0.56), 0.09, "ck_worn", coll))
-    geo.append(bbox_("topvent", (0.6, 0.3, 0.09), (0, 0.66, 0.6), "ck_metal", coll, bev=0.015))
+    geo.append(S.beam("topbar", (-1.15, 0.72, 0.58), (1.15, 0.72, 0.58), 0.07, "ck_worn", coll))
+    geo.append(bbox_("topvent", (0.6, 0.3, 0.07), (0, 0.66, 0.615), "ck_metal", coll, bev=0.015))
     for k in range(6):
-        geo.append(bbox_(f"vent_slat{k}", (0.5, 0.012, 0.02), (0, 0.505 + 0.0, 0.565 + k * 0.012), "ck_black", coll, bev=0))
+        geo.append(bbox_(f"vent_slat{k}", (0.5, 0.012, 0.02), (0, 0.505 + 0.0, 0.585 + k * 0.01), "ck_black", coll, bev=0))
     geo.append(S.beam("topbar_o", (-1.6, 0.3, 0.82), (1.6, 0.3, 0.82), 0.16, "ck_worn", coll))
     # --- side hoses and consoles (mostly below the frame edges)
     for sx in (-1, 1):
@@ -192,6 +210,9 @@ def build(coll):
         pts2 = [(sx * 0.75, 0.9, -0.45), (sx * 0.85, 0.75, -0.6), (sx * 0.78, 0.55, -0.85)]
         geo.append(G.tube_path(f"hose2{sx}", pts2, 0.022, "ck_orange", n=8, coll=coll))
         glows.append(bbox_(f"strip{sx}", (0.006, 0.45, 0.01), (sx * 1.2, 0.6, -0.36), "EMIT_strip_cyan", coll, bev=0))
+    for o in geo + glows:
+        if o.name.startswith(("hose", "strip")):
+            slide_down(o, SLIDE)
     return geo, glows, screens
 
 

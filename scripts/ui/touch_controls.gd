@@ -15,6 +15,7 @@ var _thr_id := -1
 var _buttons: Array = []    # [name, rect (fraction of screen), label]
 var _held: Dictionary = {}  # touch index -> button name
 var throttle := 0.5
+var _stick_y := 0.62        # the idle stick circle, fraction of the height
 
 
 func _ready() -> void:
@@ -30,12 +31,41 @@ func _ready() -> void:
 		["dock", Rect2(0.665, 0.38, 0.11, 0.1), "СТЫКОВКА" if ru else "DOCK"],
 		["view", Rect2(0.675, 0.03, 0.09, 0.09), "ВИД" if ru else "VIEW"],
 		["map", Rect2(0.775, 0.03, 0.09, 0.09), "КАРТА" if ru else "MAP"],
-		["pip0", Rect2(0.045, 0.845, 0.054, 0.12), "ЩИТ" if ru else "SHLD"],
-		["pip1", Rect2(0.105, 0.845, 0.054, 0.12), "ДВИГ" if ru else "ENG"],
-		["pip2", Rect2(0.165, 0.845, 0.054, 0.12), "ПУШ" if ru else "WPN"],
-		["pip_reset", Rect2(0.225, 0.845, 0.035, 0.12), "="],
+		["pip0", Rect2(0.036, 0.835, 0.042, 0.115), "ЩИТ" if ru else "SHLD"],
+		["pip1", Rect2(0.082, 0.835, 0.042, 0.115), "ДВИГ" if ru else "ENG"],
+		["pip2", Rect2(0.128, 0.835, 0.042, 0.115), "ПУШ" if ru else "WPN"],
+		["pip_reset", Rect2(0.174, 0.835, 0.028, 0.115), "="],
 		["pause", Rect2(0.875, 0.03, 0.07, 0.09), "II"],
 	]
+	resized.connect(_place_pips)
+	_place_pips()
+
+
+## 0.2.61: the console sits lower, its left screen now reaches down to the power buttons. The screen keeps its place
+## relative to the height (its frame starts 0.655 of the height left of the centre), so the room beside it depends on
+## the shape of the display: 20:9 phones get one row, shorter ones a 2 x 2 block, tablets a row just above the console.
+## The lower left corner stays inside a rounded display corner of 0.2 of the height, as in 0.2.31.
+func _place_pips() -> void:
+	if size.y < 1.0:
+		return
+	var room := 0.5 - 0.655 * size.y / size.x
+	var rects: Array[Rect2] = []
+	_stick_y = 0.62
+	if room >= 0.198:
+		rects = [Rect2(0.036, 0.835, 0.042, 0.115), Rect2(0.082, 0.835, 0.042, 0.115), Rect2(0.128, 0.835, 0.042, 0.115), Rect2(0.174, 0.835, 0.028, 0.115)]
+	elif room >= 0.115:
+		var x0 := minf(0.035, room - 0.114)
+		var cw := minf((room - x0 - 0.01) / 2.0, 0.06)
+		for k in 4:
+			rects.append(Rect2(x0 + (k % 2) * (cw + 0.004), 0.749 + (k / 2) * 0.105, cw, 0.098))
+	else:
+		_stick_y = 0.42
+		rects = [Rect2(0.026, 0.57, 0.05, 0.105), Rect2(0.081, 0.57, 0.05, 0.105), Rect2(0.136, 0.57, 0.05, 0.105), Rect2(0.191, 0.57, 0.034, 0.105)]
+	for b in _buttons:
+		var i := ["pip0", "pip1", "pip2", "pip_reset"].find(b[0])
+		if i >= 0:
+			b[1] = rects[i]
+	queue_redraw()
 
 
 func _rect(f: Rect2) -> Rect2:
@@ -177,5 +207,5 @@ func _draw() -> void:
 		draw_arc(_stick_c, r, 0, TAU, 32, Color(UiKit.TEAL, 0.6), 2.0)
 		draw_circle(_stick_c + _stick_v * r, r * 0.35, Color(UiKit.TEAL, 0.35))
 	else:
-		var c := Vector2(size.x * 0.16, size.y * 0.72)
+		var c := Vector2(size.x * 0.16, size.y * _stick_y)
 		draw_arc(c, size.y * 0.13, 0, TAU, 32, Color(UiKit.TEAL, 0.25), 2.0)
